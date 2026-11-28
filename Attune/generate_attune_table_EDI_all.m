@@ -117,6 +117,22 @@ Attune2EDI.redeuk_leq_5um_carbon_concentration = AttuneTable.("Euk_without_PE_le
 Attune2EDI.redeuk_leq_10um_carbon_concentration = AttuneTable.("Euk_without_PE_leq10um_carbon")./AttuneTable.VolAnalyzed_ml./1000; 
 Attune2EDI.redeuk_leq_20um_carbon_concentration = AttuneTable.("Euk_without_PE_leq20um_carbon")./AttuneTable.VolAnalyzed_ml./1000;  
 
+% v2 classes kept separate (Nov 2026, user decision 28 Nov): dim and bright crypto
+% (classes 3, 4) and Euk with Syn (class 5) each get their own columns, not combined
+% with each other or with the Euks. NaN where the AttuneTable has no such column
+% (classifiers before v2)
+sep = {'Crypto_dim' 'cryptodim'; 'Crypto_bright' 'cryptobright'; 'Euk_with_Syn' 'euk_with_syn'};
+for k = 1:size(sep, 1)
+    for q = {'count' 'cells_per_ml' 1; 'biovolume' 'biovolume_concentration' 1; 'carbon' 'carbon_concentration' 1000}'
+        src = [sep{k, 1} '_' q{1}]; dst = [sep{k, 2} '_' q{2}];
+        if ismember(src, AttuneTable.Properties.VariableNames)
+            Attune2EDI.(dst) = AttuneTable.(src) ./ AttuneTable.VolAnalyzed_ml ./ q{3}; %carbon: micrograms per Liter
+        else
+            Attune2EDI.(dst) = nan(height(AttuneTable), 1);
+        end
+    end
+end
+
 
 Attune2EDI.volume_analyzed_ml = AttuneTable.VolAnalyzed_ml;
 Attune2EDI.filename = AttuneTable.Filename;

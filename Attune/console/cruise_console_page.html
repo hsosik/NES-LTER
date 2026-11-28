@@ -155,7 +155,7 @@ const LABEL = { done: 'done', partial: 'partial', stale: 'stale', todo: 'to revi
 const MEAN = { done: 'output current', partial: 'some files not done', stale: 'an input changed after it', todo: 'a review needs a person', failed: 'last run failed', missing: 'not there', unknown: 'made before step records', na: 'no FCS files of this sample type' };
 let D = null, comp = null, sel = null, rows = [];
 const CORE = ['files', 'beads', 'classify', 'volume', 'table', 'metadata'];
-const EXTRA = ['movie', 'voldists']; // underway only
+const EXTRA = ['voldists']; // underway only
 const checked = new Set(); // rows ticked for a run (MATLAB mode)
 const form = { steps: new Set(), NewOnly: false, Force: false, Review: true, Parallel: '', Files: '' };
 let runFor = null, selJob = null;

@@ -200,14 +200,14 @@ if ~isempty(q) && ~confirm(fig, strjoin(q, [newline newline]), 'Run process_crui
 skipped = strings(0, 1);
 for k = 1:numel(tg)
     spec = spec0; spec.cruise = tg{k}.cruise; spec.sample = tg{k}.sample;
-    if strcmp(spec.sample, 'preserved') % movie and voldists are underway steps
-        spec.steps = setdiff(spec.steps, {'movie' 'voldists'}, 'stable');
+    if strcmp(spec.sample, 'preserved') % voldists is an underway step
+        spec.steps = setdiff(spec.steps, {'voldists'}, 'stable');
         if isempty(spec.steps), skipped(end+1) = names(k); continue, end %#ok<AGROW>
     end
     console_job('new', spec, st.jroot);
 end
 names = setdiff(names, skipped, 'stable');
-if isempty(names), msg = "not started: movie and voldists are not used for preserved samples"; return, end
+if isempty(names), msg = "not started: voldists is not used for preserved samples"; return, end
 msg = sprintf('queued: %s (steps %s)', strjoin(names, ', '), strjoin(steps, ' '));
 end
 

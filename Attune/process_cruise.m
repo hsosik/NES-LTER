@@ -45,9 +45,9 @@ function p = process_cruise(cruise, opt)
 %             1 for files marked exclude in the class review, left out of the EDI tables.
 %             After a review: apply_review_excludes(cruise) updates the tables built already)
 %   metadata  match_Attune_underway_LTER -> bead_calibrated\AttuneTable_uw_match.mat
-%   movie     attune_lter_moviemaker (optional)
 %   voldists  get_cruise_voldists_fromEDItable2, Plot_Voldists_function (optional)
-% "core" = files beads classify volume table metadata; "all" adds movie and voldists.
+% "core" = files beads classify volume table metadata; "all" adds voldists. (The movie step was removed on
+% 28 Nov 2026: the classification review pages replace the cytogram movies.)
 %
 % Options (Name=Value, all optional)
 %   Steps     step labels, "core" (default) or "all"
@@ -130,8 +130,8 @@ arguments
 end
 steps = step_list(opt.Steps);
 pres = opt.Sample == "preserved";
-if pres && any(ismember(steps, ["movie" "voldists"]))
-    error('process_cruise:preserved', 'movie and voldists are not used for preserved samples')
+if pres && any(steps == "voldists")
+    error('process_cruise:preserved', 'voldists is not used for preserved samples')
 end
 if ~(isempty(opt.Files) || (isnumeric(opt.Files) && isscalar(opt.Files)) || iscellstr(opt.Files) || isstring(opt.Files))
     error('process_cruise:files', 'Files must be a number of files or a list of FCS names')
@@ -163,7 +163,7 @@ else
     p.outpath = [regexprep(char(opts.outpath), '[\\/]+$', '') filesep];
 end
 p.classpath = fullfile(p.outpath, 'class', filesep);
-p.OD2setting = c.OD2;      % read by batch_mergedSSC2volume and the movie maker
+p.OD2setting = c.OD2;      % read by batch_mergedSSC2volume
 p.SSCDIM = 'H';            % batch_mergedSSC2volume: height channels
 p.beadfiles2include = {'FCB_bead' 'fcb_bead'};
 p.filetype2exclude = s.exclude;
@@ -174,9 +174,6 @@ p.config = c;
 p.steps = steps;          % step labels
 p.sample = opt.Sample;
 p.opts = opts;
-if strcmp(c.layout, 'v2019'), p.moviechannels = 'early'; else, p.moviechannels = 'late'; end
-p.framemaker = 'make_movieframe_density';
-p.stepsize = 1;
 
 if pres
     fprintf('%s preserved samples: %s\n', p.cruise, p.fpath)
@@ -289,15 +286,6 @@ elseif do("metadata")
     match_Attune_underway_LTER([p.outpath 'AttuneTable.mat'], p.uw_fullname);
 end
 if do("metadata"), record_step(p, cur, t0, true, struct()); end
-
-%% movie
-if do("movie")
-    cur = "movie"; t0 = datetime('now');
-    close all
-    figure('WindowState', 'maximized')
-    attune_lter_moviemaker(p.fpath, p.classpath, p.OD2setting, p.framemaker, p.moviechannels, p.stepsize)
-    record_step(p, cur, t0, true, struct());
-end
 
 %% volume distributions
 if do("voldists")
@@ -611,7 +599,7 @@ function codes = class_codes()
 codes.class = "class: 0 = unassigned, 1 = Euk (no PE), 2 = Syn, 3 = dim crypto (PE euk, red-shifted PE), " + ...
     "4 = bright crypto (PE euk), 5 = Euk with Syn (Syn-like PE, possible grazer), " + ...
     "6 = Euk with PE channels raised by preservation (a compact group with GL2:GL3 above Syn and PE in proportion to chl; matched live samples show ordinary Euks; counted as Euk), 7 = Pro, " + ...
-    "8 = Syn on particle (count with Syn abundance, not Syn size or carbon), " + ...
+    "8 = Syn on particle (counted separately, not in Syn abundance, size or carbon), " + ...
     "10 = low-chl Euk-like cells (no PE, 0.25-1 log larger than Syn, chl:size below 0.8; identity uncertain), " + ...
     "11 = Syn clump (Syn PE spectrum and PE:chl, several Syn's worth of PE and chl, much larger than Syn; not in Syn counts); " + ...
     "in files run without Pro settings, 7 = Pro above the chl trigger only (a lower bound); cell volume in cubic microns";
@@ -705,7 +693,7 @@ end
 
 function steps = step_list(req)
 % step labels in run order; "core" and "all" expand
-order = ["files" "beads" "classify" "volume" "table" "metadata" "movie" "voldists"];
+order = ["files" "beads" "classify" "volume" "table" "metadata" "voldists"];
 req = lower(strtrim(req(:)'));
 if any(req == "all"), req = [req order]; end
 if any(req == "core"), req = [req order(1:6)]; end

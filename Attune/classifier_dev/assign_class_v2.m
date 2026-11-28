@@ -13,7 +13,7 @@ function [class, info] = assign_class_v2(fcsdat, fcshdr, ref, cfg, pro_measured)
 %  3 = dim cryptophyte (less PE, more red-shifted PE spectrum), 4 = bright cryptophyte,
 %  5 = Euk with Syn (Syn-like PE, ~one Syn's worth; possible grazers), 7 = Pro
 %  8 = particle-associated Syn (new code: Syn on or inside a larger particle,
-%      ~1 Syn per event; count with Syn abundance, not Syn size or carbon)
+%      ~1 Syn per event; counted separately: not in Syn abundance, size or carbon)
 %  11 = Syn clump (new code, Nov 2026: Syn-type PE spectrum and Syn PE:chl, PE and chl
 %      several Syn's worth on the Syn line, much larger than Syn; from the catch-all)
 %
