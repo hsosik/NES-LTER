@@ -1,0 +1,120 @@
+# Classifier review: findings (commit caf0118, 28 Nov 2026)
+
+Read-only review of `assign_class_v2.m`, `discrete/assign_class_discrete.m`, `discrete/assign_class_hbac.m`, both configs and every downstream use of class codes. Five reviewers read the code. Findings marked ✔ were checked against the code in the main session; the rest are as reported, with line numbers at caf0118. Nothing has been changed.
+
+Class codes: 0 unassigned, 1 Euk, 2 Syn, 3 dim crypto, 4 bright crypto, 5 Euk with Syn, 6 Euk with PE raised by preservation, 7 Pro, 8 Syn on particle, 9 bacteria (SYBR), 10 low-chl Euk-like, 11 Syn clump.
+
+## The pattern behind most of the problems
+
+A class can be reached by several routes: the GMM components and main rules, Syn-check rejects re-checked as Euk (L554-555), the PE-euk step (L709), the catch-all (L1117-1256), later post-steps, and, for preserved runs, the discrete wrapper. Each rule was added to the route where a problem was seen. The catch-all claims (L1120-1122, L1244-1245) that events "meet that class's own rules", but it repeats only some of them, and the wrapper changes classes without the checks or labels v2 applies. The only check that covers every route is the Euk-with-Syn PE floor, which runs once after all routes.
+
+## 1. Classification bugs (change classes now)
+
+### Catch-all (v2 L1117-1256)
+
+| | Finding | Effect |
+|---|---|---|
+| ✔ | Crypto (3/4) and Euk with Syn (5) never need PE: no `has_pe`, no spill floor `pe_big`, no `GL2 > pe_min` | No-PE events with crypto or class-5 neighbours become crypto / Euk with Syn. The class-5 PE floor (L1270) catches part of it, only with ≥50 Syn |
+| | Crypto spectrum test is looser: `dBc < crypto_dB_cut`; the main path needs `dB_low` (L747) unless PE > 10 Syn | Events the main path would call 5 become crypto |
+| | Euk with Syn has no spectrum test (main: Syn GL2:GL3 range or non-crypto BL2:GL3) | Crypto-spectrum events with class-5 neighbours stay 5 |
+| ✔ | Syn has no GL2:GL3 spectrum test (main L425) and no Syn-relative detritus test (L356-360) | Non-Syn-spectrum events become Syn; `pe_catchall_syn_min_chlSSC` in the discrete wrapper patches part of it for PE runs |
+| ✔ | Syn clumps (11): `ok(clumpz) = ...` (L1248) overwrites `ok`, so clumps skip the size > Syn + 0.6 and detritus tests; nothing checks "several Syn's worth" of PE and chl | Clumps can be small or detrital |
+| ✔ | Class 6 is in the reference set but `ok` (initialised false, L1150) is never set for it | Events whose neighbours are class 6 always stay unassigned |
+| | Euk (1) has the Euk chl:size and Euk-line floors only with ≥50 Euks (L1160); no PE-euk test | Few-Euk files: no chl cut; PE-euk-like events stay Euk |
+| | `mode` ties go to the lowest class number (L1145) | Ties lean to Euk |
+| | Class 8 via the catch-all is dead: every class-0 event passing `synpart_rule` was set to 8 at L1110 | Cleanup |
+
+### Main path (v2 L1-1116)
+
+| | Finding | Effect |
+|---|---|---|
+| ✔ | `pe_big` in the spill-fit branch (L695) drops `has_pe`, and `class(pe_euk) = 3` (L709) has no `has_chl` gate and overwrites any class | Split-Syn parts, pile events, events below the chl minimum, and checked Syn / Pro can become crypto |
+| ✔ | Files with no Syn: only `syn_PEchl` and `syn_size` get defaults (L390); `syn_BL3`, `syn_GL2GL3` stay NaN | `PEs` is all NaN, so every crypto in such a file is bright (4) |
+| ✔ | `euk_back` (L533) has no `~pile_ev` | Pile events in a detritus component can return as Euk |
+| | Euks added at L513 (3 → 1) and L555 (Syn rejects) skip earlier Euk cuts (size, Pro-like, pile, chl:size) | Small, dim, no-PE events become Euk |
+| ✔ | Low-chl Euk-with-Syn check (L1038) and the class-6 cluster test (L1062) sit inside `if any(pe3)` | Class 5 from L554 is never checked in files without crypto; catch-all class 5 is never tested for class 6 |
+| | `nogreen` is excluded from `has_chl` but not `has_pe` (L110), against the comment "left out of every rule" | Split-Syn parts can enter PE rules |
+
+### Preserved wrapper (`assign_class_discrete`)
+
+| | Finding | Effect |
+|---|---|---|
+| ✔ | `info.flag` and `info.syn_type` are never updated after the wrapper changes classes (no reference to either in the file) | Unassigned Syn keep a Syn type; new Pro / Euk keep v2 flags 2-3; Euks cut by the wrapper's chl:size cut get no flag 5 (always 0 in preserved runs) |
+| ✔ | Pro-like Euk restore (D:156) restores every `euk_prolike` event that was Euk after the Syn check | Also restores Euks v2 removed for size, chl:size, pile or chl gap |
+| | Wrapper-made Pro (steps D:69-145) skip v2's Pro GL2 ceiling (L618); steps 4-6 have no PE test | PE-bearing events can become Pro |
+| ✔ | `cryptokeep` (D:226-242) always gives 3, uses GL2:GL3 only, and overwrites any class not 3-6 (2, 7, 8, 10, 11) | Skips v2's dim/bright split and BL2:GL3 rule |
+| | Pro runs set `detritus_max_chlSSC` to 0.04 for the whole v2 call (D:45), not just Pro | Every class's detritus cut is looser in Pro runs |
+
+### SYBR runs (`assign_class_hbac`)
+
+- Pro (H:159) has no no-PE test; size is `SSC`, not the GL1-merged `size`; `rng(1)` is hard-coded.
+- No crypto / Euk with Syn classes: PE euks between the SYBR spectrum and Syn colour stay 0, so hbac Euk is not comparable with phyto Euk.
+
+## 2. Flags and order of the last steps (v2)
+
+- Syn typing (L1471-1504) runs before split-Syn parts are set to 0 (L1534): those can keep a `syn_type`.
+- ✔ Flag 3 from the Pro-in-Euk-run pile (L1526) has no `fl == 0` guard and overwrites flags 1, 2, 4, 5.
+- Flag 4 is set before flag 5 (L1523, L1525), so Euks removed by the chl:size cut that are small and no-PE get flag 4.
+- Syn typing covers classes 2, 5, 8 but not 11.
+- Pro in Euk runs (L1320-1341) gives class 7 without the Pro GL2 ceiling and considers split-Syn parts.
+
+## 3. Reference values used after events moved
+
+| Value | Set | Events move | Used |
+|---|---|---|---|
+| Syn reference `syn_PEchl`, `syn_BL3`, `syn_size` | L483-484 | L709 (2 → 3), L1111 (2 → 8), L1115 (2 → 0) | L670, 700, 782, 1102, catch-all |
+| Syn spectrum cut `dB_cut` | L660 and again L731 | L709 | an event can enter `pe_euk` on the first and fail `loose` on the second |
+| Euk chl-size line | `be` L543 and `b` L1039 | L555, L603, L709 | same threshold on two different lines; `R.euk_line` uses `be` |
+| Euk medians | L546, L611, L467 | PE euks leave class 1 only at L709 | taken while class 1 still holds PE euks |
+| `euk_cut` / `ccut` | L527 | Euks added at L534, L555, cut at L603 | catch-all L1125 |
+
+## 4. Downstream class-code lists
+
+| | Where | Problem |
+|---|---|---|
+| ✔ | `review_viewer_template.html:118` (`CK`) | Class toggles and the Counts table leave out 6, 10, 11 |
+| ✔ | `get_cruise_voldists_fromEDItable2.m:258,264` | Euk volume distribution is class 1 only, not 1 + 6 |
+| | `preserved/preserved_table.m:117-127` | Class 10 in no group; size caps differ between Euk groups; Syn types for class 2 only |
+| | `generate_attune_table_EDI_*.m` | Syn total leaves out flag 7 (unpaired green part), unlike `generate_attune_table` |
+| | `make_movieframe_*.m` | Classes 8, 10, 11 never drawn; class 6 points only |
+| | Scoring (`score_discrete`, `holdout_score`, `holdout_review`, `live_holdout_score`, `score_agreement`) | Class 11 (and 10 live) not reported; class 5 scored as PE euk although tables count it in neither Euk nor PE euk |
+| | `review_config` / `review_qc` / `review_frame` | Flags 6-9 not shown or counted |
+| | `process_cruise.m` `class_codes` and v2 header | Say class 8 "count with Syn abundance"; nothing does |
+
+Proposed: one `class_scheme.m` at the Attune root (codes, names, colours, `in_euk`, `in_syn_total`, `in_pe_euk`, score group, flags, syn/bact types) read by all of these, with a test that every code the classifiers return is in it.
+
+## 5. Settings
+
+- Off in both configs, with code behind them (~200 lines): `crypto_split_method` 'gmm' branch (L963-1034, unused since preserved moved to 'gmm2d'), `crypto_red_valley`, `crypto_sat_follow`, `crypto_spec_mix`, `euksyn_max_syn_PE_prc`, the undefined `syn_PE_noise_*` block.
+- Read but never defined (silent fallbacks): `cfg.seed`, `syn_PE_noise_*`, `lp_comp_take_prolike`, `lp_sib_after_large`, `lp_fit_above_floor`; `edge_pro_*` in old scripts that would now error.
+- Never read: `cfg.preserved`.
+- Duplicated: the Euk chl:size cut is coded twice (v2 L1380-1431, wrapper D:243-267; only v2 has the pile gate) with values repeated in both configs; the Syn tolerance window ×3; the crypto spectral cut ×3; `syn_PEchl_tol` has six roles; `crypto_min_PE_above_syn` two; the +0.06 preservation shift set twice.
+- Hard-coded: the minimum count 50 (about 15 places; the wrapper uses 20), `floor.SSC + 0.1`, `edge.BL3 - 0.05`, KDE bandwidths.
+
+## 6. Comments and README that disagree with the code
+
+- 'gmm' said to be the preserved split (`classifier_config.m:79`, v2 L797); preserved uses 'gmm2d'.
+- Low-chl Euk with Syn said to go to 8 (`classifier_config.m:115`, v2 L1035, README:263); setting is 0 (unassigned).
+- v2 and `process_cruise` headers miss classes 6, 9, 10 and flags 5-9.
+- `generate_attune_table.m:15` says class 6 is preserved-only; v2 can assign it live.
+- README:495 `crypto_mix.alpha` description; README:490 vs config 0.05/0.09; README:881 names removed `pro_pick_*`.
+- `discrete_config` comments: DC:23 (Euk mode), DC:111 stray comment, misplaced continuation comments.
+
+## Proposed order of work
+
+Each step is one commit with a `classifier_baseline_diff` against the caf0118 baseline, so every class change is either intended or caught.
+
+1. **One check per class for every route.** A function per class with that class's defining conditions (PE, spectrum, size relative to Syn, chl:size, chl relative to the Euk line, ...), applied to every event that gets the class from any route: main rules, Syn-reject re-check, PE-euk step, catch-all, post-steps and wrapper. The catch-all then only proposes a class. This fixes most of §1 by construction.
+2. **Recompute labels after the wrapper.** Move flag and Syn-type assignment into a function that the wrapper calls again after it changes classes; fix the flag order (§2).
+3. **Main-path bugs** not covered by 1: `pe_big`/`has_pe`, no-Syn defaults, `euk_back` pile gate, the `if any(pe3)` nesting, the Euk restore in the wrapper, `cryptokeep`.
+4. **References after moves** (§3): recompute the Syn and Euk references after the steps that move events, or compute them once from a stable set.
+5. **`class_scheme.m`** and the downstream lists (§4).
+6. **Settings cleanup** (§5): remove dead switches and code, define every setting, one Euk chl:size cut.
+7. **Docs** (§6) and a short `CLASSIFIER_RULES.md` describing each class as it stands.
+
+Decisions:
+- **Class 5 and cryptos downstream (decided 28 Nov):** keep class 5 separate, and dim and bright crypto separate, in AttuneTable and the EDI tables. AttuneTable already has separate `Crypto_dim`, `Crypto_bright` and `Euk_with_Syn` columns; the EDI builders now add `cryptodim_*`, `cryptobright_*` and `euk_with_syn_*` (cells, biovolume and carbon per ml). Scoring against hand gates still pools 3, 4 and 5 as PE euk, because the hand gates have only that group.
+- **Class 8 (decided 28 Nov):** kept separate in AttuneTable (`SynPart` count) and left out of the EDI tables and Syn totals, as the code already does. The v2 header and the `process_cruise` class-code notes no longer say it counts with Syn.
+- **Movie step (decided 28 Nov):** removed; the review pages replace it.
+- **Switches that are off (decided 28 Nov):** remove their code and settings in step 6. Keep a list, `classifier_dev/RETIRED_RULES.md`, with one entry per removed rule: its purpose, what it was tested on and why it was left off, the last commit that has the code (so it can be brought back with `git show`), and the README section with the results. Candidates: `crypto_split_method` 'gmm' branch, `crypto_red_valley`, `crypto_sat_follow`, `crypto_spec_mix`, `euksyn_max_syn_PE_prc`, the `syn_PE_noise_*` block, `peeuk_spill_method` 'mad'.
+- **SYBR runs (decided 28 Nov):** Euk in hbac runs should include PE euks, so it is comparable with phyto runs (Euk + crypto + Euk with Syn). Done in step 1 or 3 for `assign_class_hbac`: PE-bearing Euks between the SYBR spectrum and the Syn colour, now left unassigned, get a class (and the Pro rule gets a no-PE test).
