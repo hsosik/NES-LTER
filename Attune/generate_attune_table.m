@@ -11,8 +11,9 @@ function [] = generate_attune_table(classpath, FCSfileinfopath)
 
 Attune = load([FCSfileinfopath]);
 
-PE_euk_celltypes = [3 4]; %v2: dim and bright crypto
-Euk_celltypes = [1 6]; %class 6: Euks whose PE channels are raised by preservation (27 Nov 2026; preserved samples only)
+Euk_celltypes = 1; %class 1 only. Class 6 (Euks whose PE channels are raised by preservation) has its own
+%Euk_PE_shift columns and is not in the Euk columns, so no event is counted twice (28 Nov 2026; it
+%was in both since 27 Nov)
 
 % identify bead run files and determine mean bead SSC-H for cruise
 % may need to adjust epsilon and/or minpts depending on cruise
@@ -31,12 +32,13 @@ AttuneTable.trigger2_parameter = Attune.FCSfileinfo.trigger2_parameter;
 AttuneTable.trigger2_threshhold = Attune.FCSfileinfo.trigger2_threshhold;
 
 % Creating the variables
-%we want Syn, Euk<=2, Euk<=3, Euk<=5, Euk<=10, Euk<=20, PEeuk<=2, PEeuk<=3,
-%PEeuk<5, PEeuk<10, PEeuk<20
+%Syn, Euk<=2, Euk<=3, Euk<=5, Euk<=10, Euk<=20 (um), Pro. PE-containing Euks are not
+%pooled here: dim and bright crypto and Euk with Syn have their own columns below, so
+%no event is counted in two class columns (combined Euk_w_PE columns dropped 28 Nov 2026)
 
 EukSizes = [0 2 3 5 10 20];
 %numBins = 1+2*(length(EukSizes)-1);
-numBins = 1+2*(length(EukSizes))-1; %this is brittle, added a column for Pro
+numBins = 2+length(EukSizes); %Count has numBins-1 columns: Syn, the 5 Euk size bins, Pro
 Count = NaN(length(filelist),numBins-1);
 Biovol = Count;
 Carbon = Count;
@@ -46,7 +48,7 @@ Scatter_hv = NaN(length(filelist), 1);
 % count, biovolume, carbon of single classes; Syn-type and flag counts
 % (NaN for class files without syn_type / flag, i.e. older classifiers)
 newclass = [3 4 5 6 10 11];
-newclassnames = {'Crypto_dimX' 'Crypto_brightX' 'Euk_with_SynX' 'Euk_PE_shiftX' 'Euk_like_low_chlX' 'Syn_clumpX'}; %6: Euks with PE channels raised by preservation (in the Euk columns) %10: low-chl Euk-like cells, identity uncertain (not in the Euk columns)
+newclassnames = {'Crypto_dimX' 'Crypto_brightX' 'Euk_with_SynX' 'Euk_PE_shiftX' 'Euk_like_low_chlX' 'Syn_clumpX'}; %6: Euks with PE channels raised by preservation (not in the Euk columns) %10: low-chl Euk-like cells, identity uncertain (not in the Euk columns)
 NewCount = NaN(length(filelist), numel(newclass));
 NewBiovol = NewCount; NewCarbon = NewCount;
 SynPart_count = NaN(length(filelist), 1); %class 8: Syn on particle, count only (not Syn size or carbon)
@@ -116,19 +118,11 @@ for count = 1:length(filelist) %go through each of the files in the FCSfileinfo
         Carbon(count,ii+1) = nansum(carbon(ind));
     end
 
-    %now PE containing Euks
-    celltype = PE_euk_celltypes;
-    for ii = 2:length(EukSizes)-1
-        ind = find(diam<=EukSizes(ii+1) & ismember(rename_class, celltype));
-        Count(count,ii+length(EukSizes)-1) = size(ind,1);
-        Biovol(count,ii+length(EukSizes)-1) = nansum(volume(ind));
-        Carbon(count,ii+length(EukSizes)-1) = nansum(carbon(ind));
-    end
-
     %Pro next (added April 2024)
-        Count(count,11) = sum(rename_class==7);
-        Biovol(count,11) = nansum(volume(rename_class==7));
-        Carbon(count,11) = nansum(carbon(rename_class==7));
+        ip = length(EukSizes)+1; %Pro column, after Syn and the Euk size bins
+        Count(count,ip) = sum(rename_class==7);
+        Biovol(count,ip) = nansum(volume(rename_class==7));
+        Carbon(count,ip) = nansum(carbon(rename_class==7));
 
     %single classes split out of the groups above, and Syn on particle (Nov 2026)
     for ii = 1:numel(newclass)
@@ -180,9 +174,6 @@ end
 classnames = {'SynX'};
 for ii = 2:length(EukSizes)
     classnames = [classnames; ['Euk_without_PE_leq' num2str(EukSizes(ii)) 'umX']]; 
-end
-for ii = 3:length(EukSizes)
-    classnames = [classnames; ['Euk_w_PE_leq' num2str(EukSizes(ii)) 'umX']] ;
 end
 
 classnames = [classnames; {'ProX'}];
@@ -247,12 +238,12 @@ AttuneTable = sortrows(AttuneTable, 'StartDate');
 %notes(2) is where assign_class_function should be saved, sometimes saved
 %as its own variable in class files
 if exist('assign_class_function') 
-    table_metadata = {assign_class_function; classpath; string(datetime()); 'PE_with_euk_classes:' num2str(PE_euk_celltypes)};
+    table_metadata = {assign_class_function; classpath; string(datetime())};
 else 
     table_metadata = {notes(2); classpath; string(datetime())};
     if numel(notes) >= 5 %assign_class_v2 class files: class, syn_type and flag code descriptions
         table_metadata = [table_metadata; {notes(1); notes(4); notes(5); ...
-            'Crypto_dim/Crypto_bright = classes 3/4; Euk_PE_shift = class 6 (Euks whose PE channels are raised by preservation; included in the Euk columns); Euk_w_PE = classes 3 and 4; Euk_with_Syn = class 5; Syn_on_particle = class 8 (not in Syn_count); Euk_like_low_chl = class 10 (low-chl Euk-like cells, identity uncertain; not in the Euk columns); Syn_clump = class 11 (Syn-type PE spectrum and PE:chl, several Syn's worth of pigment, much larger than Syn; not in Syn_count); Syn type counts by class (type_ambiguous: the per-file mixture gives no type a posterior of 0.8); Syn_typeX_soft = class 2 Syn by summed mixture posteriors, ambiguous events shared out (NaN where the file had too few Syn and fixed windows were used); flags are class 0 events'; ...
+            'Crypto_dim/Crypto_bright = classes 3/4; Euk_PE_shift = class 6 (Euks whose PE channels are raised by preservation; not in the Euk columns: Euk total = Euk_without_PE_leq20um + Euk_PE_shift for cells up to 20 um); Euk_with_Syn = class 5; Syn_on_particle = class 8 (not in Syn_count); Euk_like_low_chl = class 10 (low-chl Euk-like cells, identity uncertain; not in the Euk columns); Syn_clump = class 11 (Syn-type PE spectrum and PE:chl, several Syns'' worth of pigment, much larger than Syn; not in Syn_count); Syn type counts by class (type_ambiguous: the per-file mixture gives no type a posterior of 0.8); Syn_typeX_soft = class 2 Syn by summed mixture posteriors, ambiguous events shared out (NaN where the file had too few Syn and fixed windows were used); flags are class 0 events'; ...
             'Pro_count/biovolume/carbon NaN in files run without Pro settings; Pro_lower_bound_count = class 7 (Pro above the chl trigger) plus Pro-like events (flag 4) there, NaN in Pro-setting files; Pro_near_trigger_fraction = share of Pro within 0.1 log of the SSC or chl trigger edge (Pro-setting files)'; ...
             'Review_exclude = 1: file marked exclude in the class review (review_decisions.csv); rows kept here, left out of the EDI tables'}];
     end

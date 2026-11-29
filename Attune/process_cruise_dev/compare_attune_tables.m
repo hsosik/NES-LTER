@@ -35,6 +35,14 @@ O = load(fullfile(bc, 'AttuneTable.mat')); O = O.AttuneTable;
 N = load(fullfile(outdir, 'AttuneTable.mat')); N = N.AttuneTable;
 [~, io, in] = intersect(O.Filename, N.Filename);
 O = O(io, :); N = N(in, :);
+% tables built after 28 Nov 2026 have no pooled Euk_w_PE columns (classes 3 + 4 are
+% Crypto_dim and Crypto_bright): rebuild the <=20 um ones from those, all sizes, to compare
+for q = {'count' 'biovolume'}
+    c = ['Euk_w_PE_leq20um_' q{1}];
+    if ~ismember(c, N.Properties.VariableNames) && all(ismember({['Crypto_dim_' q{1}] ['Crypto_bright_' q{1}]}, N.Properties.VariableNames))
+        N.(c) = N.(['Crypto_dim_' q{1}]) + N.(['Crypto_bright_' q{1}]);
+    end
+end
 fprintf('files: %d in common\n', numel(io))
 v = {'Syn_count' 'Euk_without_PE_leq2um_count' 'Euk_without_PE_leq3um_count' 'Euk_without_PE_leq5um_count' ...
     'Euk_without_PE_leq10um_count' 'Euk_without_PE_leq20um_count' 'Euk_w_PE_leq20um_count' 'Pro_count' ...

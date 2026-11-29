@@ -40,7 +40,7 @@ function [M, E] = merge_discrete_tables(cruises, outpath, opt)
 %               "crypto"          crypto_dim_* and crypto_bright_* (classes 3, 4; ESD <= 20 um)
 %               "euk_with_syn"    euk_with_syn_* (class 5; ESD <= 20 um)
 %               "euk_pe_shift"    euk_pe_shift_* (class 6: Euks whose PE channels are raised by
-%                                 preservation; all sizes, already in the redeuk columns)
+%                                 preservation; all sizes, not in the redeuk columns)
 %               "redeuk_all"      redeuk_cells_per_ml etc.: class 1, all sizes
 %               "syn_on_particle" syn_on_particle_cells_per_ml (class 8)
 %               "syn_clump"       syn_clump_cells_per_ml (class 11: Syn clumps, not in syn)
