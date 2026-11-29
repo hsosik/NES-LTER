@@ -348,14 +348,16 @@ det = F.chlSSC < sig.detritus_max_chlSSC;
 % Pro sit at the chl trigger edge, so the largest ones fall below the fixed cut
 % without being detritus; drop Pro only if also far below the Pro cluster's own
 % chl:size (in the sparse tail, not through the cluster's edge)
-pro = class == 7;
+pro = class == 7; pro_det_rel = Inf; syn_det_rel = Inf; %(kept for class_rules)
 if any(pro)
-    det(pro) = det(pro) & F.chlSSC(pro) < median(F.chlSSC(pro)) - sig.pro_chlSSC_sd * 1.4826 * mad(F.chlSSC(pro), 1);
+    pro_det_rel = median(F.chlSSC(pro)) - sig.pro_chlSSC_sd * 1.4826 * mad(F.chlSSC(pro), 1);
+    det(pro) = det(pro) & F.chlSSC(pro) < pro_det_rel;
 end
 % same for Syn: dim-chl Syn near the chl trigger edge (or detected by PE alone)
 synd = class == 2;
 if any(synd)
-    det(synd) = det(synd) & F.chlSSC(synd) < median(F.chlSSC(synd)) - sig.pro_chlSSC_sd * 1.4826 * mad(F.chlSSC(synd), 1);
+    syn_det_rel = median(F.chlSSC(synd)) - sig.pro_chlSSC_sd * 1.4826 * mad(F.chlSSC(synd), 1);
+    det(synd) = det(synd) & F.chlSSC(synd) < syn_det_rel;
 end
 class(det) = 0;
 info.trace.after_detritus = class;
@@ -539,6 +541,7 @@ end
 % size (within euksyn_max_chl_below_euk of the Euk chl-size line) and no smaller
 % than Euks may be -> Euk with Syn (5) if they carry PE with a Syn-like spectrum,
 % else Euk (1)
+pe_syn_rej = false(n, 1); %Syn-reject route into class 5, for class_rules
 if any(syn_rejected) && sum(class == 1) >= 50
     be = robustfit(F.size(class == 1), F.BL3(class == 1));
     eukish = syn_rejected & F.BL3 - (be(1) + be(2) * F.size) > -sig.euksyn_max_chl_below_euk & ...
@@ -552,6 +555,7 @@ if any(syn_rejected) && sum(class == 1) >= 50
     % larger than Syn and clearly less PE per chl than Syn (else they stay unassigned)
     euksyn_ok = F.size > syn_size + sig.peeuk_size_above_syn & F.PEchl < syn_PEchl - sig.peeuk_PEchl_below_syn;
     class(eukish & pe_syn & euksyn_ok) = 5;
+    pe_syn_rej = pe_syn & F.PEchl < syn_PEchl - sig.peeuk_PEchl_below_syn;
     class(eukish & ~pe_syn & ~synpe) = 1;
     info.n_syn_rejected_rechecked = [sum(eukish & pe_syn & euksyn_ok) sum(eukish & ~pe_syn & ~synpe) sum(eukish & ~pe_syn & synpe)];
     info.trace.synpe_held = eukish & ~pe_syn & synpe;
@@ -605,19 +609,20 @@ end
 info.n_euk_below_gap = sum(euk_below_gap & info.trace.after_gmm == 1);
 % Pro have no PE: GL2 must be at the noise level seen in this file's Euks
 % (which also lack PE), else the file's GL2 floor plus a default
+% (the ceiling is set in every file: class_rules applies it to Pro from later steps too)
 pro = class == 7;
+if sum(class == 1) >= 20
+    pro_GL2_max = median(F.GL2(class == 1)) + sig.pro_GL2_above_euk;
+else
+    pro_GL2_max = finfo.floor.GL2 + sig.pro_GL2_default_above_floor;
+end
 if any(pro)
-    if sum(class == 1) >= 20
-        pro_GL2_max = median(F.GL2(class == 1)) + sig.pro_GL2_above_euk;
-    else
-        pro_GL2_max = finfo.floor.GL2 + sig.pro_GL2_default_above_floor;
-    end
     % ... and well outside the Pro cluster's own GL2 spread, so the cut falls in the
     % sparse tail instead of slicing through the top of the cluster
     pro_GL2_max = max(pro_GL2_max, median(F.GL2(pro)) + sig.pro_GL2_sd * 1.4826 * mad(F.GL2(pro), 1));
     class(pro & F.GL2 > pro_GL2_max) = 0;
-    info.pro_GL2_max = pro_GL2_max;
 end
+info.pro_GL2_max = pro_GL2_max;
 % Pro are small single cells: chl pulse no wider than pro_max_AH_above_ref above the
 % pulse reference (see 'wide' above), and no wider than the Pro's own pulse-shape
 % spread allows: median + pro_AH_sd x the spread on the narrow side (which a
@@ -723,6 +728,8 @@ info.trace.after_peeuk = class;
 % unusable; events saturated in GL2 with no usable BL2/GL3 are crypto-type.
 % PE amount: GL2, or BL2 scaled to GL2 (from this file's Syn) where GL2 saturates.
 pe3 = class == 3;
+crypto_spec = false(n, 1); %crypto-type spectrum by the main rule, for class_rules (no PE euks: none)
+euk_line5 = []; %Euk chl-size line of the class-5 low-chl test
 info.crypto_split = struct('n', 0, 'accepted', false);
 if any(pe3)
     satcr = satG2; %GL2-saturated events taken as crypto-type (see peeuk_sat_spectrum below)
@@ -783,6 +790,7 @@ if any(pe3)
         joined = false(n, 1);
     end
     cr = pe3 & crypto;
+    crypto_spec = crypto;
     class(pe3 & ~crypto) = 5;
     class(cr) = 4;
     % dim (3) / bright (4) by spectrum (crypto_split_method 'spectrum', Nov 2026): in
@@ -1036,7 +1044,7 @@ if any(pe3)
     % a Syn but aggregates / detritus with a Syn and a little chl (two groups in
     % EN727 and AR92, ~1.2 and ~0.2 below the line): count them as Syn on a particle
     if any(class == 5) && sum(class == 1) >= 50
-        b = robustfit(F.size(class == 1), F.BL3(class == 1));
+        b = robustfit(F.size(class == 1), F.BL3(class == 1)); euk_line5 = b;
         euksyn_lowchl = class == 5 & F.BL3 - (b(1) + b(2) * F.size) < -sig.euksyn_max_chl_below_euk;
         class(euksyn_lowchl) = sig.euksyn_low_chl_class; %8 = Syn on particle, or 0 = leave unassigned
         info.trace.euksyn_lowchl = euksyn_lowchl;
@@ -1114,15 +1122,49 @@ if any(class == 2)
     % (e.g. too little chl even for one Syn): not Syn. Large Syn on the trend stay Syn
     class(class == 2 & F.size > synpart_cut & below_trend) = 0;
 end
+% references and event masks for class_rules (classifier review step 1, Nov 2026): every
+% reference is settled here, so the catch-all and the final rule check below (and the
+% preserved wrapper, from info.rule_ref) test each class against the same conditions
+G = struct();
+G.valid = ~noblue & ~nogreen & ~mergedg;
+G.has_chl = has_chl; G.has_pe = has_pe; G.pe_min = pe_min; G.pile_ev = pile_ev;
+G.at_edge = false(n, 1); if isfield(edge, 'BL3'), G.at_edge = F.BL3 >= edge.BL3; end
+G.syn_size = syn_size; G.syn_PEchl = syn_PEchl;
+% Syn window: the Syn check's (centred on the Syn components) joined with the same window
+% re-centred on the checked Syn (syn_size, syn_PEchl), as the catch-all tested its Syn
+% before step 1. The check's window alone took 20k catch-all Syn below its size floor in
+% the held-out live runs (AR92 15Aug2025(19) Euk(13): Syn peak -1.01 before the check,
+% -1.35 after; 3,628 small Syn lost, old classes call them Syn)
+sw = info.rules.syn_check;
+sw.size_lo = min(sw.size_lo, syn_size - (sw.size - sw.size_lo)); sw.size_hi = max(sw.size_hi, syn_size + (sw.size_hi - sw.size));
+sw.PEchl_lo = min(sw.PEchl_lo, syn_PEchl - (sw.PEchl - sw.PEchl_lo)); sw.PEchl_hi = max(sw.PEchl_hi, syn_PEchl + (sw.PEchl_hi - sw.PEchl));
+G.syn_check = sw; G.syn_PE_floor = syn_PE_floor; G.syn_det_rel = syn_det_rel; G.gl3ok = gl3ok;
+G.synpart_cut = Inf; G.below_trend = false(n, 1); G.synpart_ok = false(n, 1);
+if exist('synpart_cut', 'var'), G.synpart_cut = synpart_cut; G.below_trend = below_trend; G.synpart_ok = synpart_rule; end
+if sig.euksyn_low_chl_class == 8 && isfield(info.trace, 'euksyn_lowchl'), G.synpart_ok = G.synpart_ok | info.trace.euksyn_lowchl; end
+G.euk_prolike = euk_prolike; G.euk_below_gap = euk_below_gap;
+if exist('euk_cut', 'var'), G.euk_cut = euk_cut; else, G.euk_cut = sig.detritus_max_chlSSC; end
+G.pe_euk = pe_euk; G.crypto_spec = crypto_spec; G.pe_syn_rej = pe_syn_rej;
+G.euk_line = euk_line5;
+if isempty(G.euk_line) && sum(class == 1) >= 50, G.euk_line = robustfit(F.size(class == 1), F.BL3(class == 1)); end
+G.okB = okB; G.crypto_dB_cut = info.crypto_dB_cut;
+syC = class == 2 & okB & ~satG2;
+G.dBc = nan(n, 1);
+if sum(syC) >= 50, G.dBc = (F.BL2 - F.GL3) - median(F.BL2(syC) - F.GL3(syC)); end
+G.pro_GL2_max = pro_GL2_max; G.pro_wide_pulse = pro_wide_pulse; G.pro_det_rel = pro_det_rel;
+info.rule_ref = G;
+
 % catch-all (Nov 2026): no event that looks like a cell is left unassigned. An
 % event is cell-like if it carries PE like a cell or chl like a cell for its size
 % (above the detritus cut and, for particles well larger than Syn, above this
 % file's Euk chl:size cut). Unassigned cell-like events take the majority class of
-% their nearest assigned neighbours in [size, chl, PE, BL2, GL3], if they also meet
-% that class's own rules (sizes relative to Syn; never Pro, see below); otherwise
-% they stay unassigned. The Pro tail at the chl trigger in files run without Pro
+% their nearest assigned neighbours in [size, chl, PE, BL2, GL3]; the catch-all only
+% proposes the class: the event keeps it if it meets that class's rules (class_rules,
+% the same check every route passes) and the few catch-all conditions below (never
+% Pro; Euk chl floor; class 6 only inside the file's class-6 cluster); otherwise it
+% stays unassigned. The Pro tail at the chl trigger in files run without Pro
 % settings stays unassigned.
-if exist('euk_cut', 'var'), ccut = euk_cut; else, ccut = sig.detritus_max_chlSSC; end
+ccut = G.euk_cut;
 cell_chl = has_chl & F.chlSSC > sig.detritus_max_chlSSC & (F.size <= syn_size + sig.euk_rescue_size_above_syn | F.chlSSC > ccut);
 % PE like a cell: at least ~1/3 of a Syn's PE (detected-but-faint PE near the GL2
 % trigger is common on non-phyto particles)
@@ -1135,6 +1177,7 @@ if ~isfield(info.trace, 'euksyn_lowchl'), info.trace.euksyn_lowchl = false(n, 1)
 left = class == 0 & (cell_pe | cell_chl) & ~euk_below_gap & ~pile_ev & ~(info.trace.euksyn_lowchl & sig.euksyn_low_chl_class == 0);
 refset = ismember(class, [1 2 3 4 5 6 7 8]);
 info.n_catchall = 0; info.n_catchall_syn_clump = 0;
+info.trace.catchall_syn_proposed = false(n, 1); %events the catch-all proposed as Syn, kept or not (pe_syn_trim)
 if any(left) && sum(refset) >= 50
     Z = [F.size F.BL3 F.GL2 F.BL2 F.GL3];
     zs = std(Z(refset, :)); zs(zs == 0) = 1;
@@ -1143,64 +1186,32 @@ if any(left) && sum(refset) >= 50
     if numel(ir) > sig.catchall_max_ref, ir = ir(randperm(numel(ir), sig.catchall_max_ref)); end
     nn = knnsearch(Z(ir, :), Z(left, :), 'K', min(sig.catchall_k, numel(ir)));
     nl = mode(reshape(class(ir(nn)), size(nn)), 2);
-    % the neighbours' class is taken only if the event also meets that class's own
-    % rules; tiny signals far smaller than Syn, for example, are neither Euks nor Syn
     fz = F(left, :);
-    smin_euk = syn_size - sig.euk_min_size_below_syn;
-    ok = false(size(nl));
-    ok(nl == 1 | nl == 5) = fz.size(nl == 1 | nl == 5) > smin_euk;
-    ep = euk_prolike(left); ok((nl == 1 | nl == 5) & ep) = false; %small, dim, no PE: Pro-like, not Euk
-    % catch-all Euks carry no Syn-like PE either (rule above)
-    hpz = has_pe(left);
-    ok(nl == 1) = ok(nl == 1) & ~(hpz(nl == 1) & fz.PEchl(nl == 1) > syn_PEchl - sig.syn_PEchl_tol);
-    % no catch-all Euk may have less chl than the Euks the main rules accepted: at
-    % any size, chl must reach the lower edge of the main-rule Euks about their
-    % chl-size line (catchall_euk_chl_prc percentile of the residuals), and chl per
-    % scatter must pass the Euk chl:scatter cut
+    Mz = class_rules(fz, subset_ref(G, left), sig);
+    % catch-all Euks and Euk with Syn: chl no lower than the Euks the main rules accepted,
+    % at any size (catchall_euk_chl_prc percentile of the main-rule Euks' residuals about
+    % their chl-size line)
+    lowe = false(size(nl));
     if sum(class == 1) >= 50
         e1 = class == 1;
         bl = robustfit(F.size(e1), F.BL3(e1));
         rlo = prctile(F.BL3(e1) - (bl(1) + bl(2) * F.size(e1)), sig.catchall_euk_chl_prc);
         lowe = (nl == 1 | nl == 5) & (fz.BL3 < bl(1) + bl(2) * fz.size + rlo | fz.chlSSC < ccut);
-        % Euk with Syn also within euksyn_max_chl_below_euk of the Euk chl-size line
-        lowe = lowe | (nl == 5 & fz.BL3 < bl(1) + bl(2) * fz.size - sig.euksyn_max_chl_below_euk);
-        ok(lowe) = false;
         info.catchall_euk_floor = [bl' rlo];
     end
-    if exist('synpart_cut', 'var'), smax2 = synpart_cut; else, smax2 = syn_size + sig.syn_size_tol; end
-    ok(nl == 2) = fz.size(nl == 2) > syn_size - min(sig.syn_size_max_below, max(sig.syn_size_tol_below, sig.syn_size_sd * syn_size_sdv)) & fz.size(nl == 2) < smax2 & ...
-        fz.GL2(nl == 2) >= syn_PE_floor & fz.PEchl(nl == 2) > syn_PEchl - sig.syn_PEchl_tol & fz.PEchl(nl == 2) < syn_PEchl + max(sig.syn_PEchl_tol, sig.syn_PEchl_sd * syn_PEchl_sdv);
-    ok(nl == 3 | nl == 4) = fz.size(nl == 3 | nl == 4) > syn_size + sig.peeuk_size_above_syn;
-    % ... with chl like a cell, as the main PE-euk rule (Nov 2026): faint PE on large detritus
-    % (chl:size about -1) took PE-euk neighbours in EN661 06Feb(5) Sample(5)
-    if sig.catchall_peeuk_det, ok(nl == 3 | nl == 4) = ok(nl == 3 | nl == 4) & fz.chlSSC(nl == 3 | nl == 4) > sig.detritus_max_chlSSC; end
-    % ... and a crypto-type spectrum, as the main crypto rule (Nov 2026): Syn clumps
-    % (Syn PE:chl and BL2:GL3, ~1.5 log10 larger than Syn) took crypto neighbours by
-    % size and brightness in AR77 11Oct2023(12) Sample(43) (223 events, dB -0.13 vs
-    % the crypto cut -0.46). Crypto-type: BL2:GL3 below this file's crypto cut relative
-    % to Syn, or GL2:GL3 below peeuk_max_GL2GL3; GL2-saturated events without a usable
-    % non-crypto spectrum (as peeuk_sat_spectrum)
-    clumpz = false(size(nl)); %Syn clumps (crypto neighbours, Syn spectrum and PE:chl): set below
+    % Syn clumps: events with crypto neighbours but a Syn-type spectrum and Syn PE:chl (PE and
+    % chl both ~4-5x a Syn, on the Syn line): catchall_syn_clump_class (11 = Syn clump; 0
+    % leaves them unassigned). AR77 11Oct2023(12) Sample(43): 223 such events took crypto
+    % neighbours by size and brightness (dB -0.13 vs the crypto cut -0.46)
+    clumpz = false(size(nl));
     if sig.catchall_crypto_spectrum && any(nl == 3 | nl == 4)
-        syC = class == 2 & okB & ~satG2;
-        dBc = nan(n, 1);
-        if sum(syC) >= 50, dBc = (F.BL2 - F.GL3) - median(F.BL2(syC) - F.GL3(syC)); end
-        % GL2:GL3 only where BL2:GL3 is unusable, as the main crypto rule (a BL3-saturated
-        % event with a Syn-like BL2:GL3 passed on GL2:GL3 alone in AR77 Sample(43))
-        cspec = (~okB & ~satG2 & F.GL2GL3 < sig.peeuk_max_GL2GL3) | (okB & dBc < info.crypto_dB_cut) | (satG2 & ~(okB & dBc >= info.crypto_dB_cut));
-        cz = cspec(left);
-        ok(nl == 3 | nl == 4) = ok(nl == 3 | nl == 4) & cz(nl == 3 | nl == 4);
-        % those with a Syn-type spectrum and Syn PE:chl are Syn clumps (PE and chl
-        % both ~4-5x a Syn, on the Syn line): catchall_syn_clump_class (11 = Syn
-        % clump; 0 leaves them unassigned)
-        dz = dBc(left);
-        okz = okB(left);
-        clumpz = (nl == 3 | nl == 4) & ~cz & okz & dz >= info.crypto_dB_cut & abs(fz.PEchl - syn_PEchl) < sig.syn_PEchl_tol;
+        clumpz = (nl == 3 | nl == 4) & ~Mz(:, 4) & Mz(:, 12);
         % catch-all cryptos take dim/bright by the same rule as the main cryptos
         % (crypto_split_method 'spectrum'), not their neighbours' label: red-shifted
         % BL2:GL3 = 3, else 4; without a usable spectrum, GL2-saturated = 4, otherwise
         % by the PE floor (GL2 above the Syn median, log10 Syn equivalents)
         if isfield(sig, 'crypto_split_method') && any(strcmp(sig.crypto_split_method, {'spectrum' 'gmm2d'})) && sum(syC) >= 50
+            dz = G.dBc(left); okz = okB(left);
             usz = okz & isfinite(dz) & ~satG2(left);
             pez = fz.GL2 - median(F.GL2(syC));
             lab = 4 * ones(size(nl));
@@ -1223,15 +1234,26 @@ if any(left) && sum(refset) >= 50
             if isfield(info.crypto_split, 'follow_on') && info.crypto_split.follow_on
                 cF = info.crypto_split.follow_centres; sF = info.crypto_split.follow_sd;
                 flz = usz & dz >= rc & dz < rc + sig.crypto_pe_follow_dB & abs(pez - cF(1)) / sF(1) < abs(pez - cF(2)) / sF(2);
-                lab(flz) = 3; info.crypto_split.n_pe_follow_catchall = sum(flz & (nl == 3 | nl == 4) & ok);
+                lab(flz) = 3; info.crypto_split.n_pe_follow_catchall = sum(flz & (nl == 3 | nl == 4) & Mz(:, 4));
             end
             if isfield(info.crypto_split, 'sat_reach_red') && info.crypto_split.sat_reach_red && ~info.crypto_split.sat_reach_main
                 lab(satG2(left) & okz & isfinite(dz) & dz < rc) = 3; %saturated, red group reaches saturation (crypto_sat_follow)
             end
-            relab = (nl == 3 | nl == 4) & ok;
+            relab = (nl == 3 | nl == 4) & Mz(:, 4);
             nl(relab) = lab(relab);
         end
     end
+    nl(clumpz) = sig.catchall_syn_clump_class;
+    % keep the proposed class only where the event meets that class's rules
+    ok = Mz(sub2ind(size(Mz), (1:numel(nl))', nl + 1)) & nl > 0;
+    ok(lowe) = false;
+    % catch-all Syn no larger than the Syn-on-particle size cut (syn_size + syn_size_tol
+    % without one), as before step 1: the Syn rule rejects larger events only below the Syn
+    % chl trend, and the catch-all gave Syn neighbours to events ~0.5 log larger than Syn
+    % (EN655 C07N13: 343, hand none 289; EN706 C20N22: 223, all hand none)
+    if isfinite(G.synpart_cut), smax2 = G.synpart_cut; else, smax2 = syn_size + sig.syn_size_tol; end
+    bigsyn = nl == 2 & fz.size >= smax2;
+    ok(bigsyn) = false;
     % the catch-all adds no Pro (Nov 2026): Pro come only from components named Pro.
     % Catch-all Pro were mostly faint events just above the chl trigger, smaller than
     % the file's Pro (8,153 in 77 underway Pro-setting files, 4% of them old-class Pro,
@@ -1239,14 +1261,21 @@ if any(left) && sum(refset) >= 50
     % C15N09 (1,337 of 1,603, from the trigger-floor pile). Unassigned events whose
     % neighbours are Pro stay unassigned
     ok(nl == 7) = false;
-    if exist('synpart_cut', 'var'), c8 = synpart_cut; else, c8 = syn_size + sig.synpart_min_size_above; end
-    ok(nl == 8) = fz.size(nl == 8) > c8;
-    % ... and the rest of the Syn-on-particle rules (Syn-like PE:chl and spectrum, about
-    % one Syn's chl, below the Syn chl trend); Euk with Syn: the PE-euk size and PE:chl rules
-    if exist('synpart_rule', 'var'), sr = synpart_rule(left); ok(nl == 8) = ok(nl == 8) & sr(nl == 8); end
-    ok(nl == 5) = ok(nl == 5) & fz.size(nl == 5) > syn_size + sig.peeuk_size_above_syn & fz.PEchl(nl == 5) < syn_PEchl - sig.peeuk_PEchl_below_syn;
-    nl(clumpz) = sig.catchall_syn_clump_class; ok(clumpz) = sig.catchall_syn_clump_class > 0;
-    info.n_catchall_syn_clump = sum(clumpz);
+    % class 6 is a population (the file's class-6 cluster): catch-all events join it only
+    % inside the cluster's PE:chl and GL2:GL3 window and when they meet the Euk-with-Syn
+    % rules, as the cluster's own members did
+    c6 = nl == 6;
+    if any(c6)
+        pc = info.peeuk_cluster;
+        if isfield(pc, 'accepted') && pc.accepted
+            ok(c6) = ok(c6) & Mz(c6, 6) & abs(fz.PEchl(c6) - pc.PEchl) < sig.peeuk_cluster.win_sd * pc.sd_PEchl & ...
+                abs(fz.GL2GL3(c6) - pc.GL2GL3) < sig.peeuk_cluster.win_sd * pc.sd_GL2GL3;
+        else
+            ok(c6) = false;
+        end
+    end
+    info.trace.catchall_syn_proposed(left) = nl == 2 & ~bigsyn;
+    info.n_catchall_syn_clump = sum(clumpz & ok);
     nl(~ok) = 0;
     class(left) = nl;
     left(left) = ok;
@@ -1430,6 +1459,12 @@ if sig.euk_chl_in_v2 && sig.euk_chl.on && isfield(edge, 'BL3')
         euk_chl_low = ec_low; class(ec_low) = 0;
     end
 end
+% every class's rules, once more, for every event (classifier review step 1, Nov 2026):
+% the steps after the main rules (Syn-check rejects, PE euks, the catch-all, the Euk-with-Syn
+% PE floor, Pro in Euk runs, class 10) can give a class to events that skipped one of its
+% checks. Events that do not meet their class's rules (class_rules) are unassigned;
+% Euk with Syn below the Euk chl-size line count as the low-chl ones (flag 1)
+[class, info] = apply_class_rules(class, info, F, sig);
 % rule boundaries for plotting (plot_v2_rules); values as used in this file
 R = struct();
 R.detritus_chlSSC = sig.detritus_max_chlSSC;
@@ -1548,6 +1583,13 @@ info.flag_names = {'Syn-pigment particle, low chl (degraded Syn/Euk, grazer, det
 info.syn_type_names = sig.syn_type_names; info.syn_type_edges = sig.syn_type_edges;
 info.syn_typeA_min_above_floor = sig.syn_typeA_min_above_floor; info.syn_typeA_dim_slope = sig.syn_typeA_dim_slope;
 info.features = F;
+end
+
+function G = subset_ref(G, m)
+% class_rules references for the events in mask m (per-event fields subset; numbers kept)
+f = {'valid' 'has_chl' 'has_pe' 'pile_ev' 'at_edge' 'gl3ok' 'below_trend' 'synpart_ok' 'euk_prolike' 'euk_below_gap' ...
+    'pe_euk' 'crypto_spec' 'pe_syn_rej' 'okB' 'dBc' 'pro_wide_pulse'};
+for k = 1:numel(f), G.(f{k}) = G.(f{k})(m); end
 end
 
 function s = sat_col(fcsdat, j, frac)

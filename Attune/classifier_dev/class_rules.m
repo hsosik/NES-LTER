@@ -1,0 +1,99 @@
+function M = class_rules(F, G, sig)
+% function M = class_rules(F, G, sig)
+% The conditions an event must meet to hold each class, whichever route gave it the class
+% (mixture components and main rules, Syn-check rejects, the PE-euk step, the catch-all,
+% later post-steps, the preserved wrapper). M(i, k + 1) is true when event i meets the
+% rules of class k (codes 0-11; 0 and 9 always true). Each class's conditions are those
+% of its main-rule route, written once, so a route that skips a check is caught here
+% (classifier review step 1, Nov 2026; CLASSIFIER_REVIEW.md).
+%
+% F   - info.features (event features)
+% G   - info.rule_ref: the file's references and event masks, set in assign_class_v2
+%       just before the catch-all (when every reference is settled)
+% sig - cfg.sig
+%
+% Rules by class (references are this file's, as the main rules use them):
+%  every class: not a split-Syn part, not the capped trigger-noise pile
+%  1  Euk: pigment present (has_chl); no smaller than Syn - euk_min_size_below_syn; not
+%     Pro-like (small, dim, no PE); no Syn-like PE (PE:chl within syn_PEchl_tol of Syn);
+%     chl:size above the file's Euk cut; not below the Euk chl gap
+%  2  Syn: has_chl; inside the Syn-check window (PE:chl, size, GL2:GL3 where GL3 is
+%     usable); PE at or above the Syn PE floor; not detritus (chl:size, relative to the
+%     Syn cluster); not larger than the Syn-on-particle size cut and below the Syn chl trend
+%  3, 4  crypto: has_chl and PE detected; passes the PE-euk test (PE above the large-Euk
+%     spillover trend, larger than Syn + peeuk_size_above_syn, chl:size above detritus,
+%     PE:chl below Syn or a crypto-type spectrum); crypto-type spectrum by the main rule
+%  5  Euk with Syn: has_chl; larger than Syn + peeuk_size_above_syn; chl:size above
+%     detritus; within euksyn_max_chl_below_euk of the Euk chl-size line; and either the
+%     PE-euk test with a non-crypto spectrum, or the Syn-reject route (Syn-like PE
+%     spectrum, PE:chl above the Euks' and below Syn - peeuk_PEchl_below_syn)
+%  6  Euk, PE raised by preservation: has_chl; PE detected; chl:size above detritus; no
+%     smaller than Syn - euk_min_size_below_syn (the population test stays where it is)
+%  7  Pro: pigment present or chl at the trigger edge; no PE (GL2 at or below the file's
+%     Pro ceiling, or PE not detected); chl pulse not wide; not detritus (relative to the
+%     Pro cluster)
+%  8  Syn on particle: the Syn-on-particle rule
+%  10 low-chl Euk-like: the Euk rules, no PE, inside the class-10 size and chl:size box
+%  11 Syn clump: has_chl; PE detected; larger than Syn + peeuk_size_above_syn; chl:size
+%     above detritus; Syn-type BL2:GL3 (at or above the crypto cut) and PE:chl within
+%     syn_PEchl_tol of Syn
+%
+% Nov 2026, classifier review
+
+n = height(F);
+M = false(n, 12);
+M(:, [1 10]) = true; % 0 unassigned, 9 bacteria (SYBR runs only)
+det = sig.detritus_max_chlSSC;
+base = G.valid & ~G.pile_ev;
+cell = base & G.has_chl;
+big = F.size > G.syn_size + sig.peeuk_size_above_syn;
+notdet = F.chlSSC > det;
+
+% 1 Euk
+euk = cell & F.size > G.syn_size - sig.euk_min_size_below_syn & ~G.euk_prolike & ...
+    ~(G.has_pe & F.PEchl > G.syn_PEchl - sig.syn_PEchl_tol) & F.chlSSC > G.euk_cut & ~G.euk_below_gap;
+M(:, 2) = euk;
+
+% 2 Syn
+s = G.syn_check;
+syn = cell & F.PEchl >= s.PEchl_lo & F.PEchl <= s.PEchl_hi & F.size >= s.size_lo & F.size <= s.size_hi & ...
+    ~(G.gl3ok & (F.GL2GL3 < s.GL2GL3_lo | F.GL2GL3 > s.GL2GL3_hi)) & F.GL2 >= G.syn_PE_floor & ...
+    ~(F.chlSSC < det & F.chlSSC < G.syn_det_rel) & ~(F.size > G.synpart_cut & G.below_trend);
+M(:, 3) = syn;
+
+% 3, 4 crypto
+cr = cell & G.has_pe & G.pe_euk & G.crypto_spec;
+M(:, 4) = cr; M(:, 5) = cr;
+
+% 5 Euk with Syn
+line5 = euk_line_ok(F, G, sig);
+M(:, 6) = cell & big & notdet & line5 & ((G.pe_euk & ~G.crypto_spec) | G.pe_syn_rej);
+
+% 6 Euk, PE raised by preservation
+M(:, 7) = cell & F.GL2 > G.pe_min & notdet & F.size > G.syn_size - sig.euk_min_size_below_syn;
+
+% 7 Pro
+M(:, 8) = base & (G.has_chl | G.at_edge) & (F.GL2 <= G.pro_GL2_max | ~G.has_pe) & ~G.pro_wide_pulse & ...
+    ~(F.chlSSC < det & F.chlSSC < G.pro_det_rel);
+
+% 8 Syn on particle
+M(:, 9) = base & G.synpart_ok;
+
+% 10 low-chl Euk-like
+if isfield(sig, 'dim_euk_class') && sig.dim_euk_class
+    M(:, 11) = euk & ~G.has_pe & F.size >= G.syn_size + sig.dim_euk_size_above(1) & F.size <= G.syn_size + sig.dim_euk_size_above(2) & ...
+        notdet & F.chlSSC < sig.dim_euk_max_chlSSC;
+end
+
+% 11 Syn clump
+M(:, 12) = cell & G.has_pe & big & notdet & G.okB & G.dBc >= G.crypto_dB_cut & abs(F.PEchl - G.syn_PEchl) < sig.syn_PEchl_tol;
+end
+
+
+function ok = euk_line_ok(F, G, sig)
+% chl within euksyn_max_chl_below_euk of the Euk chl-size line (true where there is no line)
+ok = true(height(F), 1);
+if ~isempty(G.euk_line)
+    ok = F.BL3 - (G.euk_line(1) + G.euk_line(2) * F.size) >= -sig.euksyn_max_chl_below_euk;
+end
+end

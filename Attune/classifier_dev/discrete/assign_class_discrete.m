@@ -48,6 +48,7 @@ end
 [cfg.sig.pe_min_PEchl, info_pe] = euk_autofluor_cut(fcsdat, fcshdr, ref, cfg, runtype);
 [class, info] = assign_class_v2(fcsdat, fcshdr, ref, cfg, assign_pro);
 info.euk_autofluor = info_pe;
+G = []; if isfield(info, 'rule_ref'), G = info.rule_ref; end %class_rules references; this wrapper's routes are marked in it
 info.pe_syn_trim = struct('applied', false, 'n', 0, 'gap', -Inf);
 if strcmp(runtype, 'PE')
     [class, info.pe_syn_trim] = pe_syn_trim(class, info, cfg);
@@ -157,6 +158,7 @@ if strcmp(runtype, 'CHL') && isfield(info, 'trace') && isfield(info.trace, 'euk_
     sc = cfg.sig.lp_lda(1) * F.chlSSC + cfg.sig.lp_lda(2) * F.GL2GL3 + cfg.sig.lp_lda(3);
     back = pl & sc < -cfg.sig.euk_restore_margin;
     class(back) = 1; info.n_euk_prolike_restored = sum(back);
+    if ~isempty(G), G.euk_prolike(back) = false; end %Euk-side spectrum: not Pro-like (the other Euk rules still apply)
 end
 % Euks need chl for their size relative to the run's own Euks: faint particles near the
 % chl trigger with low chl:size were Euk (EN661 C07N05 CHL, 180 m: 498 auto vs 185 hand
@@ -213,6 +215,7 @@ if dc.on && isfield(info, 'gmm') && ~isempty(info.gmm) && isfield(info, 'comp') 
                 if dBm >= info.crypto_dB_cut && dGm >= pcl.min_dGL2GL3_syn, to = pcl.class; end
             end
             class(m) = to; info.n_crypto_from_syn = sum(m); info.crypto_from_syn = k(:)'; info.crypto_from_syn_class = to;
+            if ~isempty(G), G.pe_euk(m) = true; G.crypto_spec(m) = true; end %crypto by the component as a whole
         end
     end
 end
@@ -238,6 +241,7 @@ if ck.on && all(isfield(info.trace, {'after_pro_pe'})) && isfield(info.trigger_e
             & F.size > syn_size + cfg.sig.peeuk_size_above_syn & F.PEchl > median(F.PEchl(core)) + ck.PEchl_above_euk ...
             & F.chlSSC > cfg.sig.detritus_max_chlSSC;
         class(m) = 3; info.n_crypto_kept = sum(m);
+        if ~isempty(G), G.pe_euk(m) = true; end %kept although they failed the PE-euk PE test (the other crypto rules still apply)
     end
 end
 info.euk_chl_cut = NaN; info.n_euk_lowchl = 0; info.n_euk_dim = 0; info.n_euk_highpe = 0; info.euk_ridge = NaN(1, 3);
@@ -310,6 +314,14 @@ if isfield(cfg.sig, 'floor_syn') && sum(class == 2) >= cfg.sig.floor_syn.min_syn
     apply = fs.on && (~isfield(fs, 'runtypes') || ismember(runtype, fs.runtypes));
     info.floor_syn = struct('on', apply, 'n', sum(m), 'mask', m);
     if apply, class(m) = 0; end
+end
+% every class's rules for every event (classifier review step 1, Nov 2026), as at the end of
+% assign_class_v2: the steps above give classes without all of v2's checks (Pro without the
+% Pro PE ceiling, restored Euks without the Euk chl:size or pile tests). The routes above
+% that decide on a population (Euk restore, crypto from a Syn-named component, crypto kept)
+% are marked in G so only the test they exist to override is skipped
+if ~isempty(G)
+    [class, info] = apply_class_rules(class, info, info.features, cfg.sig, G, 'rule_fail_wrapper');
 end
 info.pro = pro_completeness(info, class, cfg);
 info.discrete_cfg = cfg.sig;
@@ -542,7 +554,19 @@ s = struct('applied', false, 'n', 0, 'gap', -Inf);
 if ~isfield(info.trigger_edges, 'GL2') || ~isfinite(g.pesyn_gap_depth), return, end
 e = info.trigger_edges.GL2;
 syn = class == 2 & isfinite(F.BL3);
-x = F.BL3(syn);
+% the faint group is found among the Syn and the events v2's catch-all proposed as Syn
+% that meet every Syn rule but the detritus chl:size test: the catch-all's Syn rule
+% (step 1) rejects part of the group at detritus chl:size, and the valley test must not
+% depend on how much of the group is left (EN617 C12N16: with only the kept part no lower
+% peak was found and ~1,000 faint events stayed Syn; EN720 C16N19: the trim fired where
+% it had not). This is the set the trim was tuned on (the catch-all before step 1)
+grp = syn;
+if isfield(info.trace, 'catchall_syn_proposed') && isfield(info, 'rule_ref')
+    Gd = info.rule_ref; Gd.syn_det_rel = -Inf; % detritus test off
+    Md = class_rules(F, Gd, g);
+    grp = (syn | (info.trace.catchall_syn_proposed & Md(:, 3))) & isfinite(F.BL3);
+end
+x = F.BL3(grp);
 if numel(x) < 200, return, end
 [fk, gk] = ksdensity(x, 'NumPoints', 400, 'Bandwidth', g.pesyn_gap_bw);
 [~, ip] = max(fk);
