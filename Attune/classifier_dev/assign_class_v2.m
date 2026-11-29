@@ -1494,87 +1494,28 @@ R.sat_frac = sig.sat_frac;
 if isfield(info, 'rules'), R.syn_check = info.rules.syn_check; end
 info.rules = R;
 info.syn_ref = struct('PEchl', syn_PEchl, 'GL2GL3', syn_GL2GL3, 'BL3', syn_BL3, 'size', syn_size, 'GL2GL3_range', syn_range);
-% Syn spectral subtype (Nov 2026): fixed windows on the bead-normalized excitation
-% ratio BL2-GL2 (PUB:PEB proxy), the same in every file and cruise. Kept as a
-% separate label so class 2 (and its counts downstream) is unchanged:
-% 1/2/3/4 = types A/B/C/D in order of BL2-GL2, 5 = type ambiguous (mixture, below),
-% 9 = Syn-bearing event whose spectrum is not usable, 0 = other. The windows are the
-% fallback for files with few Syn. In dim Syn the ratio is noisy and spreads type B below the
-% first edge (summer: up to half of the dimmest Syn), so for Syn whose BL2 or GL2 is
-% less than syn_typeA_min_above_floor above its floor the type-A edge moves left by
-% syn_typeA_dim_slope per log10 of shortfall
-st = zeros(n, 1, 'uint8');
-synlike = ismember(class, [2 5 8]);
-% the type uses BL2 and GL2 only, so only those must be on scale (GL3 near its floor,
-% common for dim summer Syn, does not matter here)
-usable = ~satch('BL2') & ~satch('GL2') & ...
-    F.BL2 > finfo.floor.BL2 + sig.syn_type_min_above_floor & F.GL2 > finfo.floor.GL2 + sig.syn_type_min_above_floor;
-ex = F.BL2 - F.GL2;
-st(synlike) = 9;
-typed = synlike & usable;
-st(typed) = 1 + sum(ex(typed) >= sig.syn_type_edges(:)', 2);
-% type A edge by brightness b (the dimmer of BL2 and GL2 above its floor): the first
-% edge where b >= syn_typeA_min_above_floor, further left by syn_typeA_dim_slope per
-% log10 below that; events between that edge and the first edge stay B
-shortfall = max(0, sig.syn_typeA_min_above_floor - min(F.BL2 - finfo.floor.BL2, F.GL2 - finfo.floor.GL2));
-dimA = typed & st == 1 & ex >= sig.syn_type_edges(1) - sig.syn_typeA_dim_slope * shortfall;
-st(dimA) = 2;
-% per-file mixture (syn_type_mixture, Nov 2026) replaces the windows where there are
-% enough typed class-2 Syn: types the file does not need are not used, and events
-% whose type is not clear (posterior < syn_mix.pmin) get 5 (ambiguous). Fitted to
-% class 2; Euk with Syn (5) and Syn on particle (8) take posteriors from that fit.
-% info.syn_mix: method, kept types, positions, widths, elimination path, and soft
-% counts (summed posteriors) per class 2/5/8 x type A-D
-info.syn_mix = struct('method', 'windows', 'n_fit', sum(typed & class == 2), 'keep', true(1, 4), 'mu', nan(1, 4), 's', nan(1, 4), ...
-    'path', {cell(0, 2)}, 'soft', nan(3, 4), 'n_ambiguous', 0);
-if isfield(sig, 'syn_mix') && sig.syn_mix.on && sum(typed & class == 2) >= sig.syn_mix.min_n
-    bmx = (F.BL2 - finfo.floor.BL2 + F.GL2 - finfo.floor.GL2) / 2;
-    it = find(typed);
-    [stm, Mx] = syn_type_mixture(ex(it), bmx(it), class(it) == 2, sig.syn_mix);
-    st(it) = stm;
-    soft = zeros(3, 4); scl = [2 5 8];
-    for c = 1:3, soft(c, :) = sum(Mx.post(class(it) == scl(c), :), 1); end
-    info.syn_mix = struct('method', 'mixture', 'n_fit', Mx.n_fit, 'keep', Mx.keep, 'mu', Mx.mu, 's', Mx.s, ...
-        'path', {Mx.path}, 'soft', soft, 'n_ambiguous', sum(stm == 5));
-end
-info.syn_type = st;
-% flag for unassigned events left out for a specific reason, so they can be
-% counted later without entering the phytoplankton classes (class stays 0):
-% 1 = Syn-pigment particle with low chl (Euk-with-Syn-like but far below the Euk
-%     chl-size line: detritus or grazers with partly degraded Syn and/or Euks)
-% 2 = faint particle below the chl gap at the bottom of the Euks
-% 3 = trigger-noise pile at the chl edge (capped files, pre-2019)
-% 4 = Pro-like event in a file run without Pro settings: no PE, chl at or above the
-%     chl trigger edge, no larger than the file's Syn (peak size). Such files do not
-%     get class 7, and their chl trigger cuts off dim Pro, so these events count
-%     only as a lower bound for Pro (Nov 2026)
-% 5 = Euk left out by the per-file Euk chl:size cut (low chl for its size)
-fl = zeros(n, 1, 'uint8');
-if isfield(info.trace, 'euksyn_lowchl'), fl(class == 0 & info.trace.euksyn_lowchl) = 1; end
-fl(class == 0 & fl == 0 & euk_below_gap) = 2;
-fl(class == 0 & fl == 0 & pile_cut) = 3;
+% Syn spectral subtype and flags of unassigned events (class_labels, classifier review
+% step 2, Nov 2026): computed from the final classes, here and again in the preserved
+% wrapper after it changes classes. label_ref holds what class_labels needs per event
+L = struct();
+L.noblue = noblue; L.nogreen = nogreen; L.mergedg = mergedg;
+L.euk_below_gap = euk_below_gap; L.pile_cut = pile_cut; L.pro_eukrun_pile = pro_eukrun_pile; L.euk_chl_low = euk_chl_low;
+L.prolike = false(n, 1);
 if ~pro_measured
     if isfield(edge, 'BL3'), at_chl = F.BL3 >= edge.BL3; else, at_chl = F.BL3 > sig.chl_min; end
-    fl(class == 0 & fl == 0 & ~has_pe & at_chl & F.size <= syn_size & F.SSC > finfo.floor.SSC + 0.1) = 4;
+    L.prolike = ~has_pe & at_chl & F.size <= syn_size & F.SSC > finfo.floor.SSC + 0.1;
 end
-fl(class == 0 & fl == 0 & euk_chl_low) = 5;
-fl(class == 0 & pro_eukrun_pile) = 3; %trigger pile found by the Pro-in-Euk-run test
-% split-Syn parts are not classified (nothing should reach them; kept explicit). Flag 6: green
-% part merged into the preceding event (not counted; the merged event is classified as usual);
-% 7: unpaired green part with a Syn-type spectrum (GL2:GL3 above syn_min_GL2GL3, PE no brighter
-% than the file's Syn by more than noblue_syn_GL2_above), a separate Syn count (Syn total = class
-% 2 + flag 7); 8: unpaired blue part, not counted; 9: other unpaired green parts, not counted.
-% dropout_frac_syn (file QC): (merged pairs + flag 7) / (Syn + flag 7); where it is high, Syn chl
-% and FSC read low (merged blue parts ~23% and ~44% below whole Syn)
-class(noblue | nogreen | mergedg) = 0;
-if any(class == 2), gl2s = median(F.GL2(class == 2)); else, gl2s = Inf; end
-syn_noblue = noblue & F.GL2GL3 > sig.syn_min_GL2GL3 & F.GL2 < gl2s + sig.noblue_syn_GL2_above;
-fl(mergedg) = 6; fl(noblue) = 9; fl(syn_noblue) = 7; fl(nogreen) = 8;
-info.n_noblue = sum(noblue);
-info.n_syn_noblue = sum(syn_noblue);
-info.n_syn_nogreen = sum(nogreen);
-info.dropout_frac_syn = (info.n_merged + info.n_syn_noblue) / max(1, sum(class == 2) + info.n_syn_noblue);
-info.flag = fl;
+% the type uses BL2 and GL2 only, so only those must be on scale (GL3 near its floor,
+% common for dim summer Syn, does not matter here)
+L.usable = ~satch('BL2') & ~satch('GL2') & ...
+    F.BL2 > finfo.floor.BL2 + sig.syn_type_min_above_floor & F.GL2 > finfo.floor.GL2 + sig.syn_type_min_above_floor;
+L.ex = F.BL2 - F.GL2;
+% type-A edge by brightness b (the dimmer of BL2 and GL2 above its floor)
+L.shortfall = max(0, sig.syn_typeA_min_above_floor - min(F.BL2 - finfo.floor.BL2, F.GL2 - finfo.floor.GL2));
+L.bmx = (F.BL2 - finfo.floor.BL2 + F.GL2 - finfo.floor.GL2) / 2;
+L.GL2 = F.GL2; L.GL2GL3 = F.GL2GL3;
+info.label_ref = L;
+[class, info] = class_labels(class, info, sig);
 info.flag_names = {'Syn-pigment particle, low chl (degraded Syn/Euk, grazer, detritus)' 'below Euk chl gap' ...
     'trigger-noise pile at the chl edge (capped files)' 'Pro-like (no PE, no larger than Syn) in a file without Pro settings: Pro lower bound' ...
     'Euk chl:size cut (low chl for its size)' 'green part of a split Syn, merged into the preceding blue part: not counted' ...

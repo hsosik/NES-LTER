@@ -267,6 +267,7 @@ if isfield(cfg.sig, 'euk_chl') && cfg.sig.euk_chl.on && isfield(info.trigger_edg
         pe = class == 1 & F.BL3 < info.trigger_edges.BL3 + cfg.sig.euk_chl.pe_edge_win & F.PEchl > pc + cfg.sig.euk_chl.pe_above_core;
         info.n_euk_highpe = sum(pe & ~low); low = low | pe;
         class(low) = 0; info.n_euk_lowchl = sum(low);
+        if isfield(info, 'label_ref'), info.label_ref.euk_chl_low = info.label_ref.euk_chl_low | low; end %flag 5 (class_labels)
     end
 end
 % v2's wide-pulse rule (Pro-setting files, Nov 2026): events whose BL3 pulse is
@@ -323,6 +324,9 @@ end
 if ~isempty(G)
     [class, info] = apply_class_rules(class, info, info.features, cfg.sig, G, 'rule_fail_wrapper');
 end
+% Syn types and flags from the final classes (class_labels, classifier review step 2): v2's
+% were set before the steps above changed classes
+if isfield(info, 'label_ref'), [class, info] = class_labels(class, info, cfg.sig); end
 info.pro = pro_completeness(info, class, cfg);
 info.discrete_cfg = cfg.sig;
 end

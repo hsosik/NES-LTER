@@ -147,3 +147,19 @@ Class changes against caf0118 (step1d baseline; references: hand gates for prese
 | Euk with Syn → 0 | 44 | 40 | |
 
 Catch-all cryptos left unassigned (decided 29 Nov): the hand gates agree; none are Syn clumps (crypto-type spectrum).
+
+## Step 2 results (29 Nov 2026)
+
+`class_labels.m` sets the Syn type and the flags of unassigned events (and the split-Syn counts, `dropout_frac_syn`) from the final classes. v2 keeps the per-event masks it needs in `info.label_ref` and calls it at its end; the preserved wrapper calls it again after its class changes (its Euk chl:size cut adds to the flag-5 mask). Flag 1 is read from `info.trace.euksyn_lowchl`, which both rule checks add to. §2 fixes: split-Syn parts are set to 0 before typing; flag 5 before flag 4; the Pro-in-Euk-run pile (flag 3) no longer overwrites flags 1, 2 and 5; Syn clumps (11) get a Syn type (`syn_mix.soft` has a row per class 2/5/8/11). Pro in Euk runs without the Pro GL2 ceiling (§2, last item) changes classes, not labels: step 3.
+
+Against step 1 (step1d), no class changed (live 360 runs, preserved 521). Labels:
+
+| change | live | preserved |
+|---|---|---|
+| flag 4 → 5 (small no-PE Euks cut for low chl) | 1,770 | – |
+| flag 3 → 2 (Pro-in-Euk-run pile had overwritten flag 2) | 504 | – |
+| flag 2 → none (events the wrapper later assigned) | – | 24,008 |
+| none → flag 5 (wrapper's Euk chl:size cut) | – | 7,817 |
+| unassigned events with a Syn type | 0 → 0 | 24,672 → 0 |
+| Syn type given to Syn clumps and wrapper-made Syn-bearing events | 2,091 | 905 |
+| Syn type changed among Syn (mixture refitted on the final Syn) | – | 10,575 |
