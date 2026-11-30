@@ -196,3 +196,28 @@ EN706 C20N16 CHL pro after step3d: its 378 Pro (all hand none, a trigger-edge st
 Left for step 4 (reference fragility; decided 30 Nov):
 - **EN661 06Feb2021(5) Sample(5)** (live): few Syn (16 at the old window). The wider window adds 59, 44 of them old-class none and up to size +0.6, so `syn_size` moves −1.09 → −0.11; the Euk minimum size moves with it (321 Euk → 0, 306 old Euk) and Pro in the Euk run takes 292 events (242 new, old-class none).
 - **HRS2303 2May2023(2) Sample(13)** (live): 6 more Syn shift the low-chl events enough that the Euk chl:size pile gate finds its peak at 0.19 instead of 0.62 above the chl edge and cuts the small-Euk group (144 Euk → 0, 131 old Euk). The pile-gate comment names this file as its tuning case.
+
+## Step 4 results (30 Nov 2026)
+
+References after moves (v2; §3):
+- **Syn reference:** taken once after the Syn check from Syn no larger than `syn_ref_max_size` (−0.5), when there are at least `syn_ref_min_n` (20) of them (`syn_ref_stable`), and again before the class rules. It no longer moves with a few large events named Syn: EN661 06Feb2021(5) Sample(5) keeps `syn_size` −0.93 at window 0.15 and 0.25 (was −1.09 and −0.11).
+- **Euk references:** the Euk chl:size cut, the Syn-reject test's Euk line, the PE:chl median of the PE Syn check and the Pro GL2 ceiling use Euks without PE (`euk_ref_set`; all Euks when fewer than 20). One Euk line serves the Syn-reject test and `R.euk_line`.
+- **Euk-with-Syn low-chl test:** keeps its line fitted to all Euks (and `G.euk_line` for `class_rules` with it). Fitted to Euks without PE, the line rose in AR39B and 953 live events went from Euk with Syn to 0 (898 old-class crypto).
+- **Crypto spectrum:** the crypto split, the catch-all crypto split and `G.dBc` use the same Syn as `dB_cut` (`syB`); the second Syn set (`syC`) is gone.
+- **Euk chl:size cut** is not recomputed from the Euks that survive it: it would ratchet upward.
+- **Pile gate:** a test that the pile peak stand 1.2× above any peak further up was tried and dropped. It turned off the cut in files with a real trigger pile, whose peaks stand only 1.0–1.15× above the next (EN661 04Feb2021(1) Sample(1): +277 Euk, 267 old-class none). The ratio stays in `info.euk_chl_pile_ratio` as a diagnostic.
+- `info.dim_euk` records the class-10 candidate count and the Syn size it used.
+- Left for later: the wrapper (`assign_class_discrete`) still takes its own `syn_size` as the median of class 2 at several points (step 6).
+
+Baseline step4b against step3e (references: hand gates for preserved, old classes for live):
+- **Live:** 202 runs changed, 2,846 events, net +350 toward the old classes.
+  - EN661 06Feb2021(5) Sample(5): +348 (the Syn reference).
+  - HRS2601 22Apr2026(5) Sample(19): +163 (428 Euk → 0 or Pro, 342 old-class none).
+- **Preserved:** CHL runs net +398 toward the hand gates (Pro → 0 554 and → Euk 408; 754 hand Euk). Pro runs net +2.
+
+Still fragile (left open):
+- **HRS2303 2May2023(2) Sample(13):** unchanged from step3e (594 Euk, old classes 793). The pile peaks at 0.19 and 0.62 above the chl edge are within 3% in height, and the gate takes the higher one as the pile.
+- **AR78 30Oct2023(2) Sample(9):** −98. The pile peak moves 0.28 → 0.71 above the edge (two near-equal peaks), so no cut: +210 Euk, 154 old-class none.
+- **EN661 03Feb2021(6) Sample(39):** −130. Class-10 candidates fall from 204 to 190, below `dim_euk_min_n` (200). They stay Euk, join the pile test and move its peak 0.11 → 0.55, so no cut: +341 Euk, mostly old-class none.
+
+The pile gate's choice between near-equal density peaks, and count thresholds such as `dim_euk_min_n`, need a less brittle test.

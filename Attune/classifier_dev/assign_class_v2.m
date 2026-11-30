@@ -488,12 +488,13 @@ info.syn_PE_floor = syn_PE_floor;
 syn_rejected = syn & class == 0; %re-checked as Euks below
 info.trace.after_syncheck = class;
 info.trace.syn_ref0 = struct('PEchl', syn_PEchl, 'GL2GL3', syn_GL2GL3, 'BL3', syn_BL3, 'size', syn_size, 'GL2GL3_range', syn_range);
-% the tolerances above are broad, so take the file's Syn position from the checked events
-syn = class == 2;
-if any(syn)
-    syn_PEchl = median(F.PEchl(syn)); syn_GL2GL3 = median(F.GL2GL3(syn)); syn_BL3 = median(F.BL3(syn));
-    syn_size = peak_centre(F.size(syn));  %peak of the Syn size distribution (robust to a smear above or tiny signals below)
-end
+% the tolerances above are broad, so take the file's Syn position from the checked events,
+% with the same stable-set rule as above: those no larger than syn_ref_max_size, when there
+% are syn_ref_min_n of them, else the reference above stays (classifier review step 4: in
+% EN661 06Feb2021(5) Sample(5), 15-26 checked "Syn", 2-3 old-class Syn, the peak moved
+% -1.09 -> -0.11 with the GL2:GL3 window and took the Euk minimum size with it)
+[sref_ok, sref] = syn_ref_stable(F, class == 2, sig);
+if sref_ok, syn_PEchl = sref.PEchl; syn_GL2GL3 = sref.GL2GL3; syn_BL3 = sref.BL3; syn_size = sref.size; end
 % no known Euks are much smaller than Syn (Ostreococcus is only slightly smaller);
 % smaller chlorophyll-bearing particles without PE are Pro only in Pro-setting files
 class(class == 1 & F.size < syn_size - sig.euk_min_size_below_syn) = 0;
@@ -525,16 +526,12 @@ class(class == 3 & ~has_pe) = 1;
 % Euks must have clearly more chl per scatter than non-phytoplankton particles.
 % Euks are variable, so the cut is the looser of (Euk median - euk_chlSSC_tol) and
 % the midpoint between the Euk median and the median of this file's large
-% non-phytoplankton particles (scatter without matching chl)
+% non-phytoplankton particles (scatter without matching chl). Euk references (this median,
+% the Euk chl-size line, Euk PE:chl and GL2) are taken from Euks without PE: PE euks are
+% still in class 1 here and leave it only at the PE-euk step (classifier review step 4)
 euk = class == 1;
 if any(euk)
-    euk_med = median(F.chlSSC(euk));
-    euk_cut = euk_med - sig.euk_chlSSC_tol;
-    nonphyto = F.chlSSC < sig.detritus_max_chlSSC & F.size > syn_size + sig.euk_rescue_size_above_syn & F.SSC > finfo.floor.SSC + 0.1;
-    if sum(nonphyto) >= sig.nonphyto_min_n
-        euk_cut = min(euk_cut, (euk_med + median(F.chlSSC(nonphyto))) / 2);
-    end
-    euk_cut = max(euk_cut, sig.detritus_max_chlSSC);
+    euk_cut = euk_chlSSC_cut(F, euk_ref_set(class, has_pe), syn_size, sig, finfo);
     info.euk_chlSSC_cut = euk_cut;
     class(euk & F.chlSSC < euk_cut) = 0;
     % large Euks are sparse and can be absorbed by a broad detritus component (named
@@ -551,11 +548,15 @@ end
 % than Euks may be -> Euk with Syn (5) if they carry PE with a Syn-like spectrum,
 % else Euk (1)
 pe_syn_rej = false(n, 1); %Syn-reject route into class 5, for class_rules
-if any(syn_rejected) && sum(class == 1) >= 50
-    be = robustfit(F.size(class == 1), F.BL3(class == 1));
+% one Euk chl-size line for this test, the low-chl Euk-with-Syn test and class_rules (two
+% lines from different Euk sets before classifier review step 4)
+euk_line = [];
+eref = euk_ref_set(class, has_pe); if sum(eref) >= 50, euk_line = robustfit(F.size(eref), F.BL3(eref)); end
+if any(syn_rejected) && ~isempty(euk_line)
+    be = euk_line;
     eukish = syn_rejected & F.BL3 - (be(1) + be(2) * F.size) > -sig.euksyn_max_chl_below_euk & ...
         F.size > syn_size - sig.euk_min_size_below_syn & F.chlSSC > sig.detritus_max_chlSSC;
-    pe_syn = F.GL2 > pe_min & F.PEchl > median(F.PEchl(class == 1)) + sig.euksyn_min_PEchl_above_euk & ...
+    pe_syn = F.GL2 > pe_min & F.PEchl > median(F.PEchl(euk_ref_set(class, has_pe))) + sig.euksyn_min_PEchl_above_euk & ...
         (~gl3ok | (F.GL2GL3 > syn_range(1) - sig.syn_GL2GL3_tol & F.GL2GL3 < syn_range(2) + sig.syn_GL2GL3_tol));
     % events with Syn-level PE per chl (Euks have ~1000x less) that failed only the
     % spectrum test are not plain Euks: leave them for the catch-all
@@ -620,8 +621,9 @@ info.n_euk_below_gap = sum(euk_below_gap & info.trace.after_gmm == 1);
 % (which also lack PE), else the file's GL2 floor plus a default
 % (the ceiling is set in every file: class_rules applies it to Pro from later steps too)
 pro = class == 7;
-if sum(class == 1) >= 20
-    pro_GL2_max = median(F.GL2(class == 1)) + sig.pro_GL2_above_euk;
+eref = euk_ref_set(class, has_pe); %(Euks without PE: classifier review step 4)
+if sum(eref) >= 20
+    pro_GL2_max = median(F.GL2(eref)) + sig.pro_GL2_above_euk;
 else
     pro_GL2_max = finfo.floor.GL2 + sig.pro_GL2_default_above_floor;
 end
@@ -749,7 +751,10 @@ euk_line5 = []; %Euk chl-size line of the class-5 low-chl test
 info.crypto_split = struct('n', 0, 'accepted', false);
 if any(pe3)
     satcr = satG2; %GL2-saturated events taken as crypto-type (see peeuk_sat_spectrum below)
-    sy = class == 2 & okB & ~satG2;
+    % Syn spectrum references from the same Syn as dB_cut above (the Syn before the PE-euk
+    % step; recomputed from the Syn after it until classifier review step 4, so an event
+    % could enter pe_euk on one cut and fail 'loose' on the other)
+    sy = syB;
     if sum(sy) >= 50
         dB = (F.BL2 - F.GL3) - median(F.BL2(sy) - F.GL3(sy));
         dG = F.GL2GL3 - median(F.GL2GL3(sy));
@@ -1063,6 +1068,9 @@ sy = class == 2 & okB & ~satG2;
 % Euk-with-Syn events far below the Euks' chl-size line are not Euks carrying
 % a Syn but aggregates / detritus with a Syn and a little chl (two groups in
 % EN727 and AR92, ~1.2 and ~0.2 below the line): count them as Syn on a particle
+% (the line is fitted to all Euks, PE euks included: with the Euks without PE only,
+% classifier review step 4 found the line higher in AR39B and ~900 old-class crypto
+% Euk-with-Syn events unassigned)
 if any(class == 5) && sum(class == 1) >= 50
     b = robustfit(F.size(class == 1), F.BL3(class == 1)); euk_line5 = b;
     euksyn_lowchl = class == 5 & F.BL3 - (b(1) + b(2) * F.size) < -sig.euksyn_max_chl_below_euk;
@@ -1144,6 +1152,12 @@ end
 % references and event masks for class_rules (classifier review step 1, Nov 2026): every
 % reference is settled here, so the catch-all and the final rule check below (and the
 % preserved wrapper, from info.rule_ref) test each class against the same conditions
+% final Syn reference (classifier review step 4): from the Syn left after the PE-euk,
+% Syn-on-particle and large-Syn moves, by the same stable-set rule, so the catch-all and the
+% final rule check test every class against the Syn that are there. (The Euk chl:size cut
+% stays as set: taken again from the Euks that survived it, it would only rise)
+[sref_ok, sref] = syn_ref_stable(F, class == 2, sig);
+if sref_ok, syn_PEchl = sref.PEchl; syn_GL2GL3 = sref.GL2GL3; syn_BL3 = sref.BL3; syn_size = sref.size; end
 G = struct();
 G.valid = ~noblue & ~nogreen & ~mergedg;
 G.has_chl = has_chl; G.has_pe = has_pe; G.pe_min = pe_min; G.pile_ev = pile_ev;
@@ -1164,12 +1178,10 @@ if sig.euksyn_low_chl_class == 8 && isfield(info.trace, 'euksyn_lowchl'), G.synp
 G.euk_prolike = euk_prolike; G.euk_below_gap = euk_below_gap;
 if exist('euk_cut', 'var'), G.euk_cut = euk_cut; else, G.euk_cut = sig.detritus_max_chlSSC; end
 G.pe_euk = pe_euk; G.crypto_spec = crypto_spec; G.pe_syn_rej = pe_syn_rej;
-G.euk_line = euk_line5;
+G.euk_line = euk_line5; %the class-5 low-chl test's line, for class_rules
 if isempty(G.euk_line) && sum(class == 1) >= 50, G.euk_line = robustfit(F.size(class == 1), F.BL3(class == 1)); end
 G.okB = okB; G.crypto_dB_cut = info.crypto_dB_cut;
-syC = class == 2 & okB & ~satG2;
-G.dBc = nan(n, 1);
-if sum(syC) >= 50, G.dBc = (F.BL2 - F.GL3) - median(F.BL2(syC) - F.GL3(syC)); end
+G.dBc = dB; %relative to the same Syn as crypto_dB_cut (classifier review step 4; NaN with < 50 such Syn)
 G.pro_GL2_max = pro_GL2_max; G.pro_wide_pulse = pro_wide_pulse; G.pro_det_rel = pro_det_rel;
 info.rule_ref = G;
 
@@ -1229,10 +1241,10 @@ if any(left) && sum(refset) >= 50
         % (crypto_split_method 'spectrum'), not their neighbours' label: red-shifted
         % BL2:GL3 = 3, else 4; without a usable spectrum, GL2-saturated = 4, otherwise
         % by the PE floor (GL2 above the Syn median, log10 Syn equivalents)
-        if isfield(sig, 'crypto_split_method') && any(strcmp(sig.crypto_split_method, {'spectrum' 'gmm2d'})) && sum(syC) >= 50
+        if isfield(sig, 'crypto_split_method') && any(strcmp(sig.crypto_split_method, {'spectrum' 'gmm2d'})) && sum(syB) >= 50
             dz = G.dBc(left); okz = okB(left);
             usz = okz & isfinite(dz) & ~satG2(left);
-            pez = fz.GL2 - median(F.GL2(syC));
+            pez = fz.GL2 - median(F.GL2(syB));
             lab = 4 * ones(size(nl));
             if isfield(info, 'crypto_ref_offset'), dz = dz - info.crypto_ref_offset; end %relative to the reference Syn (crypto_syn_ref_window)
             rc = sig.crypto_red_dB; if isfield(info, 'crypto_red_cut') && isfinite(info.crypto_red_cut), rc = info.crypto_red_cut; end
@@ -1403,6 +1415,7 @@ info.dim_euk = struct('n', 0, 'pile', false, 'stats', {[]});
 if sig.dim_euk_class && isfield(edge, 'BL3') && any(class == 2)
     dc = class == 1 & ~has_pe & F.size >= syn_size + sig.dim_euk_size_above(1) & F.size <= syn_size + sig.dim_euk_size_above(2) & ...
         F.chlSSC > sig.detritus_max_chlSSC & F.chlSSC < sig.dim_euk_max_chlSSC;
+    info.dim_euk.n_cand = sum(dc); info.dim_euk.syn_size = syn_size;
     if sum(dc) >= sig.dim_euk_min_n
         [isp, st] = edge_pop_is_pile(F, dc, edge.BL3, info.pulse_ref_AH, sig);
         info.dim_euk.pile = isp; info.dim_euk.stats = st;
@@ -1423,7 +1436,7 @@ end
 %    ridge_k robust SDs, or
 %  - within pe_edge_win of the chl edge with PE:chl pe_above_core above the clear Euks'
 % Applied after the catch-all, so no unassigned event is re-added as Euk.
-euk_chl_low = false(n, 1); info.euk_chl_cut = NaN; info.euk_ridge = NaN(1, 3); info.euk_chl_ceiling = NaN; info.euk_chl_pile_peak = NaN;
+euk_chl_low = false(n, 1); info.euk_chl_cut = NaN; info.euk_ridge = NaN(1, 3); info.euk_chl_ceiling = NaN; info.euk_chl_pile_peak = NaN; info.euk_chl_pile_ratio = NaN;
 info.n_euk_lowchl = 0; info.n_euk_dim = 0; info.n_euk_highpe = 0;
 if sig.euk_chl_in_v2 && sig.euk_chl.on && isfield(edge, 'BL3')
     ec = sig.euk_chl;
@@ -1460,6 +1473,15 @@ if sig.euk_chl_in_v2 && sig.euk_chl.on && isfield(edge, 'BL3')
             if numel(pl_x) >= ec.pile_min_n
                 [pl_f, pl_g] = ksdensity(pl_x, 'NumPoints', 300, 'Bandwidth', ec.pile_bw);
                 [pl_fm, pl_ip] = max(pl_f);
+                % pile height over the highest peak further up, as a diagnostic only:
+                % classifier review step 4 tried requiring 1.2x (HRS2303 2May2023(2)
+                % Sample(13): peaks 0.19 and 0.62 above the edge within 3% in height, the
+                % small-Euk cluster at 0.62 cut), but real trigger piles stand only
+                % 1.0-1.15x above the next peak (EN661 04Feb2021(1) Sample(1), EN644
+                % 25Aug2019b Sample(49)) and lost their cut
+                pl_lm = [false, pl_f(2:end-1) >= pl_f(1:end-2) & pl_f(2:end-1) >= pl_f(3:end), false];
+                pl_other = max([0, pl_f(pl_lm & pl_g > ec.pile_win)]);
+                info.euk_chl_pile_ratio = pl_fm / pl_other;
                 if pl_g(pl_ip) <= ec.pile_win
                     pl_ceil = Inf;
                     for pl_j = pl_ip + 1:numel(pl_f) - 1
@@ -1490,7 +1512,7 @@ R.detritus_chlSSC = sig.detritus_max_chlSSC;
 R.chl_min = chl_min; R.pe_min = pe_min;
 R.euk_min_size = syn_size - sig.euk_min_size_below_syn;
 if exist('euk_cut', 'var'), R.euk_chlSSC_cut = euk_cut; end
-if exist('be', 'var'), R.euk_line = be'; end
+if ~isempty(euk_line), R.euk_line = euk_line'; end
 R.euksyn_max_chl_below_euk = sig.euksyn_max_chl_below_euk;
 R.euk_synpe_PEchl = syn_PEchl - sig.syn_PEchl_tol; %Euks with PE above this PE:chl are not Euks
 R.peeuk_min_size = syn_size + sig.peeuk_size_above_syn;
@@ -1613,6 +1635,36 @@ for c = 1:height(mu)
     end
 end
 mu.weight = g.ComponentProportion(:);
+end
+
+function [ok, r] = syn_ref_stable(F, syn, sig)
+% Syn reference (medians; size from the peak) from Syn no larger than syn_ref_max_size;
+% ok = false when fewer than syn_ref_min_n (caller keeps its earlier reference)
+sr = syn & F.size <= sig.syn_ref_max_size;
+ok = sum(sr) >= sig.syn_ref_min_n; r = struct();
+if ok
+    r.PEchl = median(F.PEchl(sr)); r.GL2GL3 = median(F.GL2GL3(sr)); r.BL3 = median(F.BL3(sr));
+    r.size = peak_centre(F.size(sr));
+end
+end
+
+function m = euk_ref_set(class, has_pe)
+% Euks for the Euk references: those without PE (all Euks when fewer than 20 have none)
+m = class == 1 & ~has_pe;
+if sum(m) < 20, m = class == 1; end
+end
+
+function [cut, med] = euk_chlSSC_cut(F, euk, syn_size, sig, finfo)
+% Euk chl:size cut: the looser of (Euk median - euk_chlSSC_tol) and the midpoint between the
+% Euk median and the median of this file's large non-phytoplankton particles; never below
+% the detritus cut. euk: the Euks it is taken from (no PE: PE euks not yet moved out)
+med = median(F.chlSSC(euk));
+cut = med - sig.euk_chlSSC_tol;
+nonphyto = F.chlSSC < sig.detritus_max_chlSSC & F.size > syn_size + sig.euk_rescue_size_above_syn & F.SSC > finfo.floor.SSC + 0.1;
+if sum(nonphyto) >= sig.nonphyto_min_n
+    cut = min(cut, (med + median(F.chlSSC(nonphyto))) / 2);
+end
+cut = max(cut, sig.detritus_max_chlSSC);
 end
 
 function [c, sd] = peak_centre(x)
