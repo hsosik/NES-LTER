@@ -30,8 +30,8 @@ function M = class_rules(F, G, sig)
 %  6  Euk, PE raised by preservation: has_chl; PE detected; chl:size above detritus; no
 %     smaller than Syn - euk_min_size_below_syn (the population test stays where it is)
 %  7  Pro: pigment present or chl at the trigger edge; no PE (GL2 at or below the file's
-%     Pro ceiling, or PE not detected); chl pulse not wide; not detritus (relative to the
-%     Pro cluster)
+%     Pro ceiling, or PE not detected); chl pulse not wide; not detritus (Pro's own cut,
+%     detritus_max_chlSSC_pro, and relative to the Pro cluster)
 %  8  Syn on particle: the Syn-on-particle rule
 %  10 low-chl Euk-like: the Euk rules, no PE, inside the class-10 size and chl:size box
 %  11 Syn clump: has_chl; PE detected; larger than Syn + peeuk_size_above_syn; chl:size
@@ -74,7 +74,7 @@ M(:, 7) = cell & F.GL2 > G.pe_min & notdet & F.size > G.syn_size - sig.euk_min_s
 
 % 7 Pro
 M(:, 8) = base & (G.has_chl | G.at_edge) & (F.GL2 <= G.pro_GL2_max | ~G.has_pe) & ~G.pro_wide_pulse & ...
-    ~(F.chlSSC < det & F.chlSSC < G.pro_det_rel);
+    ~(F.chlSSC < sig.detritus_max_chlSSC_pro & F.chlSSC < G.pro_det_rel);
 
 % 8 Syn on particle
 M(:, 9) = base & G.synpart_ok;

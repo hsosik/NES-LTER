@@ -11,9 +11,10 @@ function [class, info] = assign_class_discrete(fcsdat, fcshdr, ref, cfg, runtype
 %           logical true/false is taken as 'pro'/'CHL'
 %
 % Run-type adjustments:
-%  - Pro runs keep the live detritus chl:size cut (cfg.sig.detritus_max_chlSSC_pro):
+%  - Pro have their own detritus chl:size cut (cfg.sig.detritus_max_chlSSC_pro, as live):
 %    Pro chl:size is 0.27-1.32 (5-95%) in preserved samples, so the preserved cut
-%    (0.6) named whole Pro components detritus (EN706 Pro runs: 26,000 hand Pro -> 0)
+%    (0.6) named whole Pro components detritus (EN706 Pro runs: 26,000 hand Pro -> 0).
+%    Until classifier review step 3 the Pro cut replaced the cut for every class in Pro runs
 %  - CHL runs also assign Pro (cfg.sig.pro_in_chl_runs). Their chl trigger usually
 %    cuts off most of the Pro cluster (pro_in_chl_runs: median 5% of a Pro run's
 %    Pro recordable), but bright (e.g. deep) Pro can be complete. info.pro
@@ -42,9 +43,6 @@ end
 runtype = char(runtype);
 pro_run = strcmp(runtype, 'pro');
 assign_pro = pro_run || (strcmp(runtype, 'CHL') && cfg.sig.pro_in_chl_runs);
-if pro_run && isfield(cfg.sig, 'detritus_max_chlSSC_pro')
-    cfg.sig.detritus_max_chlSSC = cfg.sig.detritus_max_chlSSC_pro;
-end
 [cfg.sig.pe_min_PEchl, info_pe] = euk_autofluor_cut(fcsdat, fcshdr, ref, cfg, runtype);
 [class, info] = assign_class_v2(fcsdat, fcshdr, ref, cfg, assign_pro);
 info.euk_autofluor = info_pe;
@@ -237,10 +235,15 @@ if ck.on && all(isfield(info.trace, {'after_pro_pe'})) && isfield(info.trigger_e
         % their spectrum as Syn-type (BL2:GL3), and their GL2:GL3 is compressed by GL2
         % saturation (MVCO MV418N01: 197 such events would become dim crypto)
         bright5 = false(size(class)); if isfield(info.trace, 'euksyn_bright'), bright5 = info.trace.euksyn_bright(:); end
-        m = info.trace.after_pro_pe == 3 & ~ismember(class, [3 4 5 6]) & ~bright5 & F.GL2GL3 < cfg.sig.peeuk_max_GL2GL3 ...
+        % (only events now unassigned or Euk: classifier review step 3; it overwrote Syn, Pro,
+        % Syn on particle, class 10 and Syn clumps before)
+        m = info.trace.after_pro_pe == 3 & ismember(class, [0 1]) & ~bright5 & F.GL2GL3 < cfg.sig.peeuk_max_GL2GL3 ...
             & F.size > syn_size + cfg.sig.peeuk_size_above_syn & F.PEchl > median(F.PEchl(core)) + ck.PEchl_above_euk ...
             & F.chlSSC > cfg.sig.detritus_max_chlSSC;
-        class(m) = 3; info.n_crypto_kept = sum(m);
+        % dim (3) or bright (4) by PE, as v2's fallback split: bright above crypto_min_PE_above_syn
+        % (log10 Syn equivalents of GL2 over the run's Syn; it always gave 3 before step 3)
+        pes = F.GL2 - median(F.GL2(class == 2));
+        class(m) = 3; class(m & pes > cfg.sig.crypto_min_PE_above_syn) = 4; info.n_crypto_kept = sum(m);
         if ~isempty(G), G.pe_euk(m) = true; end %kept although they failed the PE-euk PE test (the other crypto rules still apply)
     end
 end
@@ -370,7 +373,10 @@ use_lda = pro_run || (isfield(info, 'comp') && istable(info.comp) && any(strcmp(
 % those are exactly the large-Pro candidates, so they rejoin the Euk pool here
 euk = class == 1;
 if isfield(info, 'trace') && isfield(info.trace, 'after_syncheck')
-    euk = euk | (class == 0 & info.trace.after_syncheck == 1); %(any later v2 step that unassigned a no-PE Euk: AR92 C20N07 CHL, 399 of 995 hand Pro)
+    euk = euk | (class == 0 & info.trace.after_syncheck == 1 & F.PEchl < g.pe_min_PEchl); %(any later v2 step that unassigned a no-PE Euk: AR92 C20N07 CHL, 399 of 995 hand Pro)
+    % (no PE, as the other addition below: classifier review step 3. In EN706 C20N16 CHL pro 6
+    % Syn-PE events entering here moved the fit from 1,070 to 490 Pro; across the held-out
+    % Pro and CHL runs the test changed 15 of 204, net 137 events toward the hand gates)
     % ... and unassigned no-PE chlorophyll events that v2 never made Euk: since Nov 2026
     % v2 leaves components larger than pro_max_size_abs (-1.15) unnamed rather than Euk
     % (HB1907 C15N03 Pro run: 2415 of 4544 hand Pro, size ~ -1.07)

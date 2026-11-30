@@ -107,7 +107,7 @@ pe_min = sig.pe_min_GL2;
 if isfield(edge, 'GL2'), pe_min = max(pe_min, edge.GL2 + sig.trigger_margin); end
 has_pe = F.GL2 > pe_min & F.PEchl > sig.pe_min_PEchl & F.BL3 > sig.chl_min;
 % split-Syn parts (merged green parts, unpaired parts) are left out of every rule
-has_pe(noblue | mergedg) = false;
+has_pe(noblue | nogreen | mergedg) = false;
 has_chl = (F.BL3 > chl_min | has_pe) & F.SSC > finfo.floor.SSC + 0.1 & ~noblue & ~nogreen & ~mergedg;
 X = [F.size F.BL3 F.PEchl F.GL2GL3];
 X = X(has_chl, :);
@@ -303,6 +303,10 @@ if any(mu.label == 7)
         mu.label(too_big) = 1;
     end
 end
+% a component below the detritus cut kept only as a Pro candidate (Pro's own cut, in
+% name_components) is not a Euk when the Pro tests send it back (classifier review step 3:
+% EN727 C06N01 CHL, 525 Euk where hand gates have 11)
+mu.label(mu.label == 1 & mu.chlSSC < sig.detritus_max_chlSSC) = 0;
 info.comp = mu;
 
 % assign events, leave outliers unassigned
@@ -351,7 +355,7 @@ det = F.chlSSC < sig.detritus_max_chlSSC;
 pro = class == 7; pro_det_rel = Inf; syn_det_rel = Inf; %(kept for class_rules)
 if any(pro)
     pro_det_rel = median(F.chlSSC(pro)) - sig.pro_chlSSC_sd * 1.4826 * mad(F.chlSSC(pro), 1);
-    det(pro) = det(pro) & F.chlSSC(pro) < pro_det_rel;
+    det(pro) = F.chlSSC(pro) < sig.detritus_max_chlSSC_pro & F.chlSSC(pro) < pro_det_rel; %Pro's own cut (preserved Pro sit below the other classes' cut)
 end
 % same for Syn: dim-chl Syn near the chl trigger edge (or detected by PE alone)
 synd = class == 2;
@@ -389,7 +393,12 @@ end
 info.syn_ref_n_above = sum(syn & ~synr);
 syn_PEchl = median(F.PEchl(synr)); syn_size = median(F.size(synr));
 syn_GL2GL3 = median(F.GL2GL3(synr)); syn_BL3 = median(F.BL3(synr));
-if ~any(syn), syn_PEchl = sig.syn_PEchl_default; syn_size = sig.syn_size_default; end
+if ~any(syn)
+    % no Syn: every Syn reference from the defaults (syn_BL3 and syn_GL2GL3 stayed NaN before
+    % classifier review step 3, which made the crypto PE scale NaN and every crypto bright)
+    syn_PEchl = sig.syn_PEchl_default; syn_size = sig.syn_size_default;
+    syn_BL3 = sig.syn_BL3_default; syn_GL2GL3 = sig.syn_GL2GL3_default;
+end
 % GL2:GL3 is only meaningful where GL3 is clear of its floor (dim summer Syn are not)
 gl3ok = F.GL3 > finfo.floor.GL3 + sig.ratio_min_above_floor;
 % ... and the reference PE:chl from those of them with a measured Syn-type spectrum
@@ -672,7 +681,11 @@ end
 % median (Syn-like PE:chl on a larger particle is Syn or Syn on a particle), except
 % where GL2 saturates and PE:chl is compressed (bright cryptos)
 spec = F.GL2GL3 < sig.peeuk_max_GL2GL3 | (okB & dB < dB_cut);
-spec_ok = satG2 | F.PEchl < syn_PEchl - sig.peeuk_spec_PEchl_below_syn;
+% ... or where PE is more than crypto_min_PE_above_syn (~10 Syn) above this file's Syn: one
+% Syn on a particle carries ~1 Syn of PE (classifier review step 3: 761 such events in the
+% held-out live runs, 659 old-class crypto, 18 Syn; AR95, AR82A bright cryptos)
+if any(class == 2), syn_GL2 = median(F.GL2(class == 2)); else, syn_GL2 = syn_PEchl + syn_BL3; end
+spec_ok = satG2 | F.PEchl < syn_PEchl - sig.peeuk_spec_PEchl_below_syn | F.GL2 - syn_GL2 > sig.crypto_min_PE_above_syn;
 % PE present on a large particle: clearly above the PE-channel signal of this
 % file's large Euks, which is chl spillover (no PE). Their PE:chl falls with chl,
 % so the floor is the Euks' PE:chl-vs-chl trend plus peeuk_spill_sd robust SDs
@@ -697,10 +710,13 @@ if sum(eub) >= sig.peeuk_spill_min_n
         spill_cut = spill_valley(rs, sig);
         spill_off = min(spill_off, spill_cut);
     end
+    % (GL2 above pe_min, not has_pe: the trend replaces the fixed pe_min_PEchl cut here; chl,
+    % the trigger pile and split parts are tested on pe_euk below)
     pe_big = F.GL2 > pe_min & F.PEchl > bs(1) + bs(2) * F.BL3 + spill_off;
     info.peeuk_spill = [bs' spill_sd spill_cut];
 end
-pe_euk = pe_big & F.size > syn_size + sig.peeuk_size_above_syn & ...
+% (pigmented, not the trigger pile, and not Pro: the PE-euk call used to overwrite any class)
+pe_euk = pe_big & has_chl & ~pile_ev & class ~= 7 & F.size > syn_size + sig.peeuk_size_above_syn & ...
     F.chlSSC > sig.detritus_max_chlSSC & ...
     (F.PEchl < syn_PEchl - sig.peeuk_PEchl_below_syn | (spec & spec_ok));
 if sig.peeuk_sat_spectrum
@@ -1040,50 +1056,53 @@ if any(pe3)
     % (with peeuk_sat_spectrum, only those without a usable non-crypto spectrum)
     class(pe3 & satcr) = 4;
     end
-    % Euk-with-Syn events far below the Euks' chl-size line are not Euks carrying
-    % a Syn but aggregates / detritus with a Syn and a little chl (two groups in
-    % EN727 and AR92, ~1.2 and ~0.2 below the line): count them as Syn on a particle
-    if any(class == 5) && sum(class == 1) >= 50
-        b = robustfit(F.size(class == 1), F.BL3(class == 1)); euk_line5 = b;
-        euksyn_lowchl = class == 5 & F.BL3 - (b(1) + b(2) * F.size) < -sig.euksyn_max_chl_below_euk;
-        class(euksyn_lowchl) = sig.euksyn_low_chl_class; %8 = Syn on particle, or 0 = leave unassigned
-        info.trace.euksyn_lowchl = euksyn_lowchl;
-        info.trace.from_euksyn = class == 8; %Euk with Syn moved to Syn on particle (trace only)
+end
+% (the two checks below ran only in files with PE euks before classifier review step 3:
+% class 5 from the Syn-reject route was never checked in files without them)
+sy = class == 2 & okB & ~satG2;
+% Euk-with-Syn events far below the Euks' chl-size line are not Euks carrying
+% a Syn but aggregates / detritus with a Syn and a little chl (two groups in
+% EN727 and AR92, ~1.2 and ~0.2 below the line): count them as Syn on a particle
+if any(class == 5) && sum(class == 1) >= 50
+    b = robustfit(F.size(class == 1), F.BL3(class == 1)); euk_line5 = b;
+    euksyn_lowchl = class == 5 & F.BL3 - (b(1) + b(2) * F.size) < -sig.euksyn_max_chl_below_euk;
+    class(euksyn_lowchl) = sig.euksyn_low_chl_class; %8 = Syn on particle, or 0 = leave unassigned
+    info.trace.euksyn_lowchl = euksyn_lowchl;
+    info.trace.from_euksyn = class == 8; %Euk with Syn moved to Syn on particle (trace only)
+end
+% class 6, PE euk cluster (Nov 2026): Euk-with-Syn events that are one compact
+% population with their own PE. AT46 C17N02: 270 class-5 events with a PE spectrum
+% outside nearly all the file's Syn (GL2:GL3 0.62 vs Syn 0.29, 99th pct 0.59), PE
+% rising with chl (slope 0.94, r 0.88) and PE:chl robust SD 0.13; ingested Syn
+% (Poisson numbers of the file's Syn) would give PE:chl SD 0.23-0.41 and a Syn
+% spectrum. The same spectrum (GL2:GL3 0.55-0.61, BL2-GL2 -0.34 to -0.42) recurs
+% in EN727 C20N02, AR43 C02N24, MVCO MV417N04 and MV432N04 (preserved); class 5
+% in live files is diffuse (PE:chl SD 0.4-1.6, PE unrelated to chl). Class-5
+% events with usable spectra: if their PE:chl and GL2:GL3 are tight (robust SD),
+% the events near the centre show PE proportional to chl, and their GL2:GL3 sits
+% clearly above the file's Syn, those events take cl.class
+% What they are (27 Nov 2026): Euks whose PE-channel fluorescence is raised by
+% preservation, not a PE population. The live file nearest in time (AT46 C17N02,
+% AR43 C02N24, EN727 C02N02 and C20N12, 1-75 min apart) has the same Euks (same
+% size and chl) with GL2 1.5-2.3 log10 lower and GL2:GL3 -0.3 to -0.5, and no events
+% where class 6 sits; all preserved Euks shift up (Syn ~0.3). Downstream (tables,
+% scoring) count class 6 as Euk
+info.peeuk_cluster = struct('n', 0, 'accepted', false);
+cl = sig.peeuk_cluster;
+c5 = class == 5 & okB & ~satG2 & isfinite(dB);
+if cl.on && sum(c5) >= cl.min_n && sum(sy) >= 50
+    cP = median(F.PEchl(c5)); sP = 1.4826 * mad(F.PEchl(c5), 1);
+    cG = median(F.GL2GL3(c5)); sG = 1.4826 * mad(F.GL2GL3(c5), 1);
+    mem = c5 & abs(F.PEchl - cP) < cl.win_sd * sP & abs(F.GL2GL3 - cG) < cl.win_sd * sG;
+    pc = struct('n', sum(mem), 'accepted', false, 'sd_PEchl', sP, 'sd_GL2GL3', sG, 'PEchl', cP, 'GL2GL3', cG, ...
+        'dGL2GL3_syn', cG - median(F.GL2GL3(sy)), 'slope', NaN, 'r', NaN);
+    if sum(mem) >= cl.min_n
+        bp = robustfit(F.BL3(mem), F.GL2(mem)); pc.slope = bp(2); pc.r = corr(F.BL3(mem), F.GL2(mem));
+        pc.accepted = sP <= cl.max_sd_PEchl && sG <= cl.max_sd_GL2GL3 && pc.slope >= cl.slope(1) && pc.slope <= cl.slope(2) && ...
+            pc.r >= cl.min_r && pc.dGL2GL3_syn >= cl.min_dGL2GL3_syn;
+        if pc.accepted, class(mem) = cl.class; end
     end
-    % class 6, PE euk cluster (Nov 2026): Euk-with-Syn events that are one compact
-    % population with their own PE. AT46 C17N02: 270 class-5 events with a PE spectrum
-    % outside nearly all the file's Syn (GL2:GL3 0.62 vs Syn 0.29, 99th pct 0.59), PE
-    % rising with chl (slope 0.94, r 0.88) and PE:chl robust SD 0.13; ingested Syn
-    % (Poisson numbers of the file's Syn) would give PE:chl SD 0.23-0.41 and a Syn
-    % spectrum. The same spectrum (GL2:GL3 0.55-0.61, BL2-GL2 -0.34 to -0.42) recurs
-    % in EN727 C20N02, AR43 C02N24, MVCO MV417N04 and MV432N04 (preserved); class 5
-    % in live files is diffuse (PE:chl SD 0.4-1.6, PE unrelated to chl). Class-5
-    % events with usable spectra: if their PE:chl and GL2:GL3 are tight (robust SD),
-    % the events near the centre show PE proportional to chl, and their GL2:GL3 sits
-    % clearly above the file's Syn, those events take cl.class
-    % What they are (27 Nov 2026): Euks whose PE-channel fluorescence is raised by
-    % preservation, not a PE population. The live file nearest in time (AT46 C17N02,
-    % AR43 C02N24, EN727 C02N02 and C20N12, 1-75 min apart) has the same Euks (same
-    % size and chl) with GL2 1.5-2.3 log10 lower and GL2:GL3 -0.3 to -0.5, and no events
-    % where class 6 sits; all preserved Euks shift up (Syn ~0.3). Downstream (tables,
-    % scoring) count class 6 as Euk
-    info.peeuk_cluster = struct('n', 0, 'accepted', false);
-    cl = sig.peeuk_cluster;
-    c5 = class == 5 & okB & ~satG2 & isfinite(dB);
-    if cl.on && sum(c5) >= cl.min_n && sum(sy) >= 50
-        cP = median(F.PEchl(c5)); sP = 1.4826 * mad(F.PEchl(c5), 1);
-        cG = median(F.GL2GL3(c5)); sG = 1.4826 * mad(F.GL2GL3(c5), 1);
-        mem = c5 & abs(F.PEchl - cP) < cl.win_sd * sP & abs(F.GL2GL3 - cG) < cl.win_sd * sG;
-        pc = struct('n', sum(mem), 'accepted', false, 'sd_PEchl', sP, 'sd_GL2GL3', sG, 'PEchl', cP, 'GL2GL3', cG, ...
-            'dGL2GL3_syn', cG - median(F.GL2GL3(sy)), 'slope', NaN, 'r', NaN);
-        if sum(mem) >= cl.min_n
-            bp = robustfit(F.BL3(mem), F.GL2(mem)); pc.slope = bp(2); pc.r = corr(F.BL3(mem), F.GL2(mem));
-            pc.accepted = sP <= cl.max_sd_PEchl && sG <= cl.max_sd_GL2GL3 && pc.slope >= cl.slope(1) && pc.slope <= cl.slope(2) && ...
-                pc.r >= cl.min_r && pc.dGL2GL3_syn >= cl.min_dGL2GL3_syn;
-            if pc.accepted, class(mem) = cl.class; end
-        end
-        info.peeuk_cluster = pc;
-    end
+    info.peeuk_cluster = pc;
 end
 
 % particle-associated Syn: Syn spectrum and about one Syn's pigment on a much
@@ -1570,7 +1589,11 @@ for c = 1:height(mu)
     comp_gl3ok = m.GL2 - m.GL2GL3 > finfo.floor.GL3 + sig.ratio_min_above_floor;
     % component means average out GL3 noise, so a looser margin serves the Syn spectrum range
     mu.gl3ok(c) = m.GL2 - m.GL2GL3 > finfo.floor.GL3 + sig.comp_ratio_min_above_floor;
-    if m.chlSSC < sig.detritus_max_chlSSC
+    % Pro candidates have their own detritus cut (detritus_max_chlSSC_pro: preserved Pro sit
+    % at chl:size 0.27-1.32, below the preserved cut of 0.6; HB1907 C19N08 pro_hi lost every
+    % Pro component when the 0.6 cut applied here, classifier review step 3)
+    pro_cand = pro_measured && ~comp_pe && m.BL3 < sig.pro_max_BL3 && sdB(c) <= sig.pro_max_sd_BL3;
+    if m.chlSSC < sig.detritus_max_chlSSC_pro || (m.chlSSC < sig.detritus_max_chlSSC && ~pro_cand)
         mu.label(c) = 0;                      %scatter without matching chlorophyll
     elseif comp_pe && (m.GL2GL3 > sig.syn_min_GL2GL3 || ~comp_gl3ok)
         mu.label(c) = 2;                      %Syn PE spectrum

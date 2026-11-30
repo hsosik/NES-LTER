@@ -33,7 +33,7 @@ cfg.sig.crypto_split_method = 'gmm2d'; %as live (27 Nov 2026): without the GL2-s
 % real Euks then failed the Euk-vs-Syn size rule. Hand-gated Syn and Euks have
 % chl:size above ~1.0 (5th percentile); Pro has its own SD-based exception. Live 0.04
 cfg.sig.detritus_max_chlSSC = 0.6;
-cfg.sig.detritus_max_chlSSC_pro = 0.04;
+cfg.sig.detritus_max_chlSSC_pro = 0.04; %Pro only (assign_class_v2, class_rules); every other class keeps 0.6 in Pro runs too (classifier review step 3)
 % Pro brightness limit: hand-gated preserved Pro BL3 5-95% -1.42 to +0.26 (live rule
 % "dimmer than -0.3"); in CHL runs the chl trigger edge is ~ -0.45, so -0.3 left
 % almost no room for a visible Pro cluster. Syn are kept out by their PE (named first)
@@ -151,6 +151,7 @@ cfg.hbac.lp.min_below_sybr = 0.3;  %... PE:chl at least this below the stained b
 cfg.hbac.lp.min_n = 200;           %applied if at least this many ...
 cfg.hbac.lp.min_ratio = 2;         %... and this many times the run's other Euks
 cfg.hbac.pro_max_SSC = -1.45;    %chl excess without Syn PE: Pro at or below this SSC, Euk above
+cfg.hbac.pro_below_sybr = 0.3;   %Pro: PE:chl at least this below the stained bacteria's (no PE); the rest may be bacteria. Review step 3, 132 held-out SYBR runs: removes 9,834 events from Pro, 2 hand Pro (hand Pro 0.41-0.85 below)
 cfg.hbac.syn_max_SSC = -0.8;     %Syn by chl excess alone: SSC below this (Syn 95th percentile -1.0)
 cfg.hbac.bact_max_SSC = -1.2;    %bacteria no larger than this (SSC 95th percentile -1.5)
 cfg.hbac.min_chlSSC = 0.6;       %chl excess needs chl:size above this (as detritus_max_chlSSC in phyto runs) ...
@@ -169,6 +170,8 @@ cfg.hbac.hna.default_cut = -1.26; %fixed cut (median valley)
 % Syn defaults (rare-Syn rescue, files without Syn): hand-gated preserved Syn
 cfg.sig.syn_PEchl_default = 0.1;   %live -0.2
 cfg.sig.syn_size_default = -1.29;  %live -1.24
+cfg.sig.syn_BL3_default = 0.18;    %live 0.23 (median of 26 held-out preserved runs, Nov 2026)
+cfg.sig.syn_GL2GL3_default = 0.37; %live 0.35
 % Syn types: preservation shifts the excitation ratio BL2-GL2 up by ~0.06 (1,100
 % preserved CHL/PE runs, 13 cruises, vs live; output/syn_type_d): peaks B -0.13..-0.21
 % (live -0.23), C +0.05..+0.09 (0.00), type A ~-0.43 (-0.48); troughs A/B -0.31..-0.37

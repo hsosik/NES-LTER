@@ -43,7 +43,7 @@ A class can be reached by several routes: the GMM components and main rules, Syn
 | ✔ | Pro-like Euk restore (D:156) restores every `euk_prolike` event that was Euk after the Syn check | Also restores Euks v2 removed for size, chl:size, pile or chl gap |
 | | Wrapper-made Pro (steps D:69-145) skip v2's Pro GL2 ceiling (L618); steps 4-6 have no PE test | PE-bearing events can become Pro |
 | ✔ | `cryptokeep` (D:226-242) always gives 3, uses GL2:GL3 only, and overwrites any class not 3-6 (2, 7, 8, 10, 11) | Skips v2's dim/bright split and BL2:GL3 rule |
-| | Pro runs set `detritus_max_chlSSC` to 0.04 for the whole v2 call (D:45), not just Pro | Every class's detritus cut is looser in Pro runs |
+| ✔ | Pro runs set `detritus_max_chlSSC` to 0.04 for the whole v2 call (D:45), not just Pro | Every class's detritus cut is looser in Pro runs |
 
 ### SYBR runs (`assign_class_hbac`)
 
@@ -110,8 +110,8 @@ Each step is one commit with a `classifier_baseline_diff` against the caf0118 ba
    - **Bright cryptos with Syn-level PE:chl (added 29 Nov):** the PE-euk spectrum route needs PE:chl below the Syn median unless GL2 saturates (`spec_ok`, `peeuk_spec_PEchl_below_syn` = 0; added against Syn-like events in mixed-spectrum summer files, HRS2609 17Aug(11)). Before step 1 the catch-all put such events back as bright crypto; after step 1 they stay unassigned (1,120 crypto → 0 in the live held-out runs, 659 of them old-class crypto). In AR95 and AR82A they have a clearly crypto-type spectrum (dB −0.45 to −0.66 against a cut of −0.30), PE ~15–25× a Syn, and size 1.2–1.5 log above Syn. Candidate rule: a crypto-type spectrum may enter with Syn-level PE:chl when PE is several Syn's worth (Syn on a particle carries ~1 Syn of PE; Syn clumps have a Syn-type spectrum). Score against the hand gates (preserved 4 → 0 in step 1: 278 hand Euk, 96 none, 17 PE euk) and the old classes before adopting.
    - **Syn GL2:GL3 window and detritus test (added 29 Nov):** the main Syn check applies both; the catch-all did not before step 1. Under the step-1 Syn rule, catch-all Syn that fail them stay unassigned, and in some preserved PE runs most of these are hand Syn: EN644 C05N15, 402 of 522 (421 fail GL2:GL3, window 0.12–0.47, their median 0.09); MVCO MV432N04, 239 of 351 (229 fail the detritus test, 125 GL2:GL3, their GL2:GL3 median 0.56, window 0.05–0.50). Check whether the window (Syn component range ± `syn_GL2GL3_tol`) and the detritus cut (`detritus_max_chlSSC` with the Syn-relative cut) are too tight for all routes, not only the catch-all. The hand gates can be imperfect for dim signals (faint Syn near the triggers and the detritus edge, where GL2:GL3 is noisy), so weigh them with the old classes and the event plots rather than as truth; check how many of the hand Syn sit near the GL2/BL3 trigger edges. The live held-out runs lose catch-all Syn the same way: in the 16 runs with 40 or more, 1,046 of 1,104 fail the GL2:GL3 window and 58 the detritus test (954 old-class Syn).
    - **Large-Pro group fit (added 29 Nov):** the wrapper's large-Pro fit (`large_pro`, 1–3 groups in [chl:size, GL2:GL3]) is sensitive to a few events in its pool. In EN706 C20N16 CHL pro, 6 catch-all events with Syn PE, left unassigned by the step-1 Syn size cap, entered the pool through `after_syncheck` and moved the fit from 1,070 to 490 Pro (separation 3.3 → 5.8). The hand gates have no Pro in that run, so the change went their way, but the pool should take no-PE events only, as its other addition does (`PEchl < pe_min_PEchl`). Tried in step 1: it also drops 429 other PE events from that pool, so score it across the Pro runs first.
-   - **SYBR PE euks:** not done in step 1 (see Decisions); do it here.
-4. **References after moves** (§3): recompute the Syn and Euk references after the steps that move events, or compute them once from a stable set.
+   - **SYBR PE euks:** looked at in step 3 and left unassigned (see Decisions, 29 Nov).
+4. **References after moves** (§3): recompute the Syn and Euk references after the steps that move events, or compute them once from a stable set. Check the two fragile live runs in the step-3 results (EN661 06Feb2021(5) Sample(5), HRS2303 2May2023(2) Sample(13)): the Syn size reference with few Syn, and the Euk chl:size pile gate.
 5. **`class_scheme.m`** and the downstream lists (§4).
 6. **Settings cleanup** (§5): remove dead switches and code, define every setting, one Euk chl:size cut.
 7. **Docs** (§6) and a short `CLASSIFIER_RULES.md` describing each class as it stands.
@@ -122,6 +122,8 @@ Decisions:
 - **Movie step (decided 28 Nov):** removed; the review pages replace it.
 - **Switches that are off (decided 28 Nov):** remove their code and settings in step 6. Keep a list, `classifier_dev/RETIRED_RULES.md`, with one entry per removed rule: its purpose, what it was tested on and why it was left off, the last commit that has the code (so it can be brought back with `git show`), and the README section with the results. Candidates: `crypto_split_method` 'gmm' branch, `crypto_red_valley`, `crypto_sat_follow`, `crypto_spec_mix`, `euksyn_max_syn_PE_prc`, the `syn_PE_noise_*` block, `peeuk_spill_method` 'mad'.
 - **SYBR runs (decided 28 Nov):** Euk in hbac runs should include PE euks, so it is comparable with phyto runs (Euk + crypto + Euk with Syn). Done in step 1 or 3 for `assign_class_hbac`: PE-bearing Euks between the SYBR spectrum and the Syn colour, now left unassigned, get a class (and the Pro rule gets a no-PE test).
+- **SYBR PE euks (decided 29 Nov, replaces the above):** left unassigned. In the 176 held-out SYBR runs the unassigned band between the SYBR spectrum and the Syn colour (chl excess, not Syn, larger than Pro) holds 562,835 events, nearly all hand none; it is one continuous streak of unstained particles along the SYBR spillover line in GL2 vs BL3, with no separate PE-euk group (AT46 C01N13: 29,391 of 29,905 hand none; plots `output/discrete/examples/sybr_band_*.png`). Those with PE excess and chl:size above 0.6: 190,046, 92% hand none, 2,746 hand Euk. Crypto PE:chl (~ -0.5) sits only ~0.3 above the stained bacteria's (~ -0.8), inside the particle streak. Syn-coloured events too large for Syn: 2,611, none hand Euk (Syn clumps or Syn on particles). SYBR Euk counts therefore leave out PE euks and are not directly comparable with phyto Euk (Euk + crypto + Euk with Syn). A BL2:GL3 split of crypto PE from the streak was not tried.
+- **Detritus cut in Pro runs (decided 29 Nov):** Pro have their own chl:size cut (`detritus_max_chlSSC_pro`, 0.04) in every file; every other class keeps 0.6, Pro runs included (before step 3 the wrapper lowered the cut to 0.04 for every class in Pro runs). Against step 2, in the preserved Pro runs: Syn → 0 2,123 (702 hand Syn, 611 none), Euk → 0 2,124 (531 hand Euk, 896 none), Pro → 0 6,639 (4,628 none, 325 hand Pro); net 6,165 events toward the hand gates. Dim preserved Syn below 0.6 (chl:size down to ~0.26) are lost in Pro runs as in CHL runs.
 
 ## Step 1 results (29 Nov 2026)
 
@@ -163,3 +165,34 @@ Against step 1 (step1d), no class changed (live 360 runs, preserved 521). Labels
 | unassigned events with a Syn type | 0 → 0 | 24,672 → 0 |
 | Syn type given to Syn clumps and wrapper-made Syn-bearing events | 2,091 | 905 |
 | Syn type changed among Syn (mixture refitted on the final Syn) | – | 10,575 |
+
+## Step 3 results (30 Nov 2026)
+
+Main-path fixes (v2):
+- `has_pe` is false for split-Syn parts and merged events (`noblue`, `nogreen`, `mergedg`), so they no longer enter PE rules; the PE-euk step needs chl, no pile event and no Pro.
+- Files with no Syn get defaults for `syn_BL3` (`syn_BL3_default`, 0.23) and `syn_GL2GL3` (`syn_GL2GL3_default`, 0.35), so the dim/bright crypto split works there.
+- The low-chl Euk-with-Syn check and the class-6 cluster test moved out of `if any(pe3)`.
+- `euk_back` pile gate: already covered by step 1 (the Euk rule has `~pile_ev`).
+- Pro detritus test uses Pro's own cut (`detritus_max_chlSSC_pro`) in v2, in `class_rules` and in the Pro candidates of `name_components`. A component below the 0.6 cut kept only as a Pro candidate goes to 0, not Euk, when the Pro tests reject it (EN727 C06N01 CHL: 525 Euk where the hand gates have 11; without this, step3b lost 1,300 events net in CHL runs).
+- Syn GL2:GL3 window: `syn_GL2GL3_tol` 0.15 → 0.25. Events failing only the window were mostly within 0.10 of it and mostly reference Syn (live 2,465 of 2,933 old Syn; preserved CHL 1,540 of 2,180, PE 2,615 of 3,338, Pro 509 of 709 hand Syn). The detritus test stays: events failing only it are mostly hand none (PE runs 70,518 none, 4,246 Syn).
+- Bright cryptos (`spec_ok`): the spectrum route also accepts events with PE more than `crypto_min_PE_above_syn` (~10 Syn) above the file's Syn, since a Syn on a particle carries ~1 Syn of PE (live: 761 such events, 659 old crypto, 18 old Syn).
+
+Wrapper and SYBR fixes:
+- Pro runs no longer lower the detritus cut for every class (see Decisions, 29 Nov).
+- `cryptokeep` changes only events now 0 or Euk, and splits dim/bright by PE as v2 does.
+- Large-Pro pool: unassigned events rejoin it only without PE (`PEchl < pe_min_PEchl`).
+- SYBR Pro: PE:chl must be at least `cfg.hbac.pro_below_sybr` (0.3) below the stained bacteria's; others are bacteria if stained, else 0. Hand Pro sit 0.41–0.85 below.
+
+Baselines (references: hand gates for preserved, old classes for live):
+
+| baseline | against | change |
+|---|---|---|
+| step3c (main path, detritus cut in Pro runs) | step2 | live 1 event; CHL 5 runs, 61 events, net +5; Pro runs 13,174 events, net +6,165 toward the hand gates |
+| step3d (GL2:GL3 window, `spec_ok`) | step3c | live 0 → Syn 2,856 (2,115 old Syn, 175 crypto, 42 none), 0 → bright crypto 938 (640 old crypto, 74 none); preserved 0 → Syn 6,067 (3,780 hand Syn, 171 none); net +506 in Pro runs, +1,574 in CHL runs |
+| step3e (large-Pro pool, SYBR Pro) | step3d | live unchanged; SYBR Pro → bacteria 9,414 and → 0 4,312 (10,548 hand none, 3,151 hand bacteria, 2 hand Pro, 25 Syn or Euk); Pro runs net +112, CHL runs net −14 (EN720 C07N06 loses 90 hand Pro; EN649 C06N06 gains 49 Pro, hand none) |
+
+EN706 C20N16 CHL pro after step3d: its 378 Pro (all hand none, a trigger-edge streak; the hand gates have no Pro) go to 0. Of its 89 Syn lost, 51 are hand Syn, 48 of them failing the detritus test at chl:size 0.21–0.75 (0.07% of the run's hand Syn).
+
+Left for step 4 (reference fragility; decided 30 Nov):
+- **EN661 06Feb2021(5) Sample(5)** (live): few Syn (16 at the old window). The wider window adds 59, 44 of them old-class none and up to size +0.6, so `syn_size` moves −1.09 → −0.11; the Euk minimum size moves with it (321 Euk → 0, 306 old Euk) and Pro in the Euk run takes 292 events (242 new, old-class none).
+- **HRS2303 2May2023(2) Sample(13)** (live): 6 more Syn shift the low-chl events enough that the Euk chl:size pile gate finds its peak at 0.19 instead of 0.62 above the chl edge and cuts the small-Euk group (144 Euk → 0, 131 old Euk). The pile-gate comment names this file as its tuning case.

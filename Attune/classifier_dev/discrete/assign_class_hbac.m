@@ -20,7 +20,9 @@ function [class, info] = assign_class_hbac(fcsdat, fcshdr, ref, cfg)
 %            with little chl, EN695 C03N06, are not Syn)
 %   Euk (1)  chl excess, not Syn, SSC above cfg.hbac.pro_max_SSC, PE:chl at least
 %            cfg.hbac.euk_below_sybr below the stained bacteria's (else unassigned)
-%   Pro (7)  chl excess, not Syn, SSC at or below cfg.hbac.pro_max_SSC
+%   Pro (7)  chl excess, not Syn, SSC at or below cfg.hbac.pro_max_SSC, PE:chl at least
+%            cfg.hbac.pro_below_sybr below the stained bacteria's (else not phytoplankton:
+%            bacteria if stained)
 %   bacteria (9) the rest that is stained (BL1 - SSC > cfg.hbac.stain_min),
 %            above the BL1 trigger edge + cfg.hbac.bl1_edge_margin and no larger
 %            than cfg.hbac.bact_max_SSC
@@ -154,6 +156,12 @@ end
 % hbac_band_eval3, Nov 2026); between them and Syn the events stay unassigned
 euklike = PEchl - (op - oc) < -h.euk_below_sybr;
 info.n_sybr_band = sum(chl_ex & ~syn & ~euklike & F.SSC > h.pro_max_SSC);
+% Pro have no PE: Pro-sized chl-excess events whose PE:chl is not at least pro_below_sybr below
+% the stained bacteria's are not phytoplankton and may be bacteria (classifier review step 3:
+% 132 held-out SYBR runs, 9,834 such Pro, 2,178 in the hand bacteria gate, 7,638 none, 2 hand
+% Pro; hand Pro sit 0.41-0.85 below)
+pro_pe = chl_ex & ~syn & F.SSC <= h.pro_max_SSC & PEchl - (op - oc) > -h.pro_below_sybr;
+chl_ex = chl_ex & ~pro_pe; phyto = phyto & ~pro_pe; info.n_pro_pe = sum(pro_pe);
 class(syn) = 2;
 class(chl_ex & ~syn & euklike & F.SSC > h.pro_max_SSC) = 1;
 class(chl_ex & ~syn & F.SSC <= h.pro_max_SSC) = 7;
