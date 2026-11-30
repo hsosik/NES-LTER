@@ -1,0 +1,239 @@
+# Attune classifier rules (as of 30 Nov 2026)
+
+Each class as the code assigns it now, after classifier review steps 1–6 (`CLASSIFIER_REVIEW.md`). The README is the development log: it gives the evidence and the history of each rule. Rules that were tried and removed are in `RETIRED_RULES.md`. Setting names are `cfg.sig` fields in `classifier_config.m`; the preserved settings in `discrete/discrete_config.m` start from it and change some values.
+
+Codes, names, colours, table columns and scoring groups are in `class_scheme.m` at the Attune root.
+
+## Classifiers
+
+| Runs | Function | Settings |
+|---|---|---|
+| Live (underway) | `assign_class_v2` | `classifier_config` |
+| Preserved phyto (`phyto_CHL_SSC`, `phyto_CHL_SSC_pro`, `phyto_PE_SSC`) | `discrete/assign_class_discrete`, which calls `assign_class_v2` and then adjusts | `discrete_config` |
+| Preserved SYBR (`hbac_SYBR_SSC`) | `discrete/assign_class_hbac` | `discrete_config` (`cfg.hbac`) |
+
+## Features
+
+All channels are put on a bead-relative log10 scale (`attune_features`; same-day lab beads for preserved runs).
+- **size:** SSC, switching to scatter through the OD2 filter (GL1) for large particles.
+- **chl:** BL3. **PE:** GL2 (GL1-H before Aug 2019; channel map from `attune_config`).
+- **chl:size** = BL3 − size; **PE:chl** = GL2 − BL3.
+- **PE spectrum:** GL2:GL3, and BL2:GL3 (blue- vs green-excited PE), which stays on scale where GL2 saturates. Spectral tests use BL2:GL3 relative to the file's Syn wherever BL2 and GL3 are usable.
+- **Trigger edges:** where events pile up just above each trigger, per file.
+
+References are per file: the Syn reference (centre of the checked Syn), the Euks' chl:size and chl-size line, and the Pro GL2 ceiling. A reference set needs at least `min_ref_n` (50) events, or the rule falls back as noted below.
+
+## Order in `assign_class_v2`
+
+1. **Split Syn (laser dropout):** where a file has at least `dropout_min_split` pairs, blue and green parts of one Syn recorded as two events are merged (flags 6–9).
+2. **Pigment present** (`has_chl`): chl clear of its trigger edge, or PE clearly present. Split parts and the capped trigger-noise pile are left out of every rule.
+3. **Gaussian mixture** on pigmented events in [size, BL3, PE:chl, GL2:GL3], K by BIC (`gmm_K` 3–9, seed `cfg.seed`).
+4. **Components named** from their means:
+   - chl:size below the detritus cut → none;
+   - PE with a Syn spectrum (GL2:GL3 above `syn_min_GL2GL3`, or GL3 too dim to read) → Syn;
+   - PE, other spectrum → PE euk;
+   - dim, no PE, compact in chl, in a Pro-setting file → Pro candidate, then judged against the file's Syn (size, chl:size, size spread);
+   - else → Euk.
+5. **Events assigned** to their component; outliers (Mahalanobis, `outlier_p`) stay unassigned.
+6. **Event-level checks:** Syn check, Euk checks, Pro checks, PE euks and their split into 3/4/5, class 6, Syn on particle.
+7. **Catch-all:** unassigned cell-like events take the majority class of their nearest assigned neighbours (`catchall_k` = 10) in [size, chl, PE, BL2, GL3]. It only proposes; the event keeps the class only if it meets that class's rules. It never adds Pro.
+8. **Post-steps:**
+   - Euk-with-Syn PE floor;
+   - Pro in files run without Pro settings;
+   - class 10;
+   - the per-file Euk chl:size cut (`euk_chl_cut`).
+9. **Final rule check** (`class_rules`): every event, whatever route gave it its class, must meet that class's rules, or it is unassigned.
+10. **Labels** (`class_labels`): Syn types and flags from the final classes.
+
+## Classes
+
+### 0 Unassigned
+
+Events with no class. Some carry a flag (below).
+
+### 1 Euk (no PE)
+
+- **Routes:** Euk components; Syn-check rejects without Syn-like PE; the catch-all.
+- **Rules:**
+  - Pigment present.
+  - No smaller than Syn − `euk_min_size_below_syn` (0.5); Euks smaller than the Syn peak must be brighter in chl than Pro.
+  - Not Pro-like (small, dim, no PE).
+  - No Syn-like PE: where PE is detected, PE:chl is more than `syn_PEchl_tol` below Syn.
+  - chl:size above the file's Euk cut: the looser of (Euk median − `euk_chlSSC_tol`) and the midpoint toward the non-phyto particles.
+  - Not below the Euk chl gap at the trigger edge.
+- **Catch-all Euks** also need chl no lower than the main-rule Euks (`catchall_euk_chl_prc` percentile of their residuals about the chl-size line).
+- **Per-file Euk chl:size cut** (`euk_chl_cut.m`, settings `euk_chl.*`). Reference: Euks at least `core_above_edge` (0.8) above the BL3 trigger edge. A Euk is cut (flag 5) when:
+  - its chl:size is below the reference median − `below_core` (cut no higher than `cut_max`) and GL2:GL3 is below `max_GL2GL3`; or
+  - its BL3 is more than `ridge_k` robust SDs below the reference's BL3-vs-size line; or
+  - it is within `pe_edge_win` of the chl edge with PE:chl `pe_above_core` above the reference's.
+
+  In live files the cut applies only where low chl:size no-PE particles pile up at the chl trigger (`pile_gate`), and only below the first valley above that pile. Preserved runs have no pile gate.
+- **Tables:** Euk columns (class 1 only).
+
+### 2 Syn
+
+- **Routes:** Syn components; the catch-all.
+- **Rules (Syn check):**
+  - Pigment present.
+  - Inside the Syn window centred on the file's Syn:
+    - PE:chl within `syn_PEchl_tol` (0.7);
+    - size within `syn_size_tol` above and `syn_size_tol_below` below, widened to the Syn spread;
+    - GL2:GL3 inside the Syn components' range ± `syn_GL2GL3_tol` where GL3 is usable.
+  - GL2 at or above the Syn PE floor. The floor sits `syn_PE_tol_below` below the Syn cluster, or at a PE gap below it.
+  - Not detritus: chl:size above the detritus cut, or above the cut relative to the Syn cluster.
+  - Not both larger than the Syn-on-particle size cut and below the Syn chl-size trend. Catch-all Syn must also be no larger than that size cut.
+- **Syn reference:** from checked Syn no larger than `syn_ref_max_size`. It is taken again after the PE-euk, Syn-on-particle and large-Syn moves, for the catch-all and the final check. With no Syn, the `syn_*_default` values are used.
+- **Type:** A–D (below).
+- **Tables:** Syn columns. The live Syn total = class 2 + flag 7.
+- **Preserved PE runs:** the wrapper unassigns a faint group at the PE trigger below the Syn (`pe_syn_trim`) and catch-all Syn with chl:size below `pe_catchall_syn_min_chlSSC`.
+
+### 3 Dim crypto and 4 bright crypto
+
+- **PE-euk test:**
+  - Pigment present and PE detected: GL2 above the large Euks' PE:chl-vs-chl spillover trend + `peeuk_spill_sd` (3) robust SDs, capped at the residual valley. With fewer than `peeuk_spill_min_n` large Euks, `peeuk_min_GL2` is used instead.
+  - Larger than Syn + `peeuk_size_above_syn` (0.6).
+  - chl:size above the detritus cut.
+  - Either PE:chl more than `peeuk_PEchl_below_syn` below Syn, or a crypto-type spectrum (BL2:GL3 below Syn by more than the larger of `peeuk4_dBL2GL3` and `crypto_dB_sd` robust SDs of the Syn spectrum). The spectrum route also needs PE:chl below the Syn median, unless GL2 saturates or PE is more than `crypto_min_PE_above_syn` above Syn.
+  - Where chl saturates, only a crypto-type spectrum shows PE.
+- **Crypto vs Euk with Syn:**
+  - Crypto-type means below every Syn type in the file (the low end of the Syn spectrum less a margin).
+  - Events with far more PE than a Syn keep the median-relative cut.
+  - GL2-saturated events are crypto-type unless a usable BL2:GL3 says otherwise.
+  - Events on the file's crypto spectrum join the crypto group (`crypto_join_*`).
+- **Dim/bright split (one method, live and preserved), with at least `min_ref_n` Syn:**
+  1. **Spectrum:** BL2:GL3 against the Syn in the fixed window `crypto_syn_ref_window` (BL2−GL2 −0.40 to −0.10). Red-shifted (below `crypto_red_dB_ref`, −0.70) = 3. With too few window Syn, the all-Syn reference and `crypto_red_dB` are used.
+  2. **PE among the main-spectrum events:** a two-group fit in PE, including GL2-saturated events at their BL2-estimated PE. It is accepted when both groups are populated and compact, at least `crypto_min_sep` apart, and with a density gap (`crypto_pe_gap_max`); the lower group = 3.
+  3. **No PE split:** events just above the red cut follow PE toward the nearer group (`crypto_pe_follow`).
+  4. **GL2-saturated:** 4.
+  5. **No usable spectrum:** by PE.
+- **With fewer Syn than `min_ref_n`:** 3 below `crypto_min_PE_above_syn` Syn equivalents of PE, else 4.
+- **Catch-all cryptos:** need a crypto-type spectrum (`catchall_crypto_spectrum`), then take 3 or 4 by the same rules, not their neighbours' label.
+- **Preserved:** the wrapper keeps crypto-named component events that v2's event test dropped when their PE:chl is `cryptokeep.PEchl_above_euk` above the Euks (dim or bright by PE). It also takes a compact rejected low-PE group as dim crypto (`dimcrypto`).
+- **Tables:** own columns `Crypto_dim` and `Crypto_bright`. Scoring pools 3, 4 and 5 as PE euk (the hand gates have only that group).
+
+### 5 Euk with Syn
+
+Possible grazers with ingested Syn, or Syn attached: Syn-like PE spectrum, about one Syn's PE, Euk-level chl.
+- **Routes:** PE euks with a non-crypto spectrum; Syn-check rejects with a Syn-like spectrum and PE:chl between the Euks' and Syn − `peeuk_PEchl_below_syn`; the catch-all.
+- **Rules:**
+  - Pigment present.
+  - Larger than Syn + `peeuk_size_above_syn`.
+  - chl:size above the detritus cut.
+  - Within `euksyn_max_chl_below_euk` (0.5) of the Euk chl-size line. Below that line → unassigned, flag 1 (`euksyn_low_chl_class` = 0).
+- **PE floor:** GL2 at least the `euksyn_min_syn_PE_prc` (1st) percentile of the file's Syn GL2, kept within `euksyn_min_core_sd` robust SDs of the main Syn cluster; below it → Euk (1). It applies after every route and needs `min_ref_n` Syn.
+- **Catch-all class 5:** chl no lower than the main-rule Euks.
+- **Type:** the Syn type of the carried Syn.
+- **Tables:** own column `Euk_with_Syn`; in neither the Euk nor the Syn totals.
+
+### 6 Euk, PE raised by preservation
+
+Euks whose PE-channel signal is raised by preservation. The live sample nearest in time has the same Euks with GL2 1.5–2.3 log10 lower.
+- **Route:** class-5 events that form one compact population (`peeuk_cluster`):
+  - tight PE:chl and GL2:GL3 (robust SD);
+  - PE in proportion to chl near the centre;
+  - GL2:GL3 clearly above the file's Syn.
+
+  Catch-all events join only inside that cluster's window. In preserved runs the wrapper also sets class 6 where a rejected group's PE spectrum is not crypto-type.
+- **Rules:** pigment present; PE detected; chl:size above the detritus cut; no smaller than Syn − `euk_min_size_below_syn`.
+- **Tables:** own column `Euk_PE_shift`, not in Euk (Euk total = Euk + Euk_PE_shift). Scoring counts it as Euk.
+
+### 7 Pro
+
+- **Routes:** Pro components only (the catch-all adds none). In files run without Pro settings: unassigned Pro-like events (`pro_in_euk_runs`). Preserved: the wrapper's Pro steps.
+- **Component tests (Pro-setting files)**, against the file's Syn components:
+  - Smaller than Syn by more than `pro_min_size_below_syn`, but by no more than `pro_max_size_below_syn`, and no larger than `pro_max_size_abs`.
+  - chl:size below Syn, within a limit that grows with height above the chl trigger (`pro_max_chlSSC_below_syn` to `_far`).
+  - Compact in size (`pro_max_sd_size`).
+  - A bottom slice, or a Syn-sized part, next to an accepted Pro component is kept as Pro.
+  - With no Syn component, the fixed `pro_max_SSC` applies.
+- **Event rules:**
+  - Pigment present or chl at the trigger edge.
+  - No PE: GL2 at or below the file's Pro ceiling (from its Euks), or PE not detected.
+  - chl pulse not wide (`pro_max_AH_above_ref`).
+  - Not detritus: Pro's own cut `detritus_max_chlSSC_pro`, and relative to the Pro cluster.
+- **Files without Pro settings:** the chl trigger cuts the Pro cluster.
+  - Candidates are unassigned events with no PE, at or above the chl edge, sized Syn − `pro_eukrun_size_below` to Syn + `pro_eukrun_size_above`, and with chl:size up to `pro_eukrun_max_chlSSC`.
+  - As a population they are Pro unless they are the trigger-noise pile (flag 3). `info.pro_lower_bound` is set; the remaining Pro-like events carry flag 4.
+- **Preserved:**
+  - Pro in CHL runs too (`pro_in_chl_runs`), with `info.pro.lower_bound` where the trigger cuts the cluster.
+  - Large, bright Pro: deep samples, larger than Syn (`large_pro`: a group fit on small no-PE Euks in [chl:size, GL2:GL3], with an LDA fallback).
+  - Floor-pile and wide-pulse cuts.
+  - `info.pro.uncertain` where many Pro-like events are low in chl.
+
+### 8 Syn on particle
+
+About one Syn's pigment on a much larger particle: an aggregate, detritus, or a grazer.
+- **Rules:**
+  - Syn spectrum and Syn PE:chl (`synpart_PEchl_tol`, `synpart_GL2GL3_tol`).
+  - About one Syn's chl (`synpart_BL3_below`/`_above`), above the chl trigger edge.
+  - Larger than the core Syn by `synpart_min_size_above` and `synpart_size_sd` SDs.
+  - Below the Syn chl-size trend by `synpart_below_trend`.
+  - No upper size limit; exempt from the chl:size detritus cut.
+
+  Events larger than Syn and below the trend that fail these are unassigned.
+- **Type:** the Syn type.
+- **Tables:** count only (`SynPart_count` in the live AttuneTable); not in Syn abundance, size or carbon; not in the EDI tables.
+
+### 9 Bacteria (SYBR runs)
+
+`assign_class_hbac`: stained (BL1 − SSC above `hbac.stain_min`), above the BL1 trigger edge, no larger than `hbac.bact_max_SSC`, and not phytoplankton by chl or PE excess over the SYBR spillover lines.
+- **Type:** HNA/LNA (`bact_type`), cut at the run's SYBR density valley, or fixed where there is none.
+- **Also in SYBR runs:** Syn (2), Euk (1) and Pro (7) by chl and PE excess. PE euks are left unassigned, so SYBR Euk is not comparable with phyto Euk (decision 29 Nov 2026).
+
+### 10 Low-chl Euk-like (live only)
+
+Identity uncertain.
+- **Rules:**
+  - The Euk rules, with no PE.
+  - Size from Syn + 0.25 to Syn + 1.0 (`dim_euk_size_above`).
+  - chl:size between the detritus cut and `dim_euk_max_chlSSC` (0.8).
+  - At least `dim_euk_min_n` (200) such events, and cells, not the trigger pile.
+
+  Off in preserved runs (`dim_euk_class` = false).
+- **Tables:** own column `Euk_like_low_chl`, not in Euk.
+
+### 11 Syn clump
+
+- **Route:** catch-all only. Events with crypto neighbours but a Syn-type spectrum and Syn PE:chl, with PE and chl several Syns' worth (`catchall_syn_clump_class`).
+- **Rules:**
+  - Pigment and PE present.
+  - Larger than Syn + `peeuk_size_above_syn`.
+  - chl:size above the detritus cut.
+  - BL2:GL3 at or above the crypto cut.
+  - PE:chl within `syn_PEchl_tol` of Syn.
+- **Type:** the Syn type.
+- **Tables:** own column `Syn_clump`; not in the Syn counts.
+
+## Syn types
+
+Classes 2, 5, 8 and 11 carry a type from BL2 − GL2:
+- 1–4 = A–D in order of BL2 − GL2;
+- 5 = ambiguous;
+- 9 = spectrum not usable.
+
+Fixed windows `syn_type_edges` apply, with the type-A edge moved for dim Syn. Where a file has at least `syn_mix.min_n` typed class-2 Syn, a per-file mixture (`syn_mix`) replaces the windows: events with no type posterior of `syn_mix.pmin` (0.8) or more are ambiguous. Preserved edges and positions are shifted by +0.06. Details in `SYN_TYPING.md`.
+
+## Flags (class 0 only)
+
+The first that applies, in this order: 1, 2, 3, 5, 4. Split-Syn parts (6–9) always replace the others.
+
+| Flag | Meaning |
+|---|---|
+| 1 | Syn-pigment particle with low chl: Euk with Syn far below the Euk chl-size line |
+| 2 | Below the Euk chl gap at the trigger edge |
+| 3 | Trigger-noise pile at the chl edge (capped pre-2019 files; the pile found by the Pro-in-Euk-run test) |
+| 5 | Euk cut by the per-file Euk chl:size cut |
+| 4 | Pro-like in a file run without Pro settings (Pro lower bound) |
+| 6 | Split Syn: green part merged into the preceding blue part (not counted) |
+| 7 | Split Syn: unpaired green part with a Syn-type spectrum (own Syn count in the live AttuneTable) |
+| 8 | Split Syn: unpaired blue part (not counted) |
+| 9 | Unpaired green part, not Syn-like (not counted) |
+
+## Preserved-run settings that differ from live
+
+- **PE detected:** PE:chl above the run's Euk autofluorescence mode + `euk_af_above_mode` (fallback `pe_min_PEchl` −1.3); `peeuk_min_GL2` 0.35.
+- **Detritus cut:** `detritus_max_chlSSC` 0.6 for every class but Pro (Pro 0.04, as live).
+- **Euk chl:size cut:** applied by the wrapper after its Pro steps (`euk_chl_in_v2` false), without the pile gate.
+- **Off in preserved runs:** Pro in Euk runs and class 10.
+- **Syn defaults** and Syn-type positions shifted for preservation.
+- **Wrapper's Syn-size reference:** needs `wrapper_min_syn_n` (20) Syn.

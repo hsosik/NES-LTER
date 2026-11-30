@@ -19,6 +19,7 @@ function [class, info] = assign_class_v2(fcsdat, fcshdr, ref, cfg, pro_measured)
 %  11 = Syn clump (Syn-type PE spectrum and Syn PE:chl, PE and chl several Syn's worth
 %      on the Syn line, much larger than Syn; from the catch-all)
 %  (9 = heterotrophic bacteria: SYBR runs, assign_class_hbac)
+% Rules by class as they stand: CLASSIFIER_RULES.md; removed rules: RETIRED_RULES.md
 %
 % ref - from bead_reference; cfg - from classifier_config
 %
@@ -965,8 +966,8 @@ end
 % preservation, not a PE population. The live file nearest in time (AT46 C17N02,
 % AR43 C02N24, EN727 C02N02 and C20N12, 1-75 min apart) has the same Euks (same
 % size and chl) with GL2 1.5-2.3 log10 lower and GL2:GL3 -0.3 to -0.5, and no events
-% where class 6 sits; all preserved Euks shift up (Syn ~0.3). Downstream (tables,
-% scoring) count class 6 as Euk
+% where class 6 sits; all preserved Euks shift up (Syn ~0.3). Downstream: own table
+% column (Euk_PE_shift, not in the Euk columns); scoring counts it as Euk
 info.peeuk_cluster = struct('n', 0, 'accepted', false);
 cl = sig.peeuk_cluster;
 c5 = class == 5 & okB & ~satG2 & isfinite(dB);

@@ -2,8 +2,10 @@ function [class, info] = assign_class_discrete(fcsdat, fcshdr, ref, cfg, runtype
 % function [class, info] = assign_class_discrete(fcsdat, fcshdr, ref, cfg, runtype)
 % Classify one preserved (discrete) phytoplankton run: assign_class_v2 with the
 % preserved-sample settings (discrete_config) and run-type adjustments.
-% Class codes are the shared scheme (0 unassigned, 1 Euk, 2 Syn, 3 dim crypto,
-% 4 bright crypto, 5 Euk with Syn, 7 Pro, 8 Syn on particle).
+% Class codes are the shared scheme (class_scheme.m): 0 unassigned, 1 Euk, 2 Syn, 3 dim
+% crypto, 4 bright crypto, 5 Euk with Syn, 6 Euk with PE raised by preservation, 7 Pro,
+% 8 Syn on particle, 11 Syn clump (no class 10: dim_euk_class is off for preserved runs).
+% Rules by class: CLASSIFIER_RULES.md.
 %
 % ref     - discrete_bead_reference (same-day lab beads)
 % cfg     - discrete_config (cfg.cruise, cfg.gl1_is_od2_scatter set by the caller)

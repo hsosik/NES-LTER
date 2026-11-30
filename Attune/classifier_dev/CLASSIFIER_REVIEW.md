@@ -286,3 +286,14 @@ Checks:
 Left:
 - The other duplicates in §5 (Syn tolerance window ×3, crypto spectral cut ×3, `syn_PEchl_tol`'s six roles, `crypto_min_PE_above_syn` two, the +0.06 preservation shift set twice) and the remaining hard-coded offsets (`floor.SSC + 0.1`, `edge.BL3 - 0.05`, KDE bandwidths): naming them changes no class but touches many rules; left for when those rules are next changed.
 - README sections still describe the removed switches as code kept off (step 7).
+
+## Step 7 results (30 Nov 2026)
+
+Docs only; no code changes apart from comments, so no classifier baseline.
+
+- **`CLASSIFIER_RULES.md` (new):** each class as the code assigns it now, with its routes and rules (from `class_rules` and the main rules), the order of steps in `assign_class_v2`, Syn types, flags, SYBR runs and the preserved settings that differ from live. Linked from the v2 header and `DOCS.md`.
+- **README:** a note at the top that it is the development log, pointing to `CLASSIFIER_RULES.md`, `RETIRED_RULES.md` and this review. Sections on removed switches (`'gmm'` split, single crypto group, `crypto_outlier_sd`, `crypto_robust_compact`, `crypto_red_valley`, `crypto_sat_follow`, `crypto_spec_mix`, `euksyn_max_syn_PE_prc`, `peeuk_spill_method`, the Euk no-PE noise floor) now say the code was removed. The low-chl Euk-with-Syn line no longer says they go to 8. PE gap scores: both the README range and the config comment's are given. The `pro_pick` note is brought up to date.
+- **§6 comment items:**
+  - already fixed in steps 1–6: the `'gmm'` preserved-split comments (code removed), `classifier_config` low-chl Euk-with-Syn comment, the v2 and `process_cruise` class and flag lists, `generate_attune_table` class 6, `crypto_mix` comments (removed);
+  - fixed now: v2's class-6 comment (class 6 has its own table column, not Euk), the wrapper header's class list (6 and 11 added; no 10 in preserved runs), a stray comment in `discrete_config` after `pro_lb_max_frac_near_edge`.
+- **`DOCS.md`:** lines for `CLASSIFIER_RULES.md`, `RETIRED_RULES.md` and this review.
