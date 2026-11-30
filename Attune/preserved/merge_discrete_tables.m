@@ -44,7 +44,8 @@ function [M, E] = merge_discrete_tables(cruises, outpath, opt)
 %               "redeuk_all"      redeuk_cells_per_ml etc.: class 1, all sizes
 %               "syn_on_particle" syn_on_particle_cells_per_ml (class 8)
 %               "syn_clump"       syn_clump_cells_per_ml (class 11: Syn clumps, not in syn)
-%               "syn_types"       syn_typeA/B/C/D/ambiguous/unusable_cells_per_ml
+%               "syn_types"       <class>_typeA/B/C/D/ambiguous/unusable_cells_per_ml for syn,
+%                                 euk_with_syn, syn_on_particle and syn_clump
 %               "sybr"            pro_sybr_cells_per_ml and the other hetprok choice
 %                                 (hetprok_excl_pro_ or hetprok_incl_pro_cells_per_ml)
 %               "hna"             hetprok_lna_cells_per_ml, hetprok_hna_cells_per_ml (class 9
@@ -222,8 +223,11 @@ end
 if ismember("syn_on_particle", ex), E.syn_on_particle_cells_per_ml = col(M, 'syn_on_particle_cells_per_ml', n); end
 if ismember("syn_clump", ex), E.syn_clump_cells_per_ml = col(M, 'syn_clump_cells_per_ml', n); end
 if ismember("syn_types", ex)
-    for t = ["A" "B" "C" "D" "_ambiguous" "_unusable"]
-        E.("syn_type" + t + "_cells_per_ml") = col(M, "syn_type" + t + "_cells_per_ml", n);
+    CS = class_scheme(); %Syn types of classes 2, 5, 8 and 11 (classifier review step 5)
+    for stem = ["syn" "euk_with_syn" "syn_on_particle" "syn_clump"]
+        for t = string(CS.syn_type.name)'
+            E.(stem + "_" + t + "_cells_per_ml") = col(M, stem + "_" + t + "_cells_per_ml", n);
+        end
     end
 end
 if ismember("sybr", ex)

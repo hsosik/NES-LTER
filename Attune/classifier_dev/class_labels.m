@@ -49,13 +49,13 @@ class(L.noblue | L.nogreen | L.mergedg) = 0;
 
 % Syn type
 st = zeros(n, 1, 'uint8');
-synlike = ismember(class, [2 5 8 11]);
+CS = class_scheme(); synlike = ismember(class, CS.syn_classes); %2, 5, 8, 11
 st(synlike) = 9;
 typed = synlike & L.usable;
 st(typed) = 1 + sum(L.ex(typed) >= sig.syn_type_edges(:)', 2);
 dimA = typed & st == 1 & L.ex >= sig.syn_type_edges(1) - sig.syn_typeA_dim_slope * L.shortfall;
 st(dimA) = 2;
-scl = [2 5 8 11];
+scl = CS.syn_classes; %rows of syn_mix.soft
 info.syn_mix = struct('method', 'windows', 'n_fit', sum(typed & class == 2), 'keep', true(1, 4), 'mu', nan(1, 4), 's', nan(1, 4), ...
     'path', {cell(0, 2)}, 'soft', nan(numel(scl), 4), 'n_ambiguous', 0);
 if isfield(sig, 'syn_mix') && sig.syn_mix.on && sum(typed & class == 2) >= sig.syn_mix.min_n

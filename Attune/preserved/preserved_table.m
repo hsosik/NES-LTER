@@ -5,9 +5,10 @@ function T = preserved_table(p)
 % discretes by sample label). Each group comes from one run of that sample:
 %
 %   group                                          run used       if missing
-%   Syn (2), Syn types, Syn on particle (8)        PE             CHL
+%   Syn (2), Syn on particle (8), Syn clump (11),  PE             CHL
+%     with their Syn types
 %   Euk (1, by size), dim/bright crypto (3/4),     CHL            PE
-%     Euk with Syn (5)
+%     Euk with Syn (5) with its Syn types
 %   Pro (7)                                        pro            CHL, only where its Pro count is
 %                                                                 not a lower bound (class_meta.pro.
 %                                                                 lower_bound false); otherwise the
@@ -65,10 +66,10 @@ for i = 1:numel(keys)
     r.n_CHL_runs = nCHL; r.n_PE_runs = nPE; r.n_pro_runs = nPRO; r.n_hbac_runs = nHB;
     % Syn
     j = iPE; if isempty(j), j = iCHL; end
-    r = add_group(r, 'syn', S, j, {'syn' 'syn_typeA' 'syn_typeB' 'syn_typeC' 'syn_typeD' 'syn_type_ambiguous' 'syn_type_unusable' 'syn_on_particle' 'syn_clump'}, {'syn'});
+    r = add_group(r, 'syn', S, j, [{'syn'} type_cols('syn') {'syn_on_particle'} type_cols('syn_on_particle') {'syn_clump'} type_cols('syn_clump')], {'syn'});
     % Euks
     j = iCHL; if isempty(j), j = iPE; end
-    r = add_group(r, 'euk', S, j, {'euk' 'euk_leq2um' 'euk_leq3um' 'euk_leq5um' 'euk_leq10um' 'euk_leq20um' 'crypto_dim' 'crypto_bright' 'euk_with_syn' 'euk_pe_shift'}, ...
+    r = add_group(r, 'euk', S, j, [{'euk' 'euk_leq2um' 'euk_leq3um' 'euk_leq5um' 'euk_leq10um' 'euk_leq20um' 'crypto_dim' 'crypto_bright' 'euk_with_syn'} type_cols('euk_with_syn') {'euk_pe_shift'}], ...
         {'euk' 'euk_leq2um' 'euk_leq3um' 'euk_leq5um' 'euk_leq10um' 'euk_leq20um' 'crypto_dim' 'crypto_bright' 'euk_with_syn' 'euk_pe_shift'});
     % Pro
     lbj = [];
@@ -99,6 +100,7 @@ table_metadata = {"process_cruise preserved table (preserved_table)"; string(dat
     "cells_per_ml: cells per ml; biovolume_concentration: cubic microns per ml; carbon_concentration: micrograms per litre"; ...
     "counts from events in the time gate (last 80% of acquisition) / class_meta.vol_analyzed_ml"; ...
     "syn_*: PE run (CHL if none); euk_*, crypto_*, euk_with_syn: CHL run (PE if none); euk = Euk without PE (class 1), all sizes; euk_leqXum: class 1 by ESD; crypto dim/bright = classes 3/4 (<= 20 um); euk_with_syn = class 5 (<= 20 um); euk_pe_shift = class 6, Euks whose PE channels are raised by preservation (all sizes; not in euk)"; ...
+    "<class>_typeA ... _type_unusable: Syn types (class file syn_type) of syn (2), euk_with_syn (5, <= 20 um), syn_on_particle (8) and syn_clump (11); each set sums to its class"; ...
     "pro_*: pro run, or CHL run where its Pro cluster is complete; otherwise NaN and pro_lower_bound_cells_per_ml from the CHL run"; ...
     "bacteria = heterotrophic bacteria (class 9) in the SYBR run; pro_sybr = Pro (7) in the SYBR run; bacteria_incl_pro = 7 + 9"; ...
     "bacteria_LNA / bacteria_HNA: class 9 split by bact_type (sum = bacteria); bacteria_hna_method 'valley' = cut at the run's SYBR density valley, 'fixed' = no valley (HNA and LNA merged), split nominal"; ...
@@ -115,12 +117,20 @@ esd = (v * 3 / 4 / pi).^(1/3) * 2;
 C = real(biovol2carbon(v, 0));
 grp = struct();
 grp.syn = cl == 2; grp.euk = cl == 1; %class 6 (Euks with PE channels raised by preservation) only in euk_pe_shift (28 Nov 2026)
-grp.syn_typeA = cl == 2 & st == 1; grp.syn_typeB = cl == 2 & st == 2; grp.syn_typeC = cl == 2 & st == 3; grp.syn_typeD = cl == 2 & st == 4; grp.syn_type_ambiguous = cl == 2 & st == 5; grp.syn_type_unusable = cl == 2 & st == 9;
 grp.syn_on_particle = cl == 8; grp.syn_clump = cl == 11; %class 11: Syn clumps (not in syn)
 for e = [2 3 5 10 20]
     grp.(sprintf('euk_leq%dum', e)) = cl == 1 & esd <= e;
 end
 grp.crypto_dim = cl == 3 & ~(esd > 20); grp.crypto_bright = cl == 4 & ~(esd > 20); grp.euk_with_syn = cl == 5 & ~(esd > 20);
+% Syn types of every Syn-bearing class (class_scheme; classes 5, 8 and 11 since classifier review
+% step 5), within the class's own count (Euk with Syn up to 20 um)
+CS = class_scheme();
+for q = 1:numel(CS.syn_classes)
+    stem = syn_stem(CS.syn_classes(q)); m = grp.(stem);
+    for t = 1:height(CS.syn_type)
+        grp.([stem '_' CS.syn_type.name{t}]) = m & st == CS.syn_type.code(t);
+    end
+end
 grp.euk_pe_shift = cl == 6; %class 6, all sizes: Euks whose PE channels are raised by preservation (matched live files show no PE); not in euk
 grp.pro = cl == 7; grp.bacteria = cl == 9;
 nobt = isempty(bt); if nobt, bt = zeros(size(cl), 'uint8'); end %class file without bact_type: LNA/HNA NaN
@@ -165,5 +175,23 @@ for k = 1:numel(names)
 end
 if isempty(j), r.([prefix '_filename']) = ""; r.([prefix '_volume_analyzed_ml']) = NaN;
 else, r.([prefix '_filename']) = string(S(j).file); r.([prefix '_volume_analyzed_ml']) = S(j).vol;
+end
+end
+
+
+function c = type_cols(stem)
+% Syn-type column names for one Syn-bearing class (e.g. syn_typeA ... syn_type_unusable)
+CS = class_scheme();
+c = strcat(stem, '_', CS.syn_type.name)';
+end
+
+
+function stem = syn_stem(code)
+% DiscreteTable column stem of a Syn-bearing class
+switch code
+    case 2, stem = 'syn';
+    case 5, stem = 'euk_with_syn';
+    case 8, stem = 'syn_on_particle';
+    case 11, stem = 'syn_clump';
 end
 end

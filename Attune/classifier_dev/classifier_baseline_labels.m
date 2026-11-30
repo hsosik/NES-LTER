@@ -43,7 +43,7 @@ for k = 1:numel(ia)
                     if numel(hr) == numel(hand), hand = hr(:); end
                 end
                 dat = fca_readfcs(fullfile(root, cdir, 'preserved', 'FCS', char(a.file)));
-                h = hand; h(h == 4) = 7; h(ismember(h, [5 6])) = 34; h(h == 3) = 0;
+                h = class_scheme().score_hand(hand);
                 late = true(size(h)); if any(h ~= 0), late = dat(:, 1) >= min(dat(h ~= 0, 1)); end
                 r = nan(a.n, 1); r(late) = h(late);
             case 'live'
@@ -52,7 +52,7 @@ for k = 1:numel(ia)
                 P = cruise_paths(char(L.cruisedir(find(L.file == a.file, 1))));
                 r = nan(a.n, 1);
                 try, o = double(load_old_class(P, char(a.file))); if numel(o) == a.n, r = o(:); end, catch, end %#ok<CTCH>
-                r(ismember(r, [3 4])) = 34;
+                r = class_scheme().score_old(r);
         end
     catch err
         fprintf('%s: %s\n', a.file, err.message); continue

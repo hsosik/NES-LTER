@@ -75,11 +75,11 @@ A class can be reached by several routes: the GMM components and main rules, Syn
 | ✔ | `review_viewer_template.html:118` (`CK`) | Class toggles and the Counts table leave out 6, 10, 11 |
 | ✔ | `get_cruise_voldists_fromEDItable2.m:258,264` | Euk volume distribution is class 1 only, not 1 + 6 |
 | | `preserved/preserved_table.m:117-127` | Class 10 in no group; size caps differ between Euk groups; Syn types for class 2 only |
-| | `generate_attune_table_EDI_*.m` | Syn total leaves out flag 7 (unpaired green part), unlike `generate_attune_table` |
-| | `make_movieframe_*.m` | Classes 8, 10, 11 never drawn; class 6 points only |
+| ✔ | `generate_attune_table_EDI_*.m` | Syn total leaves out flag 7 (unpaired green part), unlike `generate_attune_table` |
+| ✔ | `make_movieframe_*.m` | Classes 8, 10, 11 never drawn; class 6 points only |
 | | Scoring (`score_discrete`, `holdout_score`, `holdout_review`, `live_holdout_score`, `score_agreement`) | Class 11 (and 10 live) not reported; class 5 scored as PE euk although tables count it in neither Euk nor PE euk |
-| | `review_config` / `review_qc` / `review_frame` | Flags 6-9 not shown or counted |
-| | `process_cruise.m` `class_codes` and v2 header | Say class 8 "count with Syn abundance"; nothing does |
+| ✔ | `review_config` / `review_qc` / `review_frame` | Flags 6-9 not shown or counted |
+| ✔ | `process_cruise.m` `class_codes` and v2 header | Say class 8 "count with Syn abundance"; nothing does |
 
 Proposed: one `class_scheme.m` at the Attune root (codes, names, colours, `in_euk`, `in_syn_total`, `in_pe_euk`, score group, flags, syn/bact types) read by all of these, with a test that every code the classifiers return is in it.
 
@@ -221,3 +221,40 @@ Still fragile (left open):
 - **EN661 03Feb2021(6) Sample(39):** −130. Class-10 candidates fall from 204 to 190, below `dim_euk_min_n` (200). They stay Euk, join the pile test and move its peak 0.11 → 0.55, so no cut: +341 Euk, mostly old-class none.
 
 The pile gate's choice between near-equal density peaks, and count thresholds such as `dim_euk_min_n`, need a less brittle test.
+
+## Step 5 results (30 Nov 2026)
+
+`class_scheme.m` (Attune root) holds the class, Syn-type, bacteria-type and flag codes with their names, colours, table column stems, class_log names, review-page drawing (density or points), the Syn-bearing classes and the score groups, plus the notes written into class files.
+- **Readers:**
+  - `process_cruise` (class-file notes, class_log count columns)
+  - `generate_attune_table`, `preserved_table`, `merge_discrete_tables`
+  - `class_labels` (Syn-bearing classes)
+  - `review_config`, `review_qc`, `review_frame`
+  - the scoring maps in `score_discrete`, `holdout_score`, `holdout_review`, `plot_discrete_file`, `live_holdout_review`, `classifier_baseline_labels`
+  - `plot_class_cytograms`
+- **Test:** `test_class_scheme` checks that every class, Syn-type, bacteria-type and flag code in the newest baselines is in the scheme, and that Syn types sit only on Syn-bearing classes.
+
+Decisions (30 Nov):
+- **Syn types:** counted for every Syn-bearing class (2, 5, 8, 11) in both tables.
+  - Live AttuneTable gains `Syn_clump_type*_count`.
+  - DiscreteTable gains `euk_with_syn_type*`, `syn_on_particle_type*` and `syn_clump_type*` (cells per ml), each set within its class's own count (Euk with Syn up to 20 µm); `merge_discrete_tables` carries them with `syn_types`.
+- **Flag 7** (unpaired green part of a split Syn): its own column in the live AttuneTable only; the preserved, EDI and volume-distribution outputs stay as they are.
+- **Movie frames** (`make_movieframe_*`, in the separate peacock repo, old class scheme): left out; the movie step was removed (28 Nov).
+- **Class 10** has no DiscreteTable column: preserved runs do not assign it (`discrete_config` `dim_euk_class = false`).
+
+Other fixes:
+- The class-file notes now list class 9, say class 6 has its own table columns (not "counted as Euk"), give the Syn-bearing classes as 2, 5, 8, 11, and describe flags 5-9.
+- The `assign_class_v2` header lists every code.
+- The review pages take class 11 into the Syn type views and QC Syn-type counts.
+
+Checks:
+- **EN727 tables:** built from copies of its class files with the step 4 and step 5 builders. Every shared column is identical; the new columns are the Syn-type columns above.
+  - The DiscreteTable's Syn-on-particle and Euk-with-Syn types sum exactly to their class.
+  - Its Syn clumps are all `syn_type` 0: those class files predate step 2, when the typer first saw the final class 11. They type once the cruise is reclassified.
+- **Classifier baseline:** step5 against step4b: 360 live and 521 preserved runs, 0 class, flag or Syn/bacteria-type changes (step 5 changes no classifier logic).
+
+Left:
+- `review_viewer_template.html` still writes its metric labels by hand.
+- `live_holdout_score` and `score_agreement` still pool PE euks as 3 rather than through the score maps.
+- `plot_v2_rules` has its own older colours.
+- The preserved table's size caps (crypto and Euk with Syn up to 20 µm, class 6 all sizes) are unchanged.

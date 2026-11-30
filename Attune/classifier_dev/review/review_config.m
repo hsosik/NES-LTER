@@ -40,18 +40,21 @@ R.format = 'png'; % 'png' (indexed colour) or 'jpg'
 R.ncolors = 128; % colours in an indexed PNG
 
 % classes: code, name, colour; abundant ones drawn as density, rare ones as points
-R.codes = [1 2 3 4 5 6 7 8 10 11];
-R.names = {'Euk' 'Syn' 'dim crypto' 'bright crypto' 'Euk with Syn' 'Euk, PE shift (preserved)' 'Pro' 'Syn on particle' 'low-chl Euk-like' 'Syn clump'};
-R.cols = [0 .6 0; 1 .55 0; 0 .75 .9; .95 0 .75; .45 .1 .75; .55 .3 .1; 0 .35 1; .85 0 0; .6 .75 .1; .55 .55 .55]; % class 6 (Euk with PE channels raised by preservation) brown, class 11 (Syn clump) dark grey
-R.rare = [3 4 5 6 8 11];
-R.col0 = [.45 .45 .45];                          % unassigned
+% (from class_scheme, classifier review step 5; class 9 is drawn by review_config_hbac)
+CS = class_scheme(); ph = ~ismember(CS.class.code, [0 9]);
+R.codes = CS.class.code(ph)';
+R.names = CS.class.name(ph)';
+R.cols = CS.class.colour(ph, :);
+R.rare = CS.class.code(ph & CS.class.rare)';
+R.col0 = CS.class.colour(CS.class.code == 0, :); % unassigned
+R.syn_classes = CS.syn_classes;                  % Syn-bearing classes (Syn type views)
 R.rare_rad = 1;          % rare-class points: (2*rad+1)^2 pixel squares
 R.rare_outline = false;  % dark outline round rare-class points
 % Syn type views (R.type_views): Syn, Euk with Syn and Syn on particle coloured by type A/B/C/D
 % (in order of BL2-GL2; A = lowest PUB:PEB), untyped dark grey,
 % everything else light grey. B/C/D keep the colours of the former A/B/C
-R.syn_type_cols = [0 .6 .3; .9 .45 0; .8 0 .3; .15 .35 .85];
-R.syn_untyped_col = [.2 .2 .2];
+R.syn_type_cols = CS.syn_type.colour(1:4, :);
+R.syn_untyped_col = CS.syn_type.colour(CS.syn_type.code == 9, :);
 % show_flags: draw unassigned events in their flag colours below (true) or all in
 % plain grey (false, default: fewer colours to read; the flag counts stay in the QC
 % metrics and table)
@@ -60,7 +63,7 @@ R.show_flags = false;
 % particle, 2 below the Euk chl gap, 3 trigger-noise pile at the chl edge (pre-2019),
 % 4 Pro-like event in a file without Pro settings (Pro lower bound), 5 Euk below the
 % per-file chl:size cut. Flags 6-9 (split-Syn parts) are not drawn
-R.flag_cols = [.6 .4 .2; .75 .68 .45; .45 .65 .85; .62 .58 .95; .6 .8 .5];
-R.flag_names = {'Syn-pigment particle' 'below Euk chl gap' 'chl-edge noise pile' 'Pro lower bound' 'Euk below chl:size cut'};
+R.flag_cols = CS.flag.colour(1:5, :);
+R.flag_names = CS.flag.name(1:5)';
 R.diff_cols = [.85 0 0; 0 .3 1; .55 0 .75];        % v2 adds, v2 drops, relabelled
 end

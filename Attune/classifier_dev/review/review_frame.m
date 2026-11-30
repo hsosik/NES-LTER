@@ -47,8 +47,8 @@ for r = 1:nrow
                 if strcmp(rows{r}, 'old'), c = old; else, c = cls; end
                 if strcmp(rows{r}, 'v2') && tv(v)
                     % Syn type view: all Syn-bearing events (Syn, Euk with Syn, Syn on
-                    % particle) coloured by type, everything else light grey beneath
-                    synb = ismember(c, [2 5 8]);
+                    % particle, Syn clump; class_scheme) coloured by type, everything else light grey beneath
+                    synb = ismember(c, R.syn_classes);
                     P = dens(P, ix, ok & ~synb, [.6 .6 .6], .45);
                     P = dens(P, ix, ok & synb & ~ismember(st, 1:size(R.syn_type_cols, 1)), R.syn_untyped_col, .9, .5);
                     [~, o] = sort(arrayfun(@(t) sum(synb & st == t), 1:size(R.syn_type_cols, 1)), 'descend');

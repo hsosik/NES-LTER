@@ -80,23 +80,26 @@ function p = process_cruise(cruise, opt)
 % Options kept in a struct s can be passed as c = namedargs2cell(s); process_cruise(cruise, c{:})
 %
 % Class file variables written by classify (volume loads and re-saves the file, keeping them)
-%   class      per event, double: 0 unassigned, 1 Euk, 2 Syn, 3 dim crypto, 4 bright crypto,
-%              5 Euk with Syn, 6 Euk with PE channels raised by preservation
-%              (counted as Euk), 7 Pro, 8 Syn on particle, 10 low-chl
-%              Euk-like cells (identity uncertain), 11 Syn clump. In files run without Pro settings, class 7 is
+%   class      per event, double (codes, names and table groups in class_scheme.m): 0 unassigned,
+%              1 Euk, 2 Syn, 3 dim crypto, 4 bright crypto, 5 Euk with Syn, 6 Euk with PE
+%              channels raised by preservation (own table columns, not in Euk), 7 Pro,
+%              8 Syn on particle, 9 heterotrophic bacteria (SYBR runs), 10 low-chl Euk-like
+%              cells (identity uncertain), 11 Syn clump. In files run without Pro settings, class 7 is
 %              the part of the Pro cluster above the chl trigger: a lower bound
 %              (class_meta.pro_lower_bound)
 %   syn_type   per event, uint8: 1/2/3/4 Syn type A/B/C/D in order of BL2-GL2 (PUB:PEB
 %              lowest / low / mid / high; 3-type files before 26 Nov 2026:
 %              read with syn_type_current), from a per-file mixture (class_meta.syn_mix;
 %              windows in files with few Syn), 5 type ambiguous (posterior < 0.8),
-%              9 Syn-bearing but spectrum not usable, 0 not Syn-bearing (classes 2, 5, 8 only)
+%              9 Syn-bearing but spectrum not usable, 0 not Syn-bearing (classes 2, 5, 8, 11 only)
 %   bact_type  SYBR (hbac) preserved runs only: per event, uint8, 1 LNA, 2 HNA bacteria,
 %              0 not bacteria (class 9 only; method and cut in class_meta.hbac.hna)
 %   flag       per event, uint8, only on class 0: 1 Syn-pigment particle with low chl
 %              (degraded Syn/Euk, grazer, detritus), 2 below the Euk chl gap, 3 trigger-
 %              noise pile at the chl edge (pre-2019), 4 Pro-like event in a file without
-%              Pro settings (Pro lower bound)
+%              Pro settings (Pro lower bound), 5 Euk below the per-file chl:size cut,
+%              6-9 parts of a Syn split by laser dropout (7 = unpaired green part, its own
+%              live AttuneTable column)
 %   notes      string: (1) class codes, (2) classifier name, (3) date, (4) syn_type codes,
 %              (5) flag codes
 %   class_meta struct: classifier, date, code version, cruise configuration, bead
@@ -385,14 +388,14 @@ if ~isempty(strtrim(dirty)), version = [version ' + uncommitted classifier_dev c
 src = "FCB beads";
 if isfield(bmeta, 'source'), src = string(bmeta.source); end
 
-codes = class_codes();
+CS = class_scheme(); codes = CS.notes; ccodes = CS.class.code'; %class codes and their notes (classifier review step 5)
 fcsfile = strcat(p.fpath, Fi.fcslist);
 names = Fi.fcslist; t = Fi.matdate_start; pro = Fi.pro_measured;
-nev = nan(n, 1); ncomp = nan(n, 1); counts = nan(n, 14); err = strings(n, 1);
+nev = nan(n, 1); ncomp = nan(n, 1); counts = nan(n, numel(ccodes) + 2); err = strings(n, 1);
 tgf = 0.8; % preserved: count only the last 80% of acquisition time (as the hand gates)
 if pres
     rt = Fi.runtype; pmeta = table2struct(Fi(:, {'cast' 'niskin' 'sample_label' 'repeat' 'sizefrac' 'vol_analyzed'}));
-    codes.class = codes.class + "; 9 = heterotrophic bacteria (SYBR-stained runs; Pro there are 7)";
+    codes.class = codes.class + "; in SYBR-stained runs Pro are 7 and heterotrophic bacteria 9";
 else
     rt = repmat({''}, n, 1); pmeta = repmat(struct(), n, 1);
 end
@@ -502,8 +505,7 @@ parfor (k = 1:n, M)
             end
         end
         nev(k) = numel(cls); ncomp(k) = field_or(info, 'ncomp', NaN);
-        counts(k, :) = [sum(cls == 0) sum(cls == 1) sum(cls == 2) sum(cls == 3) sum(cls == 4) ...
-            sum(cls == 5) sum(cls == 6) sum(cls == 7) sum(cls == 8) sum(cls == 9) sum(cls == 10) sum(cls == 11) sum(o.flag > 0) sum(o.flag == 7)];
+        counts(k, :) = [sum(cls(:) == ccodes, 1) sum(o.flag > 0) sum(o.flag == 7)];
     catch ME
         err(k) = string(ME.identifier) + ": " + string(ME.message);
         warning('process_cruise:classify', '%s: %s', Fi.fcslist{k}, ME.message)
@@ -512,7 +514,7 @@ parfor (k = 1:n, M)
     if isempty(dq), classify_progress(msg); else, send(dq, msg); end
 end
 L = [table(string(Fi.fcslist), t, pro, nev, ncomp, 'VariableNames', {'file' 'time' 'pro_measured' 'n_events' 'ncomp'}) ...
-    array2table(counts, 'VariableNames', {'n0' 'n1_euk' 'n2_syn' 'n3_crypto_dim' 'n4_crypto_bright' 'n5_euk_syn' 'n6_peeuk_cluster' 'n7_pro' 'n8_syn_particle' 'n9_bact' 'n10_lowchl_euklike' 'n11_syn_clump' 'n_flagged' 'n_syn_unpaired_green'}) ...
+    array2table(counts, 'VariableNames', [CS.class.log_name' {'n_flagged' 'n_syn_unpaired_green'}]) ...
     table(err, 'VariableNames', {'error'})];
 if pres, L.runtype = string(rt); end
 L.version = repmat(string(version), n, 1); L.classifier_tag = ctag; L.classified = repmat(datetime('now'), n, 1);
@@ -592,29 +594,6 @@ end
 function m = missing_like(x)
 % a missing value of x's type (for log columns an older class_log lacks)
 if isstring(x), m = string(missing); elseif isnumeric(x), m = NaN; elseif isdatetime(x), m = NaT; else, m = {''}; end
-end
-
-
-function codes = class_codes()
-codes.class = "class: 0 = unassigned, 1 = Euk (no PE), 2 = Syn, 3 = dim crypto (PE euk, red-shifted PE), " + ...
-    "4 = bright crypto (PE euk), 5 = Euk with Syn (Syn-like PE, possible grazer), " + ...
-    "6 = Euk with PE channels raised by preservation (a compact group with GL2:GL3 above Syn and PE in proportion to chl; matched live samples show ordinary Euks; counted as Euk), 7 = Pro, " + ...
-    "8 = Syn on particle (counted separately, not in Syn abundance, size or carbon), " + ...
-    "10 = low-chl Euk-like cells (no PE, 0.25-1 log larger than Syn, chl:size below 0.8; identity uncertain), " + ...
-    "11 = Syn clump (Syn PE spectrum and PE:chl, several Syn's worth of PE and chl, much larger than Syn; not in Syn counts); " + ...
-    "in files run without Pro settings, 7 = Pro above the chl trigger only (a lower bound); cell volume in cubic microns";
-codes.syn_type = "syn_type (classes 2, 5, 8): 1 = type A (lowest PUB:PEB), 2 = type B (low PUB:PEB), " + ...
-    "3 = type C (mid), 4 = type D (high PUB:PEB), 5 = type ambiguous (per-file mixture, posterior < 0.8; class_meta.syn_mix), " + ...
-    "9 = spectrum not usable, 0 = not Syn-bearing";
-codes.bact_type = "bact_type (SYBR runs, class 9 only): 1 = LNA, 2 = HNA (low / high nucleic acid; cut on BL1 - slope*(SSC+2), " + ...
-    "class_meta.hbac.hna: method 'fixed' = no SYBR valley, split nominal), 0 = not bacteria";
-codes.flag = "flag (class 0 only): 1 = Syn-pigment particle with low chl (degraded Syn/Euk, grazer, detritus), " + ...
-    "2 = below the Euk chl gap, 3 = trigger-noise pile at the chl edge (pre-2019 files), " + ...
-    "4 = Pro-like (no PE, no larger than Syn) in a file run without Pro settings: Pro lower bound, " + ...
-    "5 = Euk left out by the per-file Euk chl:size cut, " + ...
-    "6 = green part of a Syn recorded as two events (laser dropout), merged into the preceding blue part (that event carries both): not counted, " + ...
-    "7 = unpaired green part of a split Syn (Syn-like PE under green, no SSC/chl pulse): a separate Syn count, not in class 2 (Syn total = class 2 + flag 7), " + ...
-    "8 = unpaired blue part of a split Syn (no green-laser PE): not counted, 9 = unpaired green part, not Syn-like: not counted, 0 = none";
 end
 
 

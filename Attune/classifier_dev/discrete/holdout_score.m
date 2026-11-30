@@ -68,21 +68,21 @@ for i = 1:height(L)
     end
     if numel(hand) ~= numel(auto), fprintf('%s: hand/auto length differ\n', fn); continue, end
     if r == "hbac"
-        h = hand; h(ismember(h, [3 4])) = 97; h(~ismember(h, [1 2 97])) = 0;
-        a = double(auto); a(ismember(a, [7 9])) = 97; a(~ismember(a, [1 2 97])) = 0;
+        h = class_scheme().score_hand_hbac(hand); h(~ismember(h, [1 2 97])) = 0;
+        a = class_scheme().score_auto_hbac(auto); a(~ismember(a, [1 2 97])) = 0;
         % EN688 and HB1907 SYBR runs (other workspace: No_SYN_Euk_Pro, MysteryPE gates): the
         % hand Euk gate is mostly the unstained-particle band (PE:chl on the bacteria's SYBR
         % spectrum), 1.3-44x the Euks per mL of the same sample's CHL run (EN688 C11N01 507 m:
         % 10,512 vs 241); Euks are left out of both labellings there (23 Nov 2026)
         if contains(fn, ["EN688" "HB1907"]), h(h == 1) = 0; a(a == 1) = 0; end
     else
-        h = hand; h(h == 4) = 7; h(ismember(h, [5 6])) = 34; h(h == 3) = 0;
+        CS = class_scheme(); h = CS.score_hand(hand); %hand 4 Pro, 5/6 PE euk, 3 none (class_scheme)
         if contains(fn, 'EN727') && contains(fn, ["_C19N13" "_C19N02" "_C09N01" "_C06N06"]), h(h == 7) = 0; end
         % EN687 C16N19 and C15N05 CHL (2.7-2.8 m): the hand "Pro" (size -1, BL3 0.2, GL2
         % -1.7) are the population hand-gated Euk in the same sample's pro run; real Pro
         % (BL3 ~ -1.2 to -1.4) are below the CHL trigger (user OK 23 Nov 2026)
         if contains(fn, ["EN687_Aug2022_preserved(1)_phyto_CHL_SSC_C16N19" "EN687_Aug2022_preserved(1)_phyto_CHL_SSC_C15N05"]), h(h == 7) = 0; end
-        a = double(auto); a(ismember(a, [3 4 5])) = 34; a(a == 6) = 1; %class 6: Euks with PE channels raised by preservation (Nov 2026)
+        a = class_scheme().score_auto(auto); %3/4/5 PE euk, 6 Euk (class_scheme)
         % EN687 pro_C05N08 and pro_C10N10 (tuning): the hand Pro gate is a band along the
         % trigger floor (BL3 -1.1 to -0.5) running from size -2 to +0.5, well past Syn size;
         % C05N08's compact Pro clump at size ~-1.8 is a small part of it; C10N10's ~3200-event

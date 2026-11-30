@@ -56,7 +56,7 @@ for ci = 1:numel(cruisedirs)
             [auto, info] = classify(fcsdat, fcshdr, ref, cfg, rarg);
             hand = double(G.class{i}(:));
             if numel(hand) ~= numel(auto), continue, end
-            h = hand; h(h == 4) = 7; h(ismember(h, [5 6])) = 34; h(h == 3) = 0;
+            CS = class_scheme(); h = CS.score_hand(hand); %hand 4 Pro, 5/6 PE euk, 3 none (class_scheme)
             % hand-gated "Pro" known to be gating mistakes (user, 20 Nov 2026: EN727
             % C19N13, C19N02, C09N01 and C06N06 Pro runs have no real Pro: the gated
             % group is the trigger-floor corner at the smallest sizes): scored as unassigned
@@ -68,7 +68,7 @@ for ci = 1:numel(cruisedirs)
                     "_C12N12" "_C14N02" "_C15N02" "_C16N02" "_C17N14" "_C21N08" "_C21N12" "_C22N05" "_C22N09" "_C22N13" "_C25N04"])
                 continue
             end
-            a = double(auto); a(ismember(a, [3 4 5])) = 34; a(a == 6) = 1; %class 6: Euks with PE channels raised by preservation (Nov 2026)
+            a = class_scheme().score_auto(auto); %3/4/5 PE euk, 6 Euk (class_scheme)
             % hand gates include the time gate (first 20% of the run dropped):
             % compare only events after the first hand-gated event
             if any(h ~= 0)

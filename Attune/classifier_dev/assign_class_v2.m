@@ -8,14 +8,17 @@ function [class, info] = assign_class_v2(fcsdat, fcshdr, ref, cfg, pro_measured)
 %  4. name each component from its mean using pigment signatures that are
 %     the same across cruises and seasons (cfg.sig)
 %  5. events far from their component (Mahalanobis) are left as 0
-% Class codes match the existing class files:
-%  0 = not           phytoplankton / unassigned, 1 = Euk without PE, 2 = Syn,
-%  3 = dim cryptophyte (less PE, more red-shifted PE spectrum), 4 = bright cryptophyte,
-%  5 = Euk with Syn (Syn-like PE, ~one Syn's worth; possible grazers), 7 = Pro
-%  8 = particle-associated Syn (new code: Syn on or inside a larger particle,
-%      ~1 Syn per event; counted separately: not in Syn abundance, size or carbon)
-%  11 = Syn clump (new code, Nov 2026: Syn-type PE spectrum and Syn PE:chl, PE and chl
-%      several Syn's worth on the Syn line, much larger than Syn; from the catch-all)
+% Class codes (names, colours and table groups in class_scheme.m at the Attune root):
+%  0 = unassigned, 1 = Euk without PE, 2 = Syn,
+%  3 = dim crypto (less PE, more red-shifted PE spectrum), 4 = bright crypto,
+%  5 = Euk with Syn (Syn-like PE, ~one Syn's worth; possible grazers),
+%  6 = Euk with PE channels raised by preservation (preserved runs), 7 = Pro,
+%  8 = Syn on particle (Syn on or inside a larger particle, ~1 Syn per event;
+%      counted separately: not in Syn abundance, size or carbon),
+%  10 = low-chl Euk-like cells (identity uncertain),
+%  11 = Syn clump (Syn-type PE spectrum and Syn PE:chl, PE and chl several Syn's worth
+%      on the Syn line, much larger than Syn; from the catch-all)
+%  (9 = heterotrophic bacteria: SYBR runs, assign_class_hbac)
 %
 % ref - from bead_reference; cfg - from classifier_config
 %

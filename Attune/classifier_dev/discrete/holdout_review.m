@@ -102,13 +102,13 @@ for i = 1:height(sel)
         if numel(hr) == numel(hand), hand = hr(:); end
     end
     if r == "hbac"
-        h = hand; h(ismember(h, [3 4])) = 97; h(~ismember(h, [1 2 97])) = 0;
-        a = double(auto); a(ismember(a, [7 9])) = 97; a(~ismember(a, [1 2 97])) = 0;
+        h = class_scheme().score_hand_hbac(hand); h(~ismember(h, [1 2 97])) = 0;
+        a = class_scheme().score_auto_hbac(auto); a(~ismember(a, [1 2 97])) = 0;
         views = V.hbac;
     else
-        h = hand; h(h == 4) = 7; h(ismember(h, [5 6])) = 34; h(h == 3) = 0;
+        CS = class_scheme(); h = CS.score_hand(hand); %hand 4 Pro, 5/6 PE euk, 3 none (class_scheme)
         if contains(fn, 'EN727') && contains(fn, ["_C19N13" "_C19N02" "_C09N01" "_C06N06"]), h(h == 7) = 0; end
-        a = double(auto); a(ismember(a, [3 4 5])) = 34; a(a == 6) = 1; %class 6: Euks with PE channels raised by preservation (Nov 2026)
+        a = class_scheme().score_auto(auto); %3/4/5 PE euk, 6 Euk (class_scheme)
         views = V.phyto;
     end
     late = true(size(h)); if any(h ~= 0), late = dat(:, 1) >= min(dat(h ~= 0, 1)); end
