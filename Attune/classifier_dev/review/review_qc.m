@@ -51,7 +51,6 @@ q.catchall_syn_share = q.n_catchall_syn / max(1, q.n2);
 q.euk_chl_gap = finite_or_nan(fieldor(info, 'euk_chl_gap', NaN));
 q.syn_PE_gap = finite_or_nan(fieldor(info, 'syn_PE_gap', NaN));
 q.syn_PE_floor = finite_or_nan(fieldor(info, 'syn_PE_floor', NaN));
-q.syn_PE_noise = finite_or_nan(fieldor(info, 'syn_PE_noise', NaN));
 % cluster positions of the final classes (bead-relative log units): median size, chl
 % (BL3) and PE (GL2), and for Syn the size spread (IQR). The viewer compares them with
 % neighbouring files, so an abrupt shift of a cluster (a class taking a different

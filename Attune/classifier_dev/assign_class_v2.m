@@ -126,7 +126,7 @@ info.pulse_ref_AH = NaN;
 wide = false(n, 1);
 if ismember('BL3_AH', F.Properties.VariableNames)
     rs = has_pe & F.BL3 > chl_min + 0.5 & F.size < sig.syn_size_default + sig.pulse_ref_size_above & isfinite(F.BL3_AH);
-    if sum(rs) >= 50, info.pulse_ref_AH = median(F.BL3_AH(rs)); end
+    if sum(rs) >= sig.min_ref_n, info.pulse_ref_AH = median(F.BL3_AH(rs)); end
     wide = F.BL3_AH > info.pulse_ref_AH + sig.pro_max_AH_above_ref; %false where the reference is NaN
 end
 info.trace.wide_pulse = wide;
@@ -140,7 +140,7 @@ if pro_measured
     fitok = ~wx(has_chl);
 end
 info.n_fit_wide_excluded = sum(~fitok);
-if size(X, 1) < 50
+if size(X, 1) < sig.min_ref_n
     info.ncomp = 0; info.comp = table;
     info.syn_type = zeros(n, 1, 'uint8'); info.flag = zeros(n, 1, 'uint8'); info.features = F; %nothing assigned
     info.euk_chl_gap = -Inf; info.n_euk_below_gap = 0; info.syn_rescued = 0; info.n_euk_synpe = 0; info.n_noblue = sum(noblue); info.n_syn_noblue = 0; info.n_syn_nogreen = sum(nogreen); info.dropout_frac_syn = NaN;
@@ -148,7 +148,7 @@ if size(X, 1) < 50
 end
 
 % fit on a subsample, choose K by BIC
-if isfield(cfg, 'seed'), sd = cfg.seed; else, sd = 1; end
+sd = cfg.seed;
 rng(sd, 'twister') %same fit in serial runs and on parallel workers (whose default generator differs)
 nfit = min(size(X, 1), cfg.gmm_max_fit);
 % trigger-noise pile (Nov 2026): in files run without Pro settings, no-PE events
@@ -472,19 +472,6 @@ if any(class == 2)
     end
     syn_PE_floor = max(syn_PE_floor, pe_gap);
     info.syn_PE_gap = pe_gap;
-    % no-PE noise floor (on when cfg sets syn_PE_noise_prc): upper percentile of GL2
-    % in small Euks only (no larger than Syn + syn_PE_noise_size_above). Large Euks
-    % show PE-channel signal from bright chl spillover, and the Euk set at this stage
-    % still holds cryptos, so all Euks together overstate the noise
-    info.syn_PE_noise = NaN;
-    if isfield(sig, 'syn_PE_noise_prc')
-        se = class == 1 & F.size < syn_size + sig.syn_PE_noise_size_above;
-        if sum(se) >= sig.syn_PE_noise_min_n
-            info.syn_PE_noise = prctile(F.GL2(se), sig.syn_PE_noise_prc);
-            syn_PE_floor = max(syn_PE_floor, info.syn_PE_noise);
-        end
-        info.syn_PE_noise_n = sum(se);
-    end
     class(class == 2 & F.GL2 < syn_PE_floor) = 0;
 end
 info.syn_PE_floor = syn_PE_floor;
@@ -554,7 +541,7 @@ pe_syn_rej = false(n, 1); %Syn-reject route into class 5, for class_rules
 % one Euk chl-size line for this test, the low-chl Euk-with-Syn test and class_rules (two
 % lines from different Euk sets before classifier review step 4)
 euk_line = [];
-eref = euk_ref_set(class, has_pe); if sum(eref) >= 50, euk_line = robustfit(F.size(eref), F.BL3(eref)); end
+eref = euk_ref_set(class, has_pe); if sum(eref) >= sig.min_ref_n, euk_line = robustfit(F.size(eref), F.BL3(eref)); end
 if any(syn_rejected) && ~isempty(euk_line)
     be = euk_line;
     eukish = syn_rejected & F.BL3 - (be(1) + be(2) * F.size) > -sig.euksyn_max_chl_below_euk & ...
@@ -675,7 +662,7 @@ syB = class == 2 & okB & ~satG2;
 % tight in winter (SD ~0.08) but wide in summer/fall when pigment types mix
 % (SD up to ~0.3), where a fixed 0.3 offset is ordinary Syn spread
 dB_cut = sig.peeuk4_dBL2GL3;
-if sum(syB) >= 50
+if sum(syB) >= sig.min_ref_n
     dB = (F.BL2 - F.GL3) - median(F.BL2(syB) - F.GL3(syB));
     dB_cut = min(dB_cut, -sig.crypto_dB_sd * 1.4826 * mad(dB(syB), 1));
 else
@@ -710,11 +697,8 @@ if sum(eub) >= sig.peeuk_spill_min_n
     % above the dominant (spillover) one, the floor goes no higher than the valley
     % between them ('valley'). Two Euk modes without PE (EN655, EN668 summer) are
     % closer (0.4-0.6) with a shallow valley and leave the floor as it is
-    spill_off = sig.peeuk_spill_sd * spill_sd; spill_cut = Inf;
-    if strcmp(sig.peeuk_spill_method, 'valley')
-        spill_cut = spill_valley(rs, sig);
-        spill_off = min(spill_off, spill_cut);
-    end
+    spill_cut = spill_valley(rs, sig);
+    spill_off = min(sig.peeuk_spill_sd * spill_sd, spill_cut);
     % (GL2 above pe_min, not has_pe: the trend replaces the fixed pe_min_PEchl cut here; chl,
     % the trigger pile and split parts are tested on pe_euk below)
     pe_big = F.GL2 > pe_min & F.PEchl > bs(1) + bs(2) * F.BL3 + spill_off;
@@ -758,7 +742,7 @@ if any(pe3)
     % step; recomputed from the Syn after it until classifier review step 4, so an event
     % could enter pe_euk on one cut and fail 'loose' on the other)
     sy = syB;
-    if sum(sy) >= 50
+    if sum(sy) >= sig.min_ref_n
         dB = (F.BL2 - F.GL3) - median(F.BL2(sy) - F.GL3(sy));
         dG = F.GL2GL3 - median(F.GL2GL3(sy));
         % spectral cuts relative to this file's Syn spread (see dB_cut above)
@@ -798,7 +782,7 @@ if any(pe3)
         % ~1 Syn runs down continuously into the crypto spectrum)
         info.crypto_join = struct('n', 0, 'median', NaN, 'sd', NaN);
         joined = false(n, 1);
-        if isfield(sig, 'crypto_join_group') && sig.crypto_join_group
+        if sig.crypto_join_group
             grp = pe3 & crypto & okB & isfinite(dB) & dB >= dB_low; %the main crypto group (saturated or >10 Syn) in the Syn-tail zone, not the red group
             if sum(grp) >= sig.crypto_min_group_n
                 mg = median(dB(grp)); sg = min(max(1.4826 * mad(dB(grp), 1), 0.02), sig.crypto_join_max_sd);
@@ -817,7 +801,7 @@ if any(pe3)
     crypto_spec = crypto;
     class(pe3 & ~crypto) = 5;
     class(cr) = 4;
-    % dim (3) / bright (4) by spectrum (crypto_split_method 'spectrum', Nov 2026): in
+    % dim (3) / bright (4) by spectrum (Nov 2026): in
     % live files the stable distinction is spectral, not PE amount. Within files and
     % across EN727, AR77 and AR95 the crypto-type events form a red-shifted group
     % (BL2:GL3 0.85-1.0 below Syn) and a main group (0.55-0.67 below Syn), each
@@ -826,22 +810,15 @@ if any(pe3)
     % main group runs from 0.1 to 100 Syn without a gap; AR95 has a red group at ~6
     % Syn. Events with a usable BL2:GL3: red (below crypto_red_dB relative to Syn) =
     % 3, else 4. GL2-saturated = 4; without a usable spectrum, by the PE floor.
-    % Preserved samples keep 'gmm' (discrete_config): there the spectral gap mostly
-    % closes (EN727 -0.91 vs -0.70; AR77 one group) and PE separates better
-    specsplit = isfield(sig, 'crypto_split_method') && any(strcmp(sig.crypto_split_method, {'spectrum' 'gmm2d'})) && sum(sy) >= 50;
-    if specsplit
+    % Preserved samples use the same split (27 Nov 2026). Without a Syn reference
+    % (fewer than min_ref_n Syn) cryptos go by the PE floor alone (below)
+    info.crypto_split.n = sum(cr);
+    if sum(sy) >= sig.min_ref_n
         % GL2-saturated cryptos are bright whatever their spectrum: their BL2:GL3 reads
         % low as they brighten (AR95: the saturated main-group events spilled below the
         % cut while the unsaturated main peak sat at -0.65, clear of it)
         us = cr & okB & isfinite(dB) & ~satG2;
-        % cut per file (crypto_red_valley): the density valley between the red-shifted
-        % and main groups in BL2:GL3, within crypto_red_bounds; without two groups, the
-        % fixed crypto_red_dB, moved down to crypto_red_margin below a low main group
-        % (AR95: main group at -0.67 relative to Syn, its tail crossed a fixed -0.77)
-        rcut = sig.crypto_red_dB; rinfo = struct('valley', NaN, 'main_mode', NaN);
-        if isfield(sig, 'crypto_red_valley') && sig.crypto_red_valley && sum(us) >= sig.crypto_split_min_n
-            [rcut, rinfo] = red_valley(dB(us), sig);
-        end
+        rcut = sig.crypto_red_dB;
         % red/main split against one Syn type (crypto_syn_ref_window, Nov 2026): Syn in a
         % fixed BL2-GL2 window, not all Syn. The all-Syn median BL2:GL3 moves with the
         % file's Syn type mix (5-95% 0.09-0.75 over 598 live files in 20 cruises); the
@@ -851,7 +828,7 @@ if any(pe3)
         % smaller peak, all-Syn 0.31) at -0.70 (crypto_red_dB_ref). Fewer than
         % crypto_syn_ref_min_n such Syn: all-Syn reference and crypto_red_dB
         info.crypto_ref_offset = 0; info.crypto_ref_n = NaN;
-        if isfield(sig, 'crypto_syn_ref_window') && ~isempty(sig.crypto_syn_ref_window)
+        if ~isempty(sig.crypto_syn_ref_window)
             exS = F.BL2 - F.GL2; rw = sy & exS >= sig.crypto_syn_ref_window(1) & exS < sig.crypto_syn_ref_window(2);
             info.crypto_ref_n = sum(rw);
             if sum(rw) >= sig.crypto_syn_ref_min_n
@@ -862,26 +839,10 @@ if any(pe3)
         dBr = dB - info.crypto_ref_offset;   %BL2:GL3 relative to the reference Syn
         info.crypto_red_cut = rcut;
         red = us & dBr < rcut;
-        % red vs main by a per-file two-type mixture (crypto_spec_mix, Nov 2026), as the
-        % Syn types: positions crypto_mix.mu0 (BL2:GL3 against window Syn) that may move
-        % crypto_mix.win per file, widths by brightness b (mean of BL2 and GL3 above their
-        % floors; crypto_mix.band_sd fitted jointly over live files in 20 cruises) and a
-        % small uniform outlier term. Replaces the fixed cut for events with a usable
-        % spectrum: faint events, whose spectra scatter more, follow the nearer group in
-        % width units (AR99 preserved C14N18: red group at -0.79, its faint tail crossed
-        % -0.70)
-        info.crypto_mix = struct('on', false);
-        if isfield(sig, 'crypto_spec_mix') && sig.crypto_spec_mix && sum(us) >= sig.crypto_mix.min_n && info.crypto_ref_n >= sig.crypto_syn_ref_min_n
-            bU = ((F.BL2 - finfo.floor.BL2) + (F.GL3 - finfo.floor.GL3)) / 2;
-            [mxmu, mxw] = crypto_mix_fit(dBr(us), bU(us), sig.crypto_mix);
-            pr1 = crypto_mix_red(dBr, bU, mxmu, mxw, sig.crypto_mix);
-            red = us & pr1;
-            info.crypto_mix = struct('on', true, 'mu', mxmu, 'w', mxw, 'n_red', sum(red), 'n_red_cut', sum(us & dBr < rcut));
-        end
         class(red) = 3;
         class(cr & ~us & ~satG2 & PEs < sig.crypto_min_PE_above_syn) = 3;
         class(pe3 & satcr & ~us) = 4;
-        info.crypto_split = struct('n', sum(cr), 'accepted', false, 'method', "spectrum", 'n_red', sum(red), 'n_main', sum(us & ~red), 'n_nospec', sum(cr & ~us), 'red_cut', rcut, 'valley', rinfo.valley, 'main_mode', rinfo.main_mode);
+        info.crypto_split = struct('n', sum(cr), 'accepted', false, 'method', "spectrum", 'n_red', sum(red), 'n_main', sum(us & ~red), 'n_nospec', sum(cr & ~us), 'red_cut', rcut);
         % 'gmm2d' (Nov 2026): dim cryptos are either red-shifted (spectral rule above) or
         % the low-PE group of a main-spectrum population that splits in PE. Dim and
         % bright differ by spectrum in some files (AR77, AR95 live and AR77 preserved:
@@ -894,175 +855,83 @@ if any(pe3)
         % usable spectrum, accepted when both are populated, compact (robust SD) and
         % well separated; the lower one is dim. Events without a usable spectrum go by
         % the nearer PE centre; GL2-saturated ones stay bright
-        if strcmp(sig.crypto_split_method, 'gmm2d')
-            mainsp = us & ~red;
-            info.crypto_split.pe_split = false;
-            % fit including GL2-saturated main-spectrum cryptos at their BL2-estimated PE
-            % (crypto_pe_fit_sat, Nov 2026): fitted on unsaturated events alone, the PE
-            % distribution is cut off at GL2 saturation and the events just below it pile
-            % up into a tight false upper group (AR61B preserved C18N05: centres 0.52 / 0.72
-            % Syn, SD 0.06 / 0.02, sep 4.4; the cluster runs on unbroken to 1.4 Syn and the
-            % hand gates call it all high-PE). Saturated events still stay bright
-            fitset = mainsp & ~joined;
-            if isfield(sig, 'crypto_pe_fit_sat') && sig.crypto_pe_fit_sat
-                fitset = (mainsp & ~joined) | (cr & satG2 & okB & isfinite(dB) & dBr >= rcut);
-            end
-            if sum(mainsp & ~joined) >= sig.crypto_split_min_n
-                x = PEs(fitset);
-                try
-                    rng(sd + 7, 'twister')
-                    gc = fitgmdist(x, 2, 'Replicates', 3, 'RegularizationValue', 1e-3, 'Options', opts);
-                    [~, o] = sort(gc.mu); [~, hard] = max(posterior(gc, x), [], 2);
-                    cen = zeros(1, 2); sdc = zeros(1, 2); nm = zeros(1, 2);
-                    for j = 1:2
-                        xj = x(hard == o(j)); nm(j) = numel(xj);
-                        if nm(j) >= 5, cen(j) = median(xj); sdc(j) = max(1.4826 * mad(xj, 1), 0.01); else, cen(j) = gc.mu(o(j)); sdc(j) = Inf; end
-                    end
-                    sep = abs(cen(2) - cen(1)) / sqrt((sdc(1)^2 + sdc(2)^2) / 2);
-                    ok2 = min(nm) >= sig.crypto_min_group_n && all(sdc <= sig.crypto_max_sd_PE) && sep >= sig.crypto_min_sep;
-                    % ... and the PE density dips between the centres (crypto_pe_gap_max, Nov
-                    % 2026): lowest density between them over the lower of the two peak
-                    % densities. Two wide groups fitted to one unbroken line pass the
-                    % separation test without a gap (AR77 13Oct2023(4) Sample(2), saturated
-                    % events in the fit: sep 3.01, SDs 0.39 / 0.34)
-                    gapr = pe_gap_ratio(x, cen, sig.crypto_pe_gap_bw);
-                    info.crypto_split.pe_gap = gapr;
-                    if isfield(sig, 'crypto_pe_gap_max'), ok2 = ok2 && gapr <= sig.crypto_pe_gap_max; end
-                    info.crypto_split.method = "gmm2d"; info.crypto_split.pe_split = ok2; info.crypto_split.accepted = ok2;
-                    info.crypto_split.pe_sep = sep; info.crypto_split.pe_centres = cen; info.crypto_split.pe_sd = sdc; info.crypto_split.pe_n = nm;
-                    if ok2
-                        info.crypto_pe_gmm = gc; info.crypto_pe_order = o;
-                        post = posterior(gc, PEs(mainsp)); low = false(n, 1); low(mainsp) = post(:, o(1)) > 0.5;
-                        class(low) = 3;
-                        nos = cr & ~us & ~satG2;
-                        class(nos & abs(PEs - cen(1)) < abs(PEs - cen(2))) = 3;
-                        info.crypto_split.n_pe_dim = sum(low);
-                    end
-                catch
+        mainsp = us & ~red;
+        info.crypto_split.pe_split = false;
+        % fit including GL2-saturated main-spectrum cryptos at their BL2-estimated PE
+        % (crypto_pe_fit_sat, Nov 2026): fitted on unsaturated events alone, the PE
+        % distribution is cut off at GL2 saturation and the events just below it pile
+        % up into a tight false upper group (AR61B preserved C18N05: centres 0.52 / 0.72
+        % Syn, SD 0.06 / 0.02, sep 4.4; the cluster runs on unbroken to 1.4 Syn and the
+        % hand gates call it all high-PE). Saturated events still stay bright
+        fitset = mainsp & ~joined;
+        if sig.crypto_pe_fit_sat
+            fitset = (mainsp & ~joined) | (cr & satG2 & okB & isfinite(dB) & dBr >= rcut);
+        end
+        if sum(mainsp & ~joined) >= sig.crypto_split_min_n
+            x = PEs(fitset);
+            try
+                rng(sd + 7, 'twister')
+                gc = fitgmdist(x, 2, 'Replicates', 3, 'RegularizationValue', 1e-3, 'Options', opts);
+                [~, o] = sort(gc.mu); [~, hard] = max(posterior(gc, x), [], 2);
+                cen = zeros(1, 2); sdc = zeros(1, 2); nm = zeros(1, 2);
+                for j = 1:2
+                    xj = x(hard == o(j)); nm(j) = numel(xj);
+                    if nm(j) >= 5, cen(j) = median(xj); sdc(j) = max(1.4826 * mad(xj, 1), 0.01); else, cen(j) = gc.mu(o(j)); sdc(j) = Inf; end
                 end
-            end
-            % main-spectrum events just above the red cut follow PE (crypto_pe_follow, Nov
-            % 2026) when no PE split was accepted and the red group and the bright group
-            % (main spectrum plus GL2-saturated, at BL2-estimated PE) are well apart in PE:
-            % such an event goes dim when its PE is nearer the red group's (in robust SDs).
-            % AR99 preserved C14N18: red group at ~1 Syn centred -0.79 (window Syn), its
-            % spectral tail crosses -0.70; 8 hand low-PE events at 0.5-2 Syn with BL2:GL3
-            % -0.57 to -0.70 went bright though the bright group sits at ~10 Syn. Where the
-            % groups overlap in PE (AR77 live) the rule does not fire
-            info.crypto_split.n_pe_follow = 0;
-            if isfield(sig, 'crypto_pe_follow') && sig.crypto_pe_follow && ~info.crypto_split.pe_split
-                brt = (mainsp & ~joined) | (cr & satG2 & okB & isfinite(dB) & dBr >= rcut);
-                if sum(red) >= sig.crypto_min_group_n && sum(brt) >= sig.crypto_min_group_n
-                    cR = median(PEs(red)); sR = max(1.4826 * mad(PEs(red), 1), 0.05);
-                    cB = median(PEs(brt)); sB = max(1.4826 * mad(PEs(brt), 1), 0.05);
-                    sepRB = (cB - cR) / sqrt((sR^2 + sB^2) / 2);
-                    info.crypto_split.follow_sep = sepRB; info.crypto_split.follow_centres = [cR cB]; info.crypto_split.follow_sd = [sR sB]; info.crypto_split.follow_on = sepRB >= sig.crypto_min_sep;
-                    if sepRB >= sig.crypto_min_sep
-                        fl = mainsp & dBr < rcut + sig.crypto_pe_follow_dB & abs(PEs - cR) / sR < abs(PEs - cB) / sB;
-                        class(fl) = 3; info.crypto_split.n_pe_follow = sum(fl);
-                    end
+                sep = abs(cen(2) - cen(1)) / sqrt((sdc(1)^2 + sdc(2)^2) / 2);
+                ok2 = min(nm) >= sig.crypto_min_group_n && all(sdc <= sig.crypto_max_sd_PE) && sep >= sig.crypto_min_sep;
+                % ... and the PE density dips between the centres (crypto_pe_gap_max, Nov
+                % 2026): lowest density between them over the lower of the two peak
+                % densities. Two wide groups fitted to one unbroken line pass the
+                % separation test without a gap (AR77 13Oct2023(4) Sample(2), saturated
+                % events in the fit: sep 3.01, SDs 0.39 / 0.34)
+                gapr = pe_gap_ratio(x, cen, sig.crypto_pe_gap_bw);
+                info.crypto_split.pe_gap = gapr;
+                ok2 = ok2 && gapr <= sig.crypto_pe_gap_max;
+                info.crypto_split.method = "gmm2d"; info.crypto_split.pe_split = ok2; info.crypto_split.accepted = ok2;
+                info.crypto_split.pe_sep = sep; info.crypto_split.pe_centres = cen; info.crypto_split.pe_sd = sdc; info.crypto_split.pe_n = nm;
+                if ok2
+                    info.crypto_pe_gmm = gc; info.crypto_pe_order = o;
+                    post = posterior(gc, PEs(mainsp)); low = false(n, 1); low(mainsp) = post(:, o(1)) > 0.5;
+                    class(low) = 3;
+                    nos = cr & ~us & ~satG2;
+                    class(nos & abs(PEs - cen(1)) < abs(PEs - cen(2))) = 3;
+                    info.crypto_split.n_pe_dim = sum(low);
                 end
+            catch
             end
         end
-        % GL2-saturated cryptos follow the red group (crypto_sat_follow, Nov 2026; off since
-        % crypto_syn_ref_window: AR70B was the all-Syn reference artifact, see README) when
-        % the file's unsaturated red group reaches GL2 saturation and its main group
-        % does not: AR70B 17Nov2022(53) Sample(50) and (37) Sample(28) have one red
-        % crypto group (BL2:GL3 ~-0.93 relative to Syn, no main group) whose top 17
-        % events saturate GL2 and sat on the same BL2-GL3 line as the dim ones. BL2:GL3
-        % stays valid where only GL2 saturates. In EN727, AR77 and AR95 the red group sits
-        % well below GL2 saturation and the saturated cryptos are the bright end of the
-        % main group, whose wider spectral tail crosses the red cut: those stay bright
-        info.crypto_split.n_sat_red = 0;
-        if isfield(sig, 'crypto_sat_follow') && sig.crypto_sat_follow && any(satG2)
-            satlev = min(F.GL2(satG2)) - median(F.GL2(sy));   %PE (log10 Syn) where GL2 saturates
-            redU = red; mainU = us & ~red;
-            reachR = sum(redU) >= sig.crypto_sat_min_n && prctile(PEs(redU), 90) >= satlev - sig.crypto_sat_reach;
-            reachM = sum(mainU) >= sig.crypto_sat_min_n && prctile(PEs(mainU), 90) >= satlev - sig.crypto_sat_reach;
-            % ... and the saturated cryptos as a whole have a red spectrum (median below the
-            % cut; AR70B -0.93). Preserved GL2 saturates at less PE, so the red group can
-            % reach it where the saturated events are the main group's tail (EN727
-            % preserved: saturated median -0.71)
-            sv = cr & satG2 & okB & isfinite(dB);
-            satred = sum(sv) >= 3 && median(dBr(sv)) < rcut;
-            reachR = reachR && satred;
-            info.crypto_split.sat_level = satlev; info.crypto_split.sat_reach_red = reachR; info.crypto_split.sat_reach_main = reachM;
-            if reachR && ~reachM
-                sr = cr & satG2 & okB & isfinite(dB) & dBr < rcut;
-                class(sr) = 3; info.crypto_split.n_sat_red = sum(sr);
+        % main-spectrum events just above the red cut follow PE (crypto_pe_follow, Nov
+        % 2026) when no PE split was accepted and the red group and the bright group
+        % (main spectrum plus GL2-saturated, at BL2-estimated PE) are well apart in PE:
+        % such an event goes dim when its PE is nearer the red group's (in robust SDs).
+        % AR99 preserved C14N18: red group at ~1 Syn centred -0.79 (window Syn), its
+        % spectral tail crosses -0.70; 8 hand low-PE events at 0.5-2 Syn with BL2:GL3
+        % -0.57 to -0.70 went bright though the bright group sits at ~10 Syn. Where the
+        % groups overlap in PE (AR77 live) the rule does not fire
+        info.crypto_split.n_pe_follow = 0;
+        if sig.crypto_pe_follow && ~info.crypto_split.pe_split
+            brt = (mainsp & ~joined) | (cr & satG2 & okB & isfinite(dB) & dBr >= rcut);
+            if sum(red) >= sig.crypto_min_group_n && sum(brt) >= sig.crypto_min_group_n
+                cR = median(PEs(red)); sR = max(1.4826 * mad(PEs(red), 1), 0.05);
+                cB = median(PEs(brt)); sB = max(1.4826 * mad(PEs(brt), 1), 0.05);
+                sepRB = (cB - cR) / sqrt((sR^2 + sB^2) / 2);
+                info.crypto_split.follow_sep = sepRB; info.crypto_split.follow_centres = [cR cB]; info.crypto_split.follow_sd = [sR sB]; info.crypto_split.follow_on = sepRB >= sig.crypto_min_sep;
+                if sepRB >= sig.crypto_min_sep
+                    fl = mainsp & dBr < rcut + sig.crypto_pe_follow_dB & abs(PEs - cR) / sR < abs(PEs - cB) / sB;
+                    class(fl) = 3; info.crypto_split.n_pe_follow = sum(fl);
+                end
             end
         end
     else
-    % two crypto groups? fit two components on [PE, spectrum] and accept only if
-    % both are populated, compact, well separated, and the dimmer one is the more
-    % red-shifted (as in EN727 / AR95)
-    % the dim/bright fit uses events with a crypto-type spectrum (saturated events with
-    % compressed, Syn-like spectra would widen the bright group; they are set to 4 below)
-    cspec = cr & okB & isfinite(dB) & dB < dB_cut;
-    fitset = cspec;
-    info.crypto_split.n = sum(cr);
-    if sum(fitset) >= sig.crypto_split_min_n
-        Xc = [PEs(fitset) dB(fitset)];
-        try
-            rng(sd + 7, 'twister')
-            gc = fitgmdist(Xc, 2, 'Replicates', 3, 'RegularizationValue', 1e-3, 'Options', opts);
-            [~, o] = sort(gc.mu(:, 1));            %o(1) dimmer, o(2) brighter
-            S1 = gc.Sigma(:, :, o(1)); S2 = gc.Sigma(:, :, o(2));
-            dm = gc.mu(o(2), :) - gc.mu(o(1), :);
-            sep = sqrt(dm / ((S1 + S2) / 2) * dm');
-            nmin = min(gc.ComponentProportion) * size(Xc, 1);
-            sdc = sqrt([S1(1, 1) S2(1, 1); S1(2, 2) S2(2, 2)]); %rows PE, dB; columns dim, bright
-            if sig.crypto_robust_compact
-                % robust SD of each group's hard-assigned members: a few stragglers
-                % inflate the Gaussian SD past the limit and veto a clean split
-                % (EN727 27Jan2025(4) Sample(41): dim-group dB SD 0.217, robust ~0.1)
-                pf = posterior(gc, Xc); [~, hard] = max(pf, [], 2);
-                for j = 1:2
-                    mj = hard == o(j);
-                    if sum(mj) >= 5, sdc(:, j) = 1.4826 * mad(Xc(mj, :), 1)'; end
-                end
-            end
-            compact = all(sdc(1, :) <= sig.crypto_max_sd_PE) && all(sdc(2, :) <= sig.crypto_max_sd_dB);
-            redder = gc.mu(o(1), 2) < gc.mu(o(2), 2) - sig.crypto_min_dB_offset;
-            ok = nmin >= sig.crypto_min_group_n && compact && sep >= sig.crypto_min_sep && redder;
-            info.crypto_split = struct('n', sum(cr), 'accepted', ok, 'sep', sep, 'nmin', nmin, 'compact', compact, 'redder', redder, ...
-                'mu_dim', gc.mu(o(1), :), 'mu_bright', gc.mu(o(2), :));
-            info.crypto_gmm = gc; info.crypto_gmm_order = o;
-            if ok
-                % events with a usable spectrum by posterior; the rest by PE alone
-                post = posterior(gc, [PEs dB]);
-                small = cr & okB & isfinite(dB) & post(:, o(1)) > 0.5;
-                small = small | (cr & ~(okB & isfinite(dB)) & abs(PEs - gc.mu(o(1), 1)) < abs(PEs - gc.mu(o(2), 1)));
-                class(small) = 3;
-            end
-        catch
-        end
-    end
-    if ~info.crypto_split.accepted
-        % no two separate groups. If the crypto-type events form one compact group,
-        % label the whole group by where its median PE sits (a PE floor would cut a
-        % single group in two); if they are diffuse (summer), split by PE event by event
-        one = cspec;
-        single = sum(one) >= sig.crypto_min_group_n && 1.4826 * mad(PEs(one), 1) <= sig.crypto_max_sd_PE && ...
-            1.4826 * mad(dB(one), 1) <= sig.crypto_max_sd_dB;
-        info.crypto_split.single_group = single;
-        if single
-            % whole group by its median PE; events far outside the group's PE spread
-            % (both sides) take the other label, so a few dim events are not called
-            % bright with a bright group, nor bright ones dim with a dim group
-            gmed = median(PEs(one)); gsd = 1.4826 * mad(PEs(one), 1);
-            if gmed < sig.crypto_min_PE_above_syn, class(cr) = 3; end
-            class(cr & PEs < gmed - sig.crypto_outlier_sd * gsd) = 3;
-            class(cr & PEs > gmed + sig.crypto_outlier_sd * gsd) = 4;
-        else
-            class(cr & PEs < sig.crypto_min_PE_above_syn) = 3;
-        end
-    end
-    % PE euks at or near GL2 saturation are bright cryptos: no other class carries
-    % that much PE (Syn on a particle and Euk with Syn hold ~one Syn's worth), and
-    % saturation compresses their PE:chl and GL2:GL3 toward Syn-like values
-    % (with peeuk_sat_spectrum, only those without a usable non-crypto spectrum)
-    class(pe3 & satcr) = 4;
+        % no Syn reference: dim (3) below crypto_min_PE_above_syn Syn equivalents, else bright
+        class(cr & PEs < sig.crypto_min_PE_above_syn) = 3;
+        % PE euks at or near GL2 saturation are bright cryptos: no other class carries
+        % that much PE (Syn on a particle and Euk with Syn hold ~one Syn's worth), and
+        % saturation compresses their PE:chl and GL2:GL3 toward Syn-like values
+        % (with peeuk_sat_spectrum, only those without a usable non-crypto spectrum;
+        % the spectral split above sets them with class(pe3 & satcr & ~us) = 4)
+        class(pe3 & satcr) = 4;
     end
 end
 % (the two checks below ran only in files with PE euks before classifier review step 3:
@@ -1074,7 +943,7 @@ sy = class == 2 & okB & ~satG2;
 % (the line is fitted to all Euks, PE euks included: with the Euks without PE only,
 % classifier review step 4 found the line higher in AR39B and ~900 old-class crypto
 % Euk-with-Syn events unassigned)
-if any(class == 5) && sum(class == 1) >= 50
+if any(class == 5) && sum(class == 1) >= sig.min_ref_n
     b = robustfit(F.size(class == 1), F.BL3(class == 1)); euk_line5 = b;
     euksyn_lowchl = class == 5 & F.BL3 - (b(1) + b(2) * F.size) < -sig.euksyn_max_chl_below_euk;
     class(euksyn_lowchl) = sig.euksyn_low_chl_class; %8 = Syn on particle, or 0 = leave unassigned
@@ -1101,7 +970,7 @@ end
 info.peeuk_cluster = struct('n', 0, 'accepted', false);
 cl = sig.peeuk_cluster;
 c5 = class == 5 & okB & ~satG2 & isfinite(dB);
-if cl.on && sum(c5) >= cl.min_n && sum(sy) >= 50
+if cl.on && sum(c5) >= cl.min_n && sum(sy) >= sig.min_ref_n
     cP = median(F.PEchl(c5)); sP = 1.4826 * mad(F.PEchl(c5), 1);
     cG = median(F.GL2GL3(c5)); sG = 1.4826 * mad(F.GL2GL3(c5), 1);
     mem = c5 & abs(F.PEchl - cP) < cl.win_sd * sP & abs(F.GL2GL3 - cG) < cl.win_sd * sG;
@@ -1129,7 +998,7 @@ if any(class == 2)
     % scatter along the phyto diagonal); a Syn on a larger particle carries about one
     % Syn's chl on more scatter, so it falls clearly below the trend extended
     corez = class == 2 & abs(F.size - syn_core) < 2 * syn_size_sd;
-    if sum(corez) >= 50
+    if sum(corez) >= sig.min_ref_n
         bt = robustfit(F.size(corez), F.BL3(corez));
     else
         bt = [syn_BL3 - syn_core; 0];
@@ -1182,9 +1051,9 @@ G.euk_prolike = euk_prolike; G.euk_below_gap = euk_below_gap;
 if exist('euk_cut', 'var'), G.euk_cut = euk_cut; else, G.euk_cut = sig.detritus_max_chlSSC; end
 G.pe_euk = pe_euk; G.crypto_spec = crypto_spec; G.pe_syn_rej = pe_syn_rej;
 G.euk_line = euk_line5; %the class-5 low-chl test's line, for class_rules
-if isempty(G.euk_line) && sum(class == 1) >= 50, G.euk_line = robustfit(F.size(class == 1), F.BL3(class == 1)); end
+if isempty(G.euk_line) && sum(class == 1) >= sig.min_ref_n, G.euk_line = robustfit(F.size(class == 1), F.BL3(class == 1)); end
 G.okB = okB; G.crypto_dB_cut = info.crypto_dB_cut;
-G.dBc = dB; %relative to the same Syn as crypto_dB_cut (classifier review step 4; NaN with < 50 such Syn)
+G.dBc = dB; %relative to the same Syn as crypto_dB_cut (classifier review step 4; NaN with fewer than min_ref_n such Syn)
 G.pro_GL2_max = pro_GL2_max; G.pro_wide_pulse = pro_wide_pulse; G.pro_det_rel = pro_det_rel;
 info.rule_ref = G;
 
@@ -1212,7 +1081,7 @@ left = class == 0 & (cell_pe | cell_chl) & ~euk_below_gap & ~pile_ev & ~(info.tr
 refset = ismember(class, [1 2 3 4 5 6 7 8]);
 info.n_catchall = 0; info.n_catchall_syn_clump = 0;
 info.trace.catchall_syn_proposed = false(n, 1); %events the catch-all proposed as Syn, kept or not (pe_syn_trim)
-if any(left) && sum(refset) >= 50
+if any(left) && sum(refset) >= sig.min_ref_n
     Z = [F.size F.BL3 F.GL2 F.BL2 F.GL3];
     zs = std(Z(refset, :)); zs(zs == 0) = 1;
     Z = (Z - mean(Z(refset, :))) ./ zs;
@@ -1226,7 +1095,7 @@ if any(left) && sum(refset) >= 50
     % at any size (catchall_euk_chl_prc percentile of the main-rule Euks' residuals about
     % their chl-size line)
     lowe = false(size(nl));
-    if sum(class == 1) >= 50
+    if sum(class == 1) >= sig.min_ref_n
         e1 = class == 1;
         bl = robustfit(F.size(e1), F.BL3(e1));
         rlo = prctile(F.BL3(e1) - (bl(1) + bl(2) * F.size(e1)), sig.catchall_euk_chl_prc);
@@ -1241,22 +1110,17 @@ if any(left) && sum(refset) >= 50
     if sig.catchall_crypto_spectrum && any(nl == 3 | nl == 4)
         clumpz = (nl == 3 | nl == 4) & ~Mz(:, 4) & Mz(:, 12);
         % catch-all cryptos take dim/bright by the same rule as the main cryptos
-        % (crypto_split_method 'spectrum'), not their neighbours' label: red-shifted
+        % (spectral split), not their neighbours' label: red-shifted
         % BL2:GL3 = 3, else 4; without a usable spectrum, GL2-saturated = 4, otherwise
         % by the PE floor (GL2 above the Syn median, log10 Syn equivalents)
-        if isfield(sig, 'crypto_split_method') && any(strcmp(sig.crypto_split_method, {'spectrum' 'gmm2d'})) && sum(syB) >= 50
+        if sum(syB) >= sig.min_ref_n
             dz = G.dBc(left); okz = okB(left);
             usz = okz & isfinite(dz) & ~satG2(left);
             pez = fz.GL2 - median(F.GL2(syB));
             lab = 4 * ones(size(nl));
             if isfield(info, 'crypto_ref_offset'), dz = dz - info.crypto_ref_offset; end %relative to the reference Syn (crypto_syn_ref_window)
             rc = sig.crypto_red_dB; if isfield(info, 'crypto_red_cut') && isfinite(info.crypto_red_cut), rc = info.crypto_red_cut; end
-            if isfield(info, 'crypto_mix') && info.crypto_mix.on %two-type mixture, as the main cryptos
-                bz = ((fz.BL2 - finfo.floor.BL2) + (fz.GL3 - finfo.floor.GL3)) / 2;
-                lab(usz & crypto_mix_red(dz, bz, info.crypto_mix.mu, info.crypto_mix.w, sig.crypto_mix)) = 3;
-            else
-                lab(usz & dz < rc) = 3;
-            end
+            lab(usz & dz < rc) = 3;
             if isfield(info, 'crypto_pe_gmm') && isfield(info.crypto_split, 'pe_split') && info.crypto_split.pe_split
                 % main-spectrum catch-all cryptos in the low-PE group are dim too
                 pz = posterior(info.crypto_pe_gmm, pez); oz = info.crypto_pe_order;
@@ -1269,9 +1133,6 @@ if any(left) && sum(refset) >= 50
                 cF = info.crypto_split.follow_centres; sF = info.crypto_split.follow_sd;
                 flz = usz & dz >= rc & dz < rc + sig.crypto_pe_follow_dB & abs(pez - cF(1)) / sF(1) < abs(pez - cF(2)) / sF(2);
                 lab(flz) = 3; info.crypto_split.n_pe_follow_catchall = sum(flz & (nl == 3 | nl == 4) & Mz(:, 4));
-            end
-            if isfield(info.crypto_split, 'sat_reach_red') && info.crypto_split.sat_reach_red && ~info.crypto_split.sat_reach_main
-                lab(satG2(left) & okz & isfinite(dz) & dz < rc) = 3; %saturated, red group reaches saturation (crypto_sat_follow)
             end
             relab = (nl == 3 | nl == 4) & Mz(:, 4);
             nl(relab) = lab(relab);
@@ -1330,9 +1191,9 @@ info.trace.catchall = left;
 % within 0.5 of it. Held-out check at 3 SDs (euksyn_floor_test): preserved 445 of 8,476
 % class 5 moved, hand Euk 54% / PE euk 2% (all class 5: 41% / 10%); live 112 of 36,674
 info.euksyn_min_GL2 = NaN; info.n_euksyn_weak = 0; info.euksyn_syn_mode = NaN; info.euksyn_syn_sd = NaN;
-if sig.euksyn_min_syn_PE_prc > 0 && sum(class == 2) >= 50
+if sig.euksyn_min_syn_PE_prc > 0 && sum(class == 2) >= sig.min_ref_n
     info.euksyn_min_GL2 = prctile(F.GL2(class == 2), sig.euksyn_min_syn_PE_prc);
-    if isfield(sig, 'euksyn_min_core_sd') && sig.euksyn_min_core_sd > 0
+    if sig.euksyn_min_core_sd > 0
         g = F.GL2(class == 2); g = g(isfinite(g));
         [dg, xg] = ksdensity(g, 'Bandwidth', 0.1);
         [~, ig] = max(dg); gm = xg(ig);
@@ -1343,28 +1204,6 @@ if sig.euksyn_min_syn_PE_prc > 0 && sum(class == 2) >= 50
     end
     weak = class == 5 & F.GL2 < info.euksyn_min_GL2;
     class(weak) = 1; info.n_euksyn_weak = sum(weak);
-end
-% ... and at most about one Syn's PE (Nov 2026): above the file's Syn
-% euksyn_max_syn_PE_prc percentile in GL2 (BL2 against the Syn BL2 percentile where
-% GL2 saturates and BL2 does not) it is a Euk with its own faint PE, not a Euk
-% carrying a Syn: Euk (1). The code had no upper limit, so any non-crypto-spectrum PE
-% euk became class 5 (AR77 pro_C13N16: 39 events with GL2 to 1.0, Syn median 0.2,
-% PE rising with chl). Held-out preserved runs: above Syn p99 the hand labels are
-% Euk 27%, PE euk 8%, none 62%. Applied after class 6 and Syn on particle (8) took
-% their events, and after the catch-all, so it covers every route into class 5
-info.euksyn_max_GL2 = NaN; info.euksyn_max_BL2 = NaN; info.n_euksyn_bright = 0;
-if isfield(sig, 'euksyn_max_syn_PE_prc') && sig.euksyn_max_syn_PE_prc > 0 && sum(class == 2 & ~satG2) >= 50
-    syP = class == 2 & ~satG2;
-    info.euksyn_max_GL2 = prctile(F.GL2(syP), sig.euksyn_max_syn_PE_prc);
-    over = F.GL2 > info.euksyn_max_GL2 & ~satG2;
-    syB2 = syP & ~satch('BL2');
-    if sum(syB2) >= 50
-        info.euksyn_max_BL2 = prctile(F.BL2(syB2), sig.euksyn_max_syn_PE_prc);
-        over = over | (satG2 & ~satch('BL2') & F.BL2 > info.euksyn_max_BL2);
-    end
-    over = over | (satG2 & satch('BL2')); %both saturated: far more than one Syn's PE
-    bright = class == 5 & over;
-    class(bright) = 1; info.n_euksyn_bright = sum(bright); info.trace.euksyn_bright = bright;
 end
 % Pro in runs without Pro settings (Nov 2026): their chl trigger cuts the Pro cluster,
 % and the part above it was left unassigned, by the Euk chl gap (flag 2: AE2426
@@ -1425,83 +1264,17 @@ if sig.dim_euk_class && isfield(edge, 'BL3') && any(class == 2)
         if ~isp, class(dc) = 10; info.dim_euk.n = sum(dc); end
     end
 end
-% per-file Euk chl:size cut (Nov 2026; from assign_class_discrete, where preserved runs
-% get it after their own Pro steps, so discrete_config turns this copy off). Faint
-% Syn-sized particles near the chl trigger, with low chl for their size and PE:chl
-% between Euk and Syn, can form their own small Euk components (live EN644
-% 24Aug2019d Sample(41): 336 such Euks, chl:size 0.42 vs the file's Euks 1.46,
-% about 0.3 above the chl edge, no chl gap below them). Reference: the file's clear
-% Euks, at least euk_chl.core_above_edge above the BL3 trigger edge (>= core_min_n).
-% Euks are unassigned (flag 5) where
-%  - chl:size is below the clear Euks' median less below_core (cut no higher than
-%    cut_max) and GL2:GL3 below max_GL2GL3, or
-%  - BL3 is below the line BL3 = a + ridge_slope*size through the clear Euks by
-%    ridge_k robust SDs, or
-%  - within pe_edge_win of the chl edge with PE:chl pe_above_core above the clear Euks'
+% per-file Euk chl:size cut (euk_chl_cut; preserved runs get it in assign_class_discrete
+% after their own Pro steps, so discrete_config turns this call off). Unassigned (flag 5).
 % Applied after the catch-all, so no unassigned event is re-added as Euk.
 euk_chl_low = false(n, 1); info.euk_chl_cut = NaN; info.euk_ridge = NaN(1, 3); info.euk_chl_ceiling = NaN; info.euk_chl_pile_peak = NaN; info.euk_chl_pile_ratio = NaN;
 info.n_euk_lowchl = 0; info.n_euk_dim = 0; info.n_euk_highpe = 0;
-if sig.euk_chl_in_v2 && sig.euk_chl.on && isfield(edge, 'BL3')
-    ec = sig.euk_chl;
-    ec_core = class == 1 & F.BL3 > edge.BL3 + ec.core_above_edge & isfinite(F.chlSSC);
-    if sum(ec_core) >= ec.core_min_n
-        info.euk_chl_cut = min(ec.cut_max, median(F.chlSSC(ec_core)) - ec.below_core);
-        ec_low = class == 1 & F.chlSSC < info.euk_chl_cut & F.GL2GL3 < ec.max_GL2GL3;
-        info.n_euk_lowchl = sum(ec_low);
-        ec_b = ec.ridge_slope; ec_a = median(F.BL3(ec_core) - ec_b * F.size(ec_core));
-        ec_rsd = max(ec.ridge_min_sd, 1.4826 * mad(F.BL3(ec_core) - (ec_a + ec_b * F.size(ec_core)), 1));
-        info.euk_ridge = [ec_a ec_b ec_rsd];
-        ec_dim = class == 1 & F.BL3 < ec_a + ec_b * F.size - ec.ridge_k * ec_rsd;
-        info.n_euk_dim = sum(ec_dim & ~ec_low); ec_low = ec_low | ec_dim;
-        ec_pc = median(F.PEchl(ec_core));
-        ec_pe = class == 1 & F.BL3 < edge.BL3 + ec.pe_edge_win & F.PEchl > ec_pc + ec.pe_above_core;
-        info.n_euk_highpe = sum(ec_pe & ~ec_low); ec_low = ec_low | ec_pe;
-        % only where non-phyto particles pile up at the chl trigger (Nov 2026, live): the
-        % low chl:size, no-PE particles (Euk or unassigned) must peak in chl within
-        % pile_win of the BL3 edge, and only those below the first valley above that peak
-        % are cut. Without a pile (HRS2303 05May2023: a separate low-chl cluster 0.6 above
-        % the edge, old-class Euks) a per-file cut only splits a wide Euk cluster; above a
-        % valley (AR82A, EN649: large low-chl:size cells 1-2 above the edge) the cells are
-        % not part of the pile
-        pl_ceil = -Inf;
-        if ec.pile_gate
-            % detritus by chl:size (below detritus_max_chlSSC) is already non-phyto and
-            % well apart from the Euks; a cloud of it at the trigger is not a pile of
-            % Euk-like particles (HRS2303 2May2023(2) Sample(13): large particles at
-            % chl:size ~ -1 made the "pile", and a separate small-Euk group was cut)
-            pl_lp = ismember(class, [0 1]) & ~has_pe & F.chlSSC < info.euk_chl_cut & F.chlSSC > sig.detritus_max_chlSSC & ...
-                F.BL3 > edge.BL3 - 0.05 & F.SSC > finfo.floor.SSC + 0.1;
-            pl_lp = pl_lp | ec_low;
-            pl_x = F.BL3(pl_lp) - edge.BL3;
-            if numel(pl_x) >= ec.pile_min_n
-                [pl_f, pl_g] = ksdensity(pl_x, 'NumPoints', 300, 'Bandwidth', ec.pile_bw);
-                [pl_fm, pl_ip] = max(pl_f);
-                % pile height over the highest peak further up, as a diagnostic only:
-                % classifier review step 4 tried requiring 1.2x (HRS2303 2May2023(2)
-                % Sample(13): peaks 0.19 and 0.62 above the edge within 3% in height, the
-                % small-Euk cluster at 0.62 cut), but real trigger piles stand only
-                % 1.0-1.15x above the next peak (EN661 04Feb2021(1) Sample(1), EN644
-                % 25Aug2019b Sample(49)) and lost their cut
-                pl_lm = [false, pl_f(2:end-1) >= pl_f(1:end-2) & pl_f(2:end-1) >= pl_f(3:end), false];
-                pl_other = max([0, pl_f(pl_lm & pl_g > ec.pile_win)]);
-                info.euk_chl_pile_ratio = pl_fm / pl_other;
-                if pl_g(pl_ip) <= ec.pile_win
-                    pl_ceil = Inf;
-                    for pl_j = pl_ip + 1:numel(pl_f) - 1
-                        if pl_f(pl_j) <= pl_f(pl_j - 1) && pl_f(pl_j) < pl_f(pl_j + 1) && max(pl_f(pl_j + 1:end)) >= ec.pile_valley_rise * pl_f(pl_j)
-                            pl_ceil = pl_g(pl_j); break
-                        end
-                    end
-                end
-                info.euk_chl_pile_peak = pl_g(pl_ip);
-            end
-            ec_low = ec_low & F.BL3 - edge.BL3 < pl_ceil;
-        else
-            pl_ceil = Inf;
-        end
-        info.euk_chl_ceiling = pl_ceil;
-        euk_chl_low = ec_low; class(ec_low) = 0;
-    end
+if sig.euk_chl_in_v2 && isfield(edge, 'BL3')
+    [euk_chl_low, ci] = euk_chl_cut(class, F, edge.BL3, sig, has_pe, finfo.floor.SSC);
+    info.euk_chl_cut = ci.cut; info.euk_ridge = ci.ridge; info.euk_chl_ceiling = ci.ceiling;
+    info.euk_chl_pile_peak = ci.pile_peak; info.euk_chl_pile_ratio = ci.pile_ratio;
+    info.n_euk_lowchl = ci.n_lowchl; info.n_euk_dim = ci.n_dim; info.n_euk_highpe = ci.n_highpe;
+    class(euk_chl_low) = 0;
 end
 % every class's rules, once more, for every event (classifier review step 1, Nov 2026):
 % the steps after the main rules (Syn-check rejects, PE euks, the catch-all, the Euk-with-Syn
@@ -1524,7 +1297,7 @@ R.peeuk_max_GL2GL3 = sig.peeuk_max_GL2GL3;
 R.peeuk_min_GL2 = sig.peeuk_min_GL2;
 R.crypto_dB = info.crypto_dB_cut; if isfield(info, 'crypto_dB_low'), R.crypto_dB_low = info.crypto_dB_low; end
 R.crypto_min_PE_above_syn = sig.crypto_min_PE_above_syn;
-if exist('sy', 'var') && sum(sy) >= 50
+if exist('sy', 'var') && sum(sy) >= sig.min_ref_n
     R.syn_BL2GL3 = median(F.BL2(sy) - F.GL3(sy));
     R.syn_BL2GL2 = median(F.BL2(sy) - F.GL2(sy));
     R.syn_GL2 = median(F.GL2(sy));
@@ -1684,42 +1457,6 @@ if ~isempty(hi), w(end + 1) = g(hi) - c; end
 if isempty(w), sd = max(1.4826 * mad(x, 1), 0.05); else, sd = max(min(w) / 1.1774, 0.05); end
 end
 
-function [cut, ri] = red_valley(x, sig)
-% dim/bright crypto cut in BL2:GL3 relative to Syn (x: crypto-type events with a usable
-% spectrum). Two Gaussian components in 1-D (the red group is often a shoulder on the
-% main mode, not a separate density peak: AR77 11Oct2023(12) Sample(43)); accepted when
-% the means are at least crypto_red_min_sep apart, the groups separate (Ashman D at
-% least crypto_red_min_D), the smaller holds at least crypto_red_min_frac and the lower
-% centre is red (below crypto_red_dB); the cut is equally many robust SDs from both
-% centres, bounded to crypto_red_bounds. Otherwise crypto_red_dB, or crypto_red_margin below a
-% single main mode that lies within crypto_red_margin of crypto_red_dB
-ri = struct('valley', NaN, 'main_mode', NaN, 'D', NaN, 'mu', [NaN NaN], 'w', [NaN NaN]);
-cut = NaN;
-try
-    s0 = rng; rng(11, 'twister');
-    gm = fitgmdist(x(:), 2, 'Replicates', 3, 'RegularizationValue', 1e-4, 'Options', statset('MaxIter', 300));
-    rng(s0);
-    [~, o] = sort(gm.mu); [~, hard] = max(posterior(gm, x(:)), [], 2);
-    % centre and robust SD of each group's members (a few stragglers widen a Gaussian
-    % SD: EN727 27Jan2025(4) Sample(41) red group SD 0.24, robust ~0.05)
-    mu = zeros(2, 1); sd = zeros(2, 1); w = zeros(1, 2);
-    for j = 1:2, xj = x(hard == o(j)); mu(j) = median(xj); sd(j) = max(1.4826 * mad(xj, 1), 0.01); w(j) = numel(xj) / numel(x); end
-    ri.mu = mu'; ri.w = w; ri.D = sqrt(2) * (mu(2) - mu(1)) / sqrt(sd(1)^2 + sd(2)^2); ri.main_mode = mu(2);
-    if mu(2) - mu(1) >= sig.crypto_red_min_sep && ri.D >= sig.crypto_red_min_D && min(w) >= sig.crypto_red_min_frac && mu(1) < sig.crypto_red_dB
-        % the point an equal number of (robust) SDs from both centres: does not slide
-        % toward the smaller group as a posterior crossing does
-        ri.valley = mu(1) + (mu(2) - mu(1)) * sd(1) / (sd(1) + sd(2));
-        cut = min(max(ri.valley, sig.crypto_red_bounds(1)), sig.crypto_red_bounds(2));
-    end
-catch
-end
-if isnan(cut)
-    m = median(x); if isfinite(ri.main_mode) && ri.w(2) > 0.5, m = ri.main_mode; end
-    cut = sig.crypto_red_dB;
-    if m > sig.crypto_red_dB, cut = min(cut, m - sig.crypto_red_margin); end
-end
-end
-
 function cut = spill_valley(r, sig)
 % residual (PE:chl above the large Euks' trend) at the valley between the dominant
 % density mode (chl spillover) and a strong mode above it (peak at least
@@ -1776,28 +1513,4 @@ fd = ksdensity(x, g, 'Bandwidth', bw);
 p1 = max(fd(g <= cen(1) + bw)); p2 = max(fd(g >= cen(2) - bw));
 v = min(fd(g >= cen(1) & g <= cen(2)));
 r = v / min(p1, p2);
-end
-
-function [mu, w] = crypto_mix_fit(x, b, M)
-% per-file red/main positions (within mu0 +- win) and weights; widths fixed by brightness band
-s = band_sd_of(b, M); mu = M.mu0; w = [0.5 0.5]; L0 = M.p_out / M.range;
-for it = 1:40
-    L1 = w(1) * normpdf(x, mu(1), s); L2 = w(2) * normpdf(x, mu(2), s); T = L1 + L2 + L0;
-    r = [L1 ./ T, L2 ./ T]; iv = 1 ./ s.^2;
-    for k = 1:2
-        den = sum(r(:, k) .* iv);
-        if den > 1e-6, mu(k) = min(max(sum(r(:, k) .* iv .* x) / den, M.mu0(k) - M.win(k)), M.mu0(k) + M.win(k)); else, mu(k) = M.mu0(k); end
-    end
-    w = (sum(r, 1) + M.alpha) / (sum(r(:)) + 2 * M.alpha);
-end
-end
-
-function isred = crypto_mix_red(x, b, mu, w, M)
-% red where the red component is the more probable of the two
-s = band_sd_of(b, M);
-isred = w(1) * normpdf(x, mu(1), s) > w(2) * normpdf(x, mu(2), s);
-end
-
-function s = band_sd_of(b, M)
-k = discretize(b, [-Inf M.band_edges(2:end-1) Inf]); s = M.band_sd(k); s = s(:);
 end

@@ -58,7 +58,7 @@ st(dimA) = 2;
 scl = CS.syn_classes; %rows of syn_mix.soft
 info.syn_mix = struct('method', 'windows', 'n_fit', sum(typed & class == 2), 'keep', true(1, 4), 'mu', nan(1, 4), 's', nan(1, 4), ...
     'path', {cell(0, 2)}, 'soft', nan(numel(scl), 4), 'n_ambiguous', 0);
-if isfield(sig, 'syn_mix') && sig.syn_mix.on && sum(typed & class == 2) >= sig.syn_mix.min_n
+if sig.syn_mix.on && sum(typed & class == 2) >= sig.syn_mix.min_n
     it = find(typed);
     [stm, Mx] = syn_type_mixture(L.ex(it), L.bmx(it), class(it) == 2, sig.syn_mix);
     st(it) = stm;

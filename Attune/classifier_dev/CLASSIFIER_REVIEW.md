@@ -258,3 +258,31 @@ Left:
 - `live_holdout_score` and `score_agreement` still pool PE euks as 3 rather than through the score maps.
 - `plot_v2_rules` has its own older colours.
 - The preserved table's size caps (crypto and Euk with Syn up to 20 µm, class 6 all sizes) are unchanged.
+
+## Step 6 results (30 Nov 2026)
+
+Settings cleanup (§5). No class should change; the baseline checks that.
+
+Removed (switches that were off, with their code and settings), each listed in `RETIRED_RULES.md` with its purpose, tests, README section and the last commit with the code (`9ceac0e`):
+- the crypto two-group fit (`crypto_split_method` 'gmm', with the single-group and outlier rules), and the setting itself: 'gmm2d' is now the only crypto split, live and preserved
+- `crypto_red_valley` (`red_valley`), `crypto_sat_follow`, `crypto_spec_mix` (`crypto_mix.*`, `crypto_mix_fit`, `crypto_mix_red`, `band_sd_of`)
+- `euksyn_max_syn_PE_prc` (class-5 PE ceiling) and the wrapper's `cryptokeep` exclusion of the events it moved
+- `peeuk_spill_method` 'mad': the spill floor is always capped at the residual valley
+- the `syn_PE_noise_*` block (settings never defined)
+- `catchall_peeuk_det` and `cfg.preserved` (never read)
+
+Every setting the classifiers read is now defined, and every defined setting is read:
+- new: `cfg.seed = 1`; `lp_comp_take_prolike`, `lp_sib_after_large`, `lp_fit_above_floor` (all true, as their fallbacks)
+- `isfield` fallbacks on defined settings removed (v2, wrapper, `class_labels`, `class_rules`)
+- `review_qc` no longer reads `syn_PE_noise`
+
+One Euk chl:size cut: `euk_chl_cut.m`, called by `assign_class_v2` (live, `euk_chl_in_v2`) and `assign_class_discrete` (preserved). Its settings are defined once in `classifier_config`; `discrete_config` changes only `euk_chl.pile_gate` (false: the trigger-pile gate stays live-only, as before). In the wrapper `info.n_euk_lowchl` now counts the chl:size test only, as in v2 (it was the total).
+
+Hard-coded counts named: `sig.min_ref_n = 50` (v2's reference sets: Syn spectrum and size, Euk chl-size line, pulse width, GMM fit, class-5 PE floor) and `discrete_config` `wrapper_min_syn_n = 20` (the wrapper's Syn size). Values unchanged.
+
+Checks:
+- **Classifier baseline:** step6 against step5, 360 live and 521 preserved runs, 0 errors: 0 class, flag or Syn/bact type changes (behaviour-neutral, as intended).
+
+Left:
+- The other duplicates in §5 (Syn tolerance window ×3, crypto spectral cut ×3, `syn_PEchl_tol`'s six roles, `crypto_min_PE_above_syn` two, the +0.06 preservation shift set twice) and the remaining hard-coded offsets (`floor.SSC + 0.1`, `edge.BL3 - 0.05`, KDE bandwidths): naming them changes no class but touches many rules; left for when those rules are next changed.
+- README sections still describe the removed switches as code kept off (step 7).

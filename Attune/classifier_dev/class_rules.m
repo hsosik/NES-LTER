@@ -80,7 +80,7 @@ M(:, 8) = base & (G.has_chl | G.at_edge) & (F.GL2 <= G.pro_GL2_max | ~G.has_pe) 
 M(:, 9) = base & G.synpart_ok;
 
 % 10 low-chl Euk-like
-if isfield(sig, 'dim_euk_class') && sig.dim_euk_class
+if sig.dim_euk_class
     M(:, 11) = euk & ~G.has_pe & F.size >= G.syn_size + sig.dim_euk_size_above(1) & F.size <= G.syn_size + sig.dim_euk_size_above(2) & ...
         notdet & F.chlSSC < sig.dim_euk_max_chlSSC;
 end

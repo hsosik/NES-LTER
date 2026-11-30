@@ -86,7 +86,7 @@ info.n_pro_comp_euk = 0; info.pro_comp_sib = [];
 if assign_pro && ~info.pro_swap.applied && ~info.large_pro.accepted && isfinite(cfg.sig.lp_comp_min_score) ...
         && isfield(info, 'gmm') && ~isempty(info.gmm) && isfield(info, 'comp') && istable(info.comp) && isfield(info.trace, 'has_chl')
     F = info.features; mu = info.comp;
-    if sum(class == 2) >= 20, syn_size = median(F.size(class == 2)); else, syn_size = cfg.sig.syn_size_default; end
+    if sum(class == 2) >= cfg.sig.wrapper_min_syn_n, syn_size = median(F.size(class == 2)); else, syn_size = cfg.sig.syn_size_default; end
     scm = cfg.sig.lp_lda(1) * mu.chlSSC + cfg.sig.lp_lda(2) * mu.GL2GL3 + cfg.sig.lp_lda(3);
     pc = find(mu.label == 1 & scm > cfg.sig.lp_comp_min_score & mu.SSC < syn_size + cfg.sig.lp_size_above_syn ...
         & mu.BL3 < cfg.sig.lp_max_BL3 & mu.chlSSC >= cfg.sig.lp_comp_min_chlSSC & mu.weight >= cfg.sig.lp_comp_min_weight);
@@ -110,7 +110,7 @@ if assign_pro && ~info.pro_swap.applied && ~info.large_pro.accepted && isfinite(
         % with them their small end, which v2 unassigned as Pro-like Euk (euk_prolike) before
         % this step: HB1907 C04N02 CHL (60 m), ~480 hand Pro smaller than the Syn peak left
         % at 0, or restored to Euk below (Nov 2026)
-        if (~isfield(cfg.sig, 'lp_comp_take_prolike') || cfg.sig.lp_comp_take_prolike) && all(isfield(info.trace, {'euk_prolike' 'after_syncheck'}))
+        if cfg.sig.lp_comp_take_prolike && all(isfield(info.trace, {'euk_prolike' 'after_syncheck'}))
             m = m | (class == 0 & info.trace.euk_prolike & info.trace.after_syncheck == 1);
         end
         m = m & ismember(ci, pc);
@@ -124,10 +124,10 @@ end
 % components within lp_comp_sib_tol of a component that is mostly Pro after large_pro,
 % small, dim and with chl:size >= lp_comp_min_chlSSC, become Pro (Nov 2026)
 info.n_pro_sib_after_lp = 0; info.pro_sib_after_lp = [];
-if info.large_pro.accepted && (~isfield(cfg.sig, 'lp_sib_after_large') || cfg.sig.lp_sib_after_large) && isfinite(cfg.sig.lp_comp_sib_tol) ...
+if info.large_pro.accepted && cfg.sig.lp_sib_after_large && isfinite(cfg.sig.lp_comp_sib_tol) ...
         && isfield(info, 'gmm') && ~isempty(info.gmm) && isfield(info, 'comp') && istable(info.comp) && isfield(info.trace, 'has_chl')
     F = info.features; mu = info.comp; t = cfg.sig.lp_comp_sib_tol;
-    if sum(class == 2) >= 20, syn_size = median(F.size(class == 2)); else, syn_size = cfg.sig.syn_size_default; end
+    if sum(class == 2) >= cfg.sig.wrapper_min_syn_n, syn_size = median(F.size(class == 2)); else, syn_size = cfg.sig.syn_size_default; end
     hc = info.trace.has_chl; ci = zeros(size(class));
     ci(hc) = cluster(info.gmm, [F.size(hc) F.BL3(hc) F.PEchl(hc) F.GL2GL3(hc)]);
     np = accumarray(ci(hc), class(hc) == 7, [height(mu) 1]); nn = accumarray(ci(hc), 1, [height(mu) 1]);
@@ -178,7 +178,7 @@ end
 info.n_crypto_from_syn = 0; info.crypto_from_syn = [];
 dc = cfg.sig.dimcrypto;
 if dc.on && isfield(info, 'gmm') && ~isempty(info.gmm) && isfield(info, 'comp') && istable(info.comp) ...
-        && all(isfield(info.trace, {'has_chl' 'after_gmm' 'after_syncheck'})) && isfield(info.trigger_edges, 'BL3') && sum(class == 2) >= 20
+        && all(isfield(info.trace, {'has_chl' 'after_gmm' 'after_syncheck'})) && isfield(info.trigger_edges, 'BL3') && sum(class == 2) >= cfg.sig.wrapper_min_syn_n
     F = info.features; mu = info.comp;
     core = class == 1 & F.BL3 > info.trigger_edges.BL3 + cfg.sig.euk_chl.core_above_edge & isfinite(F.chlSSC);
     if sum(core) >= cfg.sig.euk_chl.core_min_n
@@ -226,18 +226,14 @@ end
 % clearly larger than Syn and their PE:chl is well above the clear Euks' (Nov 2026)
 info.n_crypto_kept = 0;
 ck = cfg.sig.cryptokeep;
-if ck.on && all(isfield(info.trace, {'after_pro_pe'})) && isfield(info.trigger_edges, 'BL3') && sum(class == 2) >= 20
+if ck.on && all(isfield(info.trace, {'after_pro_pe'})) && isfield(info.trigger_edges, 'BL3') && sum(class == 2) >= cfg.sig.wrapper_min_syn_n
     F = info.features;
     core = class == 1 & F.BL3 > info.trigger_edges.BL3 + cfg.sig.euk_chl.core_above_edge & isfinite(F.chlSSC);
     if sum(core) >= cfg.sig.euk_chl.core_min_n
         syn_size = median(F.size(class == 2));
-        % not the Euk-with-Syn events v2 moved to Euk by its class-5 PE ceiling: v2 read
-        % their spectrum as Syn-type (BL2:GL3), and their GL2:GL3 is compressed by GL2
-        % saturation (MVCO MV418N01: 197 such events would become dim crypto)
-        bright5 = false(size(class)); if isfield(info.trace, 'euksyn_bright'), bright5 = info.trace.euksyn_bright(:); end
         % (only events now unassigned or Euk: classifier review step 3; it overwrote Syn, Pro,
         % Syn on particle, class 10 and Syn clumps before)
-        m = info.trace.after_pro_pe == 3 & ismember(class, [0 1]) & ~bright5 & F.GL2GL3 < cfg.sig.peeuk_max_GL2GL3 ...
+        m = info.trace.after_pro_pe == 3 & ismember(class, [0 1]) & F.GL2GL3 < cfg.sig.peeuk_max_GL2GL3 ...
             & F.size > syn_size + cfg.sig.peeuk_size_above_syn & F.PEchl > median(F.PEchl(core)) + ck.PEchl_above_euk ...
             & F.chlSSC > cfg.sig.detritus_max_chlSSC;
         % dim (3) or bright (4) by PE, as v2's fallback split: bright above crypto_min_PE_above_syn
@@ -247,31 +243,16 @@ if ck.on && all(isfield(info.trace, {'after_pro_pe'})) && isfield(info.trigger_e
         if ~isempty(G), G.pe_euk(m) = true; end %kept although they failed the PE-euk PE test (the other crypto rules still apply)
     end
 end
+% per-run Euk chl:size cut (euk_chl_cut, the same as v2's live copy; no pile gate here:
+% discrete_config sets euk_chl.pile_gate false). Unassigned (flag 5)
 info.euk_chl_cut = NaN; info.n_euk_lowchl = 0; info.n_euk_dim = 0; info.n_euk_highpe = 0; info.euk_ridge = NaN(1, 3);
-if isfield(cfg.sig, 'euk_chl') && cfg.sig.euk_chl.on && isfield(info.trigger_edges, 'BL3')
+if isfield(info.trigger_edges, 'BL3')
     F = info.features;
-    core = class == 1 & F.BL3 > info.trigger_edges.BL3 + cfg.sig.euk_chl.core_above_edge & isfinite(F.chlSSC);
-    if sum(core) >= cfg.sig.euk_chl.core_min_n
-        info.euk_chl_cut = min(cfg.sig.euk_chl.cut_max, median(F.chlSSC(core)) - cfg.sig.euk_chl.below_core);
-        low = class == 1 & F.chlSSC < info.euk_chl_cut & F.GL2GL3 < cfg.sig.euk_chl.max_GL2GL3;
-        % small dim particles (EN661 C07N05: size -2 to -1, BL3 near the trigger edge)
-        % pass the chl:size cut; small Euks need relatively more chl, so also cut along a
-        % shallower line, BL3 = a + ridge_slope * size through the clear Euks, at
-        % ridge_k of their robust SDs (at least ridge_min_sd) below it
-        b = cfg.sig.euk_chl.ridge_slope; a = median(F.BL3(core) - b * F.size(core));
-        rsd = max(cfg.sig.euk_chl.ridge_min_sd, 1.4826 * mad(F.BL3(core) - (a + b * F.size(core)), 1));
-        info.euk_ridge = [a b rsd];
-        dim = class == 1 & F.BL3 < a + b * F.size - cfg.sig.euk_chl.ridge_k * rsd;
-        info.n_euk_dim = sum(dim & ~low); low = low | dim;
-        % near the chl trigger, events with PE:chl well above the clear Euks' (between
-        % Euk and Syn; EN644 C02N02, 43 m: 178 small events hand left unassigned) are
-        % not Euk
-        pc = median(F.PEchl(core));
-        pe = class == 1 & F.BL3 < info.trigger_edges.BL3 + cfg.sig.euk_chl.pe_edge_win & F.PEchl > pc + cfg.sig.euk_chl.pe_above_core;
-        info.n_euk_highpe = sum(pe & ~low); low = low | pe;
-        class(low) = 0; info.n_euk_lowchl = sum(low);
-        if isfield(info, 'label_ref'), info.label_ref.euk_chl_low = info.label_ref.euk_chl_low | low; end %flag 5 (class_labels)
-    end
+    [low, ci] = euk_chl_cut(class, F, info.trigger_edges.BL3, cfg.sig, [], NaN);
+    info.euk_chl_cut = ci.cut; info.euk_ridge = ci.ridge;
+    info.n_euk_lowchl = ci.n_lowchl; info.n_euk_dim = ci.n_dim; info.n_euk_highpe = ci.n_highpe;
+    class(low) = 0;
+    if isfield(info, 'label_ref'), info.label_ref.euk_chl_low = info.label_ref.euk_chl_low | low; end %flag 5 (class_labels)
 end
 % v2's wide-pulse rule (Pro-setting files, Nov 2026): events whose BL3 pulse is
 % wider than the file's Syn-referenced A/H (info.trace.wide_pulse) are not Pro; the
@@ -312,7 +293,7 @@ end
 % 969 removed, none hand Syn (the dim end of the Syn diagonal below the hand gate).
 % info.floor_syn.mask marks them whether or not the rule is applied
 info.floor_syn = struct('on', false, 'n', 0, 'mask', false(size(class)));
-if isfield(cfg.sig, 'floor_syn') && sum(class == 2) >= cfg.sig.floor_syn.min_syn
+if sum(class == 2) >= cfg.sig.floor_syn.min_syn
     F = info.features; fs = cfg.sig.floor_syn; sy = class == 2;
     m = sy & F.chlSSC < median(F.chlSSC(sy)) - fs.dchl & (F.PEchl < median(F.PEchl(sy)) | F.GL2 < median(F.GL2(sy)) - fs.dGL2);
     apply = fs.on && (~isfield(fs, 'runtypes') || ismember(runtype, fs.runtypes));
@@ -362,7 +343,7 @@ function [class, s] = large_pro(class, info, cfg, pro_run)
 g = cfg.sig;
 s = struct('accepted', false, 'n', 0, 'method', '', 'mu', [], 'sep', NaN, 'ncand', 0, 'lda_n', 0, 'lda_median', NaN, 'lda_frac', NaN, 'n_extended', 0);
 F = info.features;
-if sum(class == 2) >= 20, syn_size = median(F.size(class == 2)); else, syn_size = g.syn_size_default; end
+if sum(class == 2) >= g.wrapper_min_syn_n, syn_size = median(F.size(class == 2)); else, syn_size = g.syn_size_default; end
 % the fixed-boundary fallback (large_pro_lda; its candidates need chl:size >= lp_min_chlSSC,
 % since the boundary favours low chl:size and took detritus in EN655 C15N09): Pro runs, and CHL runs where v2 has
 % already named a Pro component (v2 judges Pro against Syn since Nov 2026 and can name
@@ -404,11 +385,11 @@ cand = find(euk & isfinite(F.GL2GL3) & isfinite(F.chlSSC));
 % the lowest group was either a detritus group (rejected by lp_min_chlSSC, so the fixed
 % boundary ran) or detritus merged with the Pro (accepted), depending on the random start
 % (EN687 pro_C05N08: 498-625 vs 1280 Pro across seeds)
-if ~isfield(g, 'lp_fit_above_floor') || g.lp_fit_above_floor, cand = cand(F.chlSSC(cand) >= g.lp_min_chlSSC); end
+if g.lp_fit_above_floor, cand = cand(F.chlSSC(cand) >= g.lp_min_chlSSC); end
 s.ncand = numel(cand);
 if numel(cand) < g.lp_min_n, return, end
 X = [F.chlSSC(cand) F.GL2GL3(cand)];
-if isfield(cfg, 'seed'), rng(cfg.seed, 'twister'), else, rng(1, 'twister'), end
+rng(cfg.seed, 'twister')
 opts = statset('MaxIter', 300);
 best = []; bic = Inf;
 for K = 1:3
@@ -604,7 +585,7 @@ p = struct('n', sum(class == 7), 'peak_above_edge', NaN, 'frac_near_edge', NaN, 
 % Pro, frac 0.43; hand gate unusable)
 F = info.features; g = cfg.sig;
 if p.n >= g.lp_min_group_n
-    if sum(class == 2) >= 20, syn_size = median(F.size(class == 2)); else, syn_size = g.syn_size_default; end
+    if sum(class == 2) >= g.wrapper_min_syn_n, syn_size = median(F.size(class == 2)); else, syn_size = g.syn_size_default; end
     b = prctile(F.BL3(class == 7), [5 95]);
     low = class == 0 & F.PEchl < g.pe_min_PEchl & F.size < syn_size + g.lp_size_above_syn ...
         & F.BL3 >= b(1) & F.BL3 <= b(2) & F.chlSSC < g.lp_min_chlSSC;

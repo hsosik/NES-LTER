@@ -15,7 +15,6 @@ function cfg = discrete_config()
 % Nov 2026, discrete-sample classifier development
 
 cfg = classifier_config();
-cfg.preserved = true;
 % PE detected: above the preserved Euks' autofluorescence (Euk 95th percentile -1.42,
 % PE euk 5th -1.15); live -2.2
 cfg.sig.pe_min_PEchl = -1.3;      %fallback; assign_class_discrete sets it per file from the Euk mode:
@@ -26,13 +25,16 @@ cfg.sig.euk_af_min_n = 200;        %... with at least this many cell-like events
 cfg.sig.euk_af_min_size = -1.0;    %... pro and PE runs: among events larger than this (SSC; Pro -1.3 to -1.8, Syn ~ -1.3), all cell-like events if no mode there
 % PE euks bright in PE: above preserved Euk GL2 (95th percentile 0.29); live -1
 cfg.sig.peeuk_min_GL2 = 0.35;
-cfg.sig.crypto_split_method = 'gmm2d'; %as live (27 Nov 2026): without the GL2-saturated events the preserved spectra show the same red (-0.91) and main (-0.61 to -0.64) groups; the per-file PE fit split AR77's main group by PE
+% crypto dim/bright split as live (27 Nov 2026): without the GL2-saturated events the preserved
+% spectra show the same red (-0.91) and main (-0.61 to -0.64) groups; the per-file PE fit
+% split AR77's main group by PE
 % Autofluorescent non-cell particles: preserved samples have a cloud with PE:chl
 % ~ -1 and little chl for their size (chl:size ~ 0.3), which v2 named Syn
 % (EN715 C10N02, EN661 C14N07); with that "Syn" as the file's reference the
 % real Euks then failed the Euk-vs-Syn size rule. Hand-gated Syn and Euks have
 % chl:size above ~1.0 (5th percentile); Pro has its own SD-based exception. Live 0.04
 cfg.sig.detritus_max_chlSSC = 0.6;
+cfg.sig.wrapper_min_syn_n = 20;   %assign_class_discrete: Syn needed for the run's Syn size and the wrapper steps that use it (else syn_size_default / step skipped)
 cfg.sig.detritus_max_chlSSC_pro = 0.04; %Pro only (assign_class_v2, class_rules); every other class keeps 0.6 in Pro runs too (classifier review step 3)
 % Pro brightness limit: hand-gated preserved Pro BL3 5-95% -1.42 to +0.26 (live rule
 % "dimmer than -0.3"); in CHL runs the chl trigger edge is ~ -0.45, so -0.3 left
@@ -49,6 +51,7 @@ cfg.sig.lp_min_d_GL2GL3 = 0.2;    %... and in GL2:GL3 by at least this ...
 cfg.sig.lp_min_sep = 2.5;         %... groups this many pooled SDs apart (Mahalanobis) ...
 cfg.sig.lp_min_group_n = 50;      %... Pro group at least this many events
 cfg.sig.lp_min_chlSSC = 0.6;      %... and its mean chl:size at least this (large-Pro groups 0.78-1.18; a detritus-like group at 0.3 in EN655 C15N09)
+cfg.sig.lp_fit_above_floor = true; %... and events below lp_min_chlSSC are left out of the fit (EN687 pro_C05N08: with them the lowest group was detritus or detritus with Pro, by the random start)
 % Pro runs where the group fit fails (Pro outnumber Euks): fixed discriminant,
 % Pro side if score = a*chlSSC + b*GL2GL3 + c > 0 (hand-gated Pro vs Euk, dcfg6 events)
 cfg.sig.lp_lda = [-7.080 -4.316 9.189];
@@ -56,6 +59,8 @@ cfg.sig.lp_comp_min_score = 0.5;  %v2 Euk components with their mean this far on
 cfg.sig.lp_comp_min_chlSSC = 1.0; %... and their mean chl:size at least this (deep Pro comps 1.21-1.24, debris comps 0.71-0.81)
 cfg.sig.lp_comp_min_weight = 0.08; %... and their mixture weight at least this (deep Pro 0.11, 0.46; surface Euk/particle comps 0.024-0.051)
 cfg.sig.lp_comp_sib_tol = 0.3;   %... plus Euk comps within this of a converted comp in size, BL3 and PE:chl (split deep Pro, HB1907 C04N02); Inf = off
+cfg.sig.lp_comp_take_prolike = true; %... the converted comps also take v2's unassigned Pro-like small Euks (euk_prolike) in them (HB1907 C04N02 CHL)
+cfg.sig.lp_sib_after_large = true;   %... and after an accepted large_pro fit, Euk comps within lp_comp_sib_tol of a mostly-Pro comp become Pro
 cfg.sig.pro_floor.on = true;              %drop a trigger-floor cluster called Pro beside the real Pro (assign_class_discrete):
 cfg.sig.pro_floor.max_above_edge = 0.3;   %... floor peak of auto Pro BL3 within this of the BL3 edge ...
 cfg.sig.pro_floor.min_sep = 0.3;          %... a second peak at least this above it ...
@@ -70,19 +75,9 @@ cfg.sig.lp_lda_min_median = 2;  %... applied if the Pro-side events' median scor
 cfg.sig.lp_lda_dominant = [0.75 1.2]; %... or if at least this fraction of candidates is on the Pro side and their median at least this
 cfg.sig.lp_extend_p = 0.99;        %large_pro_lda: Pro extended to candidates within this chi2 quantile of the picked Pro's spread (Inf: off)
 cfg.sig.euk_chl_in_v2 = false;        %the cut is applied here after the discrete Pro steps, not inside assign_class_v2
+cfg.sig.euk_chl.pile_gate = false;    %per-run Euk chl:size cut (euk_chl_cut, settings as classifier_config) without the live trigger-pile gate
 cfg.sig.pro_in_euk_runs = false;      %v2 Pro at the chl edge in runs without Pro settings: off, Pro in CHL runs is assigned here (pro_in_chl_runs)
 cfg.sig.dim_euk_class = false;        %v2 class 10 (small, low chl:size Euk-like cells): off until tested on the preserved hand gates
-cfg.sig.euk_chl.on = true;            %per-run Euk chl:size cut (assign_class_discrete)
-cfg.sig.euk_chl.core_above_edge = 0.8; %... from the run's Euks this far above the BL3 trigger edge ...
-cfg.sig.euk_chl.core_min_n = 30;       %... at least this many ...
-cfg.sig.euk_chl.below_core = 0.6;      %... Euks need chl:size above their median less this ...
-cfg.sig.euk_chl.cut_max = 1.2;         %... with the cut no higher than this ...
-cfg.sig.euk_chl.max_GL2GL3 = 0;        %... removing only Euks also below this GL2:GL3
-cfg.sig.euk_chl.ridge_slope = 0.5;     %also unassign Euks below the line BL3 = a + slope*size through the same clear Euks ...
-cfg.sig.euk_chl.ridge_k = 3.5;         %... by this many of their robust SDs ...
-cfg.sig.euk_chl.ridge_min_sd = 0.1;    %... the SD at least this
-cfg.sig.euk_chl.pe_edge_win = 1.0;     %also unassign Euks within this of the BL3 trigger edge ...
-cfg.sig.euk_chl.pe_above_core = 0.8;   %... with PE:chl this far above the clear Euks' median
 cfg.sig.cryptokeep = struct('on', true, 'PEchl_above_euk', 0.5);  %events v2 had as crypto before its event-level PE test keep it with a crypto spectrum, size > Syn + peeuk_size_above_syn and PE:chl this far above the clear Euks (assign_class_discrete; EN649 C21N18)
 cfg.sig.dimcrypto = struct('on', true, 'min_n', 100, 'min_rejected_frac', 0.8, 'size_above_syn', 1.0, 'PEchl_above_euk', 0.5, 'PEchl_below_syn', 0.5, 'chlSSC_below_euk', 0.4, 'max_sd_size', 0.35, 'max_sd_PEchl', 0.35);  %Syn-named components the Syn check rejected that are dim crypto (assign_class_discrete; EN727 C20N02)
 cfg.sig.euk_restore_margin = 0.5;  %v2 Pro-like small Euks back to Euk where the Pro-vs-Euk score (lp_lda) is below -this (Euk side, with a margin)
