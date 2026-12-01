@@ -11,7 +11,7 @@ function [C, P] = syn_spectral_types(nPerCruise, outdir)
 % Per file, a 1-3 component Gaussian mixture on [ex em] (BIC) gives the Syn
 % spectral groups; C has one row per group (centre, spread, share), P holds a
 % per-file subsample of Syn events for pooled density plots.
-% Ratios are bead-normalized per channel (0.5 um bead for BL2/GL2/GL4, 6 um for GL3),
+% Ratios are bead-normalized per channel (0.5 um bead for BL2/GL2/GL3/GL4; GL3 was 6 um before Dec 2026),
 % so they compare across cruises if the bead lots' own spectra are stable.
 %
 % Nov 2026, classifier redesign exploration

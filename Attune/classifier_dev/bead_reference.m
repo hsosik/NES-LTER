@@ -9,6 +9,10 @@ function ref = bead_reference(beadstat, t, cfg)
 % median. Runs marked exclude in the bead review (beadstat.excluded, set by
 % load_beadstat) are never used.
 %
+% cfg.bead_offset (optional) - per channel constant added to bead_log (log10), to
+%            keep a channel on the scale its thresholds were tuned on after a change
+%            of bead population (GL3: 0.5 um bead + 0.138 = former 6 um scale)
+%
 % ref.ntimes / ref.runs - per channel, how many and which bead runs (file
 %            names) went into the median
 % ref.chan / ref.layout - attune_config channel map for time t (read by
@@ -56,9 +60,14 @@ for c = cfg.chans
     ref.runs.(ch) = string(beadstat.filename(use));
     v = v(use); hv = hv(use);
     hv0 = hv(1);
-    ref.bead_log.(ch) = median(log10(v) - cfg.k.(ch) * log10(hv / hv0));
+    ref.bead_log.(ch) = median(log10(v) - cfg.k.(ch) * log10(hv / hv0)) + offset_of(cfg, ch);
     ref.bead_hv.(ch) = hv0;
     ref.k.(ch) = cfg.k.(ch);
     ref.ntimes.(ch) = sum(use);
 end
+end
+
+function o = offset_of(cfg, ch)
+o = 0;
+if isfield(cfg, 'bead_offset') && isfield(cfg.bead_offset, ch), o = cfg.bead_offset.(ch); end
 end

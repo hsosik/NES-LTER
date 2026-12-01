@@ -14,7 +14,17 @@ cfg.k = struct('FSC', 2.1, 'SSC', 8.5, 'GL1', 8.5, 'BL1', 8.5, 'BL2', 8.5, 'BL3'
 % which FCB bead population (1 = 0.5, 2 = 1, 3 = 6 um) is on scale in each channel
 % (SSC: 1 um; 0.5 and 1 um are equally repeatable, run-to-run SD 0.005 log10, and
 % sit a constant 0.84 log10 apart across cruises; thresholds below moved from the 0.5 um scale)
-cfg.bead_pop = struct('FSC', 2, 'SSC', 2, 'GL1', 2, 'BL1', 2, 'BL2', 1, 'BL3', 2, 'GL2', 1, 'GL3', 3, 'GL4', 1);
+% GL3: 0.5 um (was 6 um until Dec 2026). GL3 enters only the spectral ratios GL2:GL3 and
+% BL2:GL3, whose other channel is on the 0.5 um bead too, so the same bead now normalizes
+% both and the 0.5-to-6 um bead brightness ratio (0.07-0.22 log10 between cruises) no longer
+% moves them. Over 43 FCB cruises the 0.5 um GL3 peak passes QC more often (743 vs 683 of
+% 769 runs) and repeats better within a cruise (SD 0.004 vs 0.010); cruise medians of Syn
+% GL2:GL3 group more tightly by season (between-cruise SD 0.028 vs 0.035)
+cfg.bead_pop = struct('FSC', 2, 'SSC', 2, 'GL1', 2, 'BL1', 2, 'BL2', 1, 'BL3', 2, 'GL2', 1, 'GL3', 1, 'GL4', 1);
+% constant added to a channel's bead reference (log10, bead_reference) to keep it on the scale
+% the thresholds were tuned on: GL3 +0.138 = median 6 um minus 0.5 um GL3 peak over the 43 FCB
+% cruises, so normalized GL3 stays on the former 6 um scale on average
+cfg.bead_offset = struct('GL3', 0.138);
 cfg.bead_window_days = 1.5;
 % size merge (assign_class_v2): GL1 is side scatter through the OD2 filter on these
 % cruises (p.OD2setting = 'GL1'); switch to it above this GL1 level, averaging with

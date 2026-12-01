@@ -26,9 +26,8 @@ The new classifier reads the bead table only through `classifier_dev/bead_refere
 | `parname` | channel names that line up with the `hv` columns (`parname(row, 2:end)`) |
 
 - **Which bead each channel uses** (`cfg.bead_pop`):
-  - 0.5 µm: BL2, GL2, GL4
+  - 0.5 µm: BL2, GL2, GL3, GL4 (GL3 was 6 µm until Dec 2026; see "GL3 on the 0.5 µm bead" below)
   - 1 µm: FSC, SSC, GL1, BL1, BL3
-  - 6 µm: GL3
 - `attune_features.m` brings the bead position to each sample's voltage, with signal proportional to hv^k (`cfg.k`: 8.5, or 7.1 for SSC).
 - Areas, means, counts, the 2.4/3.2 µm PT beads and the OD2 ratio columns are not used by the classifier.
 
@@ -110,3 +109,22 @@ These are relevant to what is worth keeping.
   | 6 µm | GL3 | +0.02 |
 
   Bead-normalized values therefore step at the lot change unless a per-lot correction is applied. The new-mix runs also vary more in their first week (SD 0.02–0.04 on fluorescence).
+
+## GL3 on the 0.5 µm bead (Dec 2026)
+
+`cfg.bead_pop.GL3` is now the 0.5 µm bead (it was 6 µm), plus `cfg.bead_offset.GL3 = 0.138`. `bead_reference` adds the offset, which keeps normalized GL3 on the former 6 µm scale on average, so no threshold needed re-tuning.
+
+- **Why:** GL3 enters only the spectral ratios GL2:GL3 and BL2:GL3, whose other channel is already on the 0.5 µm bead. With 6 µm for GL3, every ratio carried the 6-to-0.5 µm GL3 bead difference, which ranges 0.07–0.22 log10 between cruises (SD 0.037). It is about 0.20–0.22 in 2019, 0.19–0.20 on EN715/EN720 and 0.07 on HRS2601.
+- **Over 43 FCB cruises:**
+
+  | | 0.5 µm | 6 µm |
+  |---|---|---|
+  | Runs passing QC (of 769) | 743 | 683 |
+  | Within-cruise SD of GL3 peak | 0.004 | 0.010 |
+  | Sample files on a fallback run | 7% | 9% (AR79: 86%) |
+  | Bead term of GL2:GL3, SD between cruises | 0.016 | 0.035 |
+  | Bead term of BL2:GL3, SD between cruises | 0.10 | 0.13 |
+
+- **Syn:** cruise medians of Syn bead-normalized GL2:GL3 (24 cruises, simple Syn gate) have a between-cruise SD of 0.028, against 0.035 with 6 µm. They also group clearly by season: summer 0.14–0.20, other seasons 0.18–0.24.
+- **Classification:** with the same 15 files from each of AR92, AR95, EN727, HRS2609, EN720 and HRS2601, the GL3 reference moves −0.063 to +0.058 log10. Only 72 of 1.5 million phytoplankton events change class, at most 0.4% in one file, and agreement with the old class files is unchanged to the fourth decimal (`bead_design/compare_gl3_bead.m`, `output/compare_gl3_bead.mat`). Most classifier tests compare GL2:GL3 with the file's own Syn, so the switch mainly makes absolute bead-normalized spectra comparable between cruises.
+- **Bead review page:** draws its reference line without the offset, so it lines up with the 0.5 µm runs.

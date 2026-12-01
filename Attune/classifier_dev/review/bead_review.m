@@ -188,7 +188,9 @@ for k = 1:ns
         S.nearest.(ch)(k) = ~isempty(u) && all(abs(bt(u) - t(k)) > cfg.bead_window_days);
         if lab, S.nearest.(ch)(k) = ref.fallback.(ch) > 0; end % nearest good run on another day
         % reference at the cruise's common voltage
-        S.ref.(ch)(k) = ref.bead_log.(ch) + cfg.k.(ch) * log10(hvc.(ch) / ref.bead_hv.(ch));
+        % (on the bead peak's own scale: without cfg.bead_offset, so it lines up with the runs)
+        off = 0; if isfield(cfg, 'bead_offset') && isfield(cfg.bead_offset, ch), off = cfg.bead_offset.(ch); end
+        S.ref.(ch)(k) = ref.bead_log.(ch) - off + cfg.k.(ch) * log10(hvc.(ch) / ref.bead_hv.(ch));
         S.nruns.(ch)(k) = ref.ntimes.(ch);
     end
 end
