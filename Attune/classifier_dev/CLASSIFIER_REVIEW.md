@@ -344,3 +344,16 @@ SYBR runs (176 held out) against the hand gates: 4 changed, net +955 events: TN3
 Live runs (`refscore` against old classes): 115 changed, 434 events, net −114; 432 of them from `crypto_both_spectra`. 5→4 125 (old PE euk 78, none 40): Euk with Syn at about 8–10 Syn of PE on the bright crypto spectrum, at the edge of the crypto pile (AE2426 10Nov2024(11) Sample(50) 45, HRS2609 Pro(10) 24); kept, the old classes call them none or Syn. 0→4 126 (old none 96): mostly a few events per run at about a quarter Syn of PE on the crypto spectrum next to the Euks (AR79 12Nov2023(3) Sample(7) 7), uncertain. 1→0 38 (old Euk 31): knock-on through the catch-all. AR78 02Nov2023(4) Sample(36) dim cryptos checked in BL2 vs GL3: two groups below the Syn line (32 on the bright crypto band at low intensity, 14 red-shifted), none in the Euk cloud.
 
 Baselines (`classifier_baseline('step10','both')` against step9, 360 live and 521 preserved runs, 0 errors): live 115 runs changed (434 events); preserved 65 runs changed (4,404 events: 1→7 3,572 in the SYBR runs; 3→4 328, 4→3 145, 5→3 93, 0→4 82, 5→4 60). `refscore` against the hand classes, CHL/PE/Pro runs: 832 events, net −74 (CHL −76, PE +5, pro −3), mostly 0→4 events outside the hand PE-euk gates and the dim/bright moves the hand classes cannot score; the gate-membership counts above are the check for those.
+
+## Preserved hold-out review after step 9 (1 Dec 2026)
+
+Tried and reverted (no code change):
+
+- **Euk rescue in detritus-named and Syn-check-rejected components** (TN368 C16N14, small Euks): recovered 169 of 827 hand Euk; the chl gap and the per-file Euk chl:size cut still remove the cluster. Left as a known limit.
+- **One spectral group for crypto** (SG2105 C13N24 crypto split): SG2105 has a dip (gap ratio 0.46), so it was unchanged, while the rule merged real splits (TN368(1) C02N12 dim 102 → 0, EN706(2) C20N16 dim 164 → 0, MV361N03 dim 163 → 10). Left as a known limit; its split comes from the red-spectrum cut against an all-type-C Syn reference.
+- **Edge-cut Pro in Pro-setting files with no Pro** (TN368 preserved(7) C114N18: 376 hand Pro just above the chl edge, in a component named none). On that file 305 Pro, 167 hand Pro, 138 hand none. Baseline (step 11 against step 10): live 17 runs, net −12,131 (0→7 18,392, of them hand none 15,211; AE2426 proV400_bl3 runs about −2,400 to −3,600 each); preserved 125 runs, net −17,700 (0→7 19,873, hand none 17,115; 1→7 1,746, hand Euk 1,234). In most Pro-setting runs without Pro the edge events are noise and particles. Left as a known limit.
+
+Left as they are:
+
+- **AR39B C12N08_lower_thresh**: 574 hand Syn in a compact cluster on the chl trigger edge (chl −1.24, edge −1.37) with PE about 20 times below the main Syn, on the Syn spectrum. PE:chl 0.87 (Syn window high 0.60) and PE below the Syn PE floor; mixture component named none. Lowered-trigger run; loosening the Syn check would let the PE-trigger pile and Syn-pigment particles in elsewhere.
+- **AT46 C17N02** (class 6 accepted): class 6 (266) covers one band at PE:chl about −0.9 that the hand gates split into HighP_Euk (122 in class 6) and LowP_Euk (44), leaving the dim end (99) none. Hand HighP elsewhere: none 77, bright crypto 52 (GL2 saturated, PE from BL2), Euk with Syn 13.
