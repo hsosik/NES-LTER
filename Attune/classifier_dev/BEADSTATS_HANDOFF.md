@@ -91,9 +91,9 @@ These are relevant to what is worth keeping.
 
 ## Between-cruise bead checks (Nov 2026)
 
-`generate_between_beadstats.m` writes `cruise_data\beads\FCB_bead_mix_experiment_settings\between_cruises\beadstat_2026\beadstat.mat`, plus a gating plot per run and `bead_timeseries.png`. It covers 297 FCB runs from 2019–2026 that are not in any cruise's table, grouped by year and split at the Aug 2019 filter-layout change and the Dec 2024 bead mix. It adds the columns `folder`, `group` and `bead_lot`. The old `between_cruises\outputs\beadstat.mat` (2021 format, still read by `Process_Preserved_AllSteps*`) is untouched.
+The between-cruise (lab) bead checks have one table: `between_cruises\outputs\lab_beadstat.mat`, from `classifier_dev\discrete\lab_beadstat` (same method as the cruise tables), which `preserved_bead_step` reads for preserved samples. A first version of this analysis wrote a separate table with `generate_between_beadstats.m` (`between_cruises\beadstat_2026\`). It duplicated `lab_beadstat.mat` and was deleted in Dec 2026; the script is in git history (commit ddbc499). The findings below came from it. The old `between_cruises\outputs\beadstat.mat` (2021 format, still read by `Process_Preserved_AllSteps*`) is untouched.
 
-- **QC good:** 0.5 µm 284, 1 µm 269, 6 µm 229. Most failures are 6 µm runs in 2022–2023 with too few or no 6 µm beads.
+- **QC good (deleted table, 297 runs from 2019–2026 not in any cruise table):** 0.5 µm 284, 1 µm 269, 6 µm 229. Most failures are 6 µm runs in 2022–2023 with too few or no 6 µm beads.
 - **New FCB bead mix (11 Dec 2024):** comparing the old mix (3–6 Dec 2024, 5 runs) with the new mix (11–17 Dec, 10 runs), new − old in log10:
 
   | Bead | Channel | Shift |
