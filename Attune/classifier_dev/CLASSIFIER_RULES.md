@@ -1,6 +1,6 @@
-# Attune classifier rules (as of 30 Nov 2026, step 8)
+# Attune classifier rules (as of 1 Dec 2026, step 9)
 
-Each class as the code assigns it now, after classifier review steps 1–8 (`CLASSIFIER_REVIEW.md`). The README is the development log: it gives the evidence and the history of each rule. Rules that were tried and removed are in `RETIRED_RULES.md`. Setting names are `cfg.sig` fields in `classifier_config.m`; the preserved settings in `discrete/discrete_config.m` start from it and change some values.
+Each class as the code assigns it now, after classifier review steps 1–9 (`CLASSIFIER_REVIEW.md`). The README is the development log: it gives the evidence and the history of each rule. Rules that were tried and removed are in `RETIRED_RULES.md`. Setting names are `cfg.sig` fields in `classifier_config.m`; the preserved settings in `discrete/discrete_config.m` start from it and change some values.
 
 Codes, names, colours, table columns and scoring groups are in `class_scheme.m` at the Attune root.
 
@@ -100,15 +100,16 @@ Events with no class. Some carry a flag (below).
   - Events with far more PE than a Syn keep the median-relative cut.
   - GL2-saturated events are crypto-type unless a usable BL2:GL3 says otherwise.
   - Events on the file's crypto spectrum join the crypto group (`crypto_join_*`).
+  - Events crypto-type on both spectra are crypto (`crypto_both_spectra`, live and preserved): BL2:GL3 below the median-relative cut and GL2:GL3 below every Syn type. Where the Syn spectrum has a long low tail, the BL2:GL3 low end falls below the file's own cryptos (AR92 preserved C25N02).
 - **Dim/bright split (one method, live and preserved), with at least `min_ref_n` Syn:**
   1. **Spectrum:** BL2:GL3 against the Syn in the fixed window `crypto_syn_ref_window` (BL2−GL2 −0.40 to −0.10). Red-shifted (below `crypto_red_dB_ref`, −0.70) = 3. With too few window Syn, the all-Syn reference and `crypto_red_dB` are used.
-  2. **PE among the main-spectrum events:** a two-group fit in PE, including GL2-saturated events at their BL2-estimated PE. It is accepted when both groups are populated and compact, at least `crypto_min_sep` apart, and with a density gap (`crypto_pe_gap_max`); the lower group = 3.
+  2. **PE among the main-spectrum events:** a two-group fit in PE, including GL2-saturated events at their BL2-estimated PE. It needs at least `crypto_split_min_n` events in the fit (GL2-saturated ones included) and is accepted when both groups are populated and compact, at least `crypto_min_sep` apart, and with a density gap (`crypto_pe_gap_max`); the lower group = 3.
   3. **No PE split:** events just above the red cut follow PE toward the nearer group (`crypto_pe_follow`).
   4. **GL2-saturated:** 4.
   5. **No usable spectrum:** by PE.
 - **With fewer Syn than `min_ref_n`:** 3 below `crypto_min_PE_above_syn` Syn equivalents of PE, else 4.
 - **Catch-all cryptos:** need a crypto-type spectrum (`catchall_crypto_spectrum`), then take 3 or 4 by the same rules, not their neighbours' label.
-- **Preserved:** the wrapper keeps crypto-named component events that v2's event test dropped when their PE:chl is `cryptokeep.PEchl_above_euk` above the Euks (dim or bright by PE). It also takes a compact rejected low-PE group as dim crypto (`dimcrypto`).
+- **Preserved:** the wrapper keeps crypto-named component events that v2's event test dropped when their PE:chl is `cryptokeep.PEchl_above_euk` above the Euks: dim or bright by v2's per-event PE estimate (`rule_ref.pe_est`, from BL2 where GL2 saturates), and bright if GL2 saturates. It also takes a compact rejected low-PE group as dim crypto (`dimcrypto`).
 - **Tables:** own columns `Crypto_dim` and `Crypto_bright`. Scoring pools 3, 4 and 5 as PE euk (the hand gates have only that group).
 
 ### 5 Euk with Syn
@@ -183,6 +184,7 @@ About one Syn's pigment on a much larger particle: an aggregate, detritus, or a 
 `assign_class_hbac`: stained (BL1 − SSC above `hbac.stain_min`), above the BL1 trigger edge, no larger than `hbac.bact_max_SSC`, and not phytoplankton by chl or PE excess over the SYBR spillover lines.
 - **Type:** HNA/LNA (`bact_type`), cut at the run's SYBR density valley, or fixed where there is none.
 - **Also in SYBR runs:** Syn (2), Euk (1) and Pro (7) by chl and PE excess. PE euks are left unassigned, so SYBR Euk is not comparable with phyto Euk (decision 29 Nov 2026).
+- **Large Pro in SYBR runs** (`hbac.lp`): Pro-like "Euks" (BL3 below `lp.max_BL3`, chl:size below `lp.max_chlSSC`, PE:chl at least `lp.min_below_sybr` below the bacteria's) become Pro where they dominate: at least `lp.min_n` of them; their stained ones (BL1 − SSC above `lp.min_stain`) at least `lp.min_ratio` times the run's other Euks and at least `lp.min_frac_stained` of all of them. Unstained particle bands stay Euk.
 
 ### 10 Low-chl Euk-like (live only)
 

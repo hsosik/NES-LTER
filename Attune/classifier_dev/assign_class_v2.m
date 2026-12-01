@@ -771,7 +771,16 @@ if any(pe3)
         % GL2-saturated events are crypto-type unless (peeuk_sat_spectrum) BL2:GL3 is
         % usable and not crypto-type (bright Euks whose chl spillover saturates GL2)
         satcr = satG2; if sig.peeuk_sat_spectrum, satcr = satG2 & ~(okB & ~(dB < dB_cut)); end
-        crypto = (okB & dB < dB_low) | (~okB & ~satG2 & gl3ok & dG < dG_low) | satcr | (loose & PEs > sig.crypto_min_PE_above_syn);
+        % ... or both spectra crypto-type (crypto_both_spectra, Dec 2026): BL2:GL3 below the
+        % median-relative cut and GL2:GL3 below every Syn type too. Where the Syn spectrum has
+        % a long low tail dB_low falls below the file's own cryptos (AR92 preserved C25N02:
+        % dB_low -0.46; 62 hand PE euks, 52 LowP and 10 HighP, at BL2:GL3 -0.41 with
+        % GL2:GL3 -0.51, the dim cryptos' -0.55 and Syn's 1st percentile -0.14, went to Euk
+        % with Syn). GL2:GL3 alone is not enough: chl spillover into GL3 lowers it in
+        % bright Euks
+        both = false(n, 1);
+        if sig.crypto_both_spectra, both = okB & dB < dB_cut & gl3ok & dG < dG_low; end
+        crypto = (okB & dB < dB_low) | (~okB & ~satG2 & gl3ok & dG < dG_low) | satcr | (loose & PEs > sig.crypto_min_PE_above_syn) | both;
         % events on the file's crypto spectrum join it (crypto_join_group, Nov 2026):
         % with a crypto group already there (crypto_min_group_n with a usable BL2:GL3),
         % a PE euk within crypto_join_sd robust SDs of its median BL2:GL3 (and below
@@ -869,7 +878,10 @@ if any(pe3)
         if sig.crypto_pe_fit_sat
             fitset = (mainsp & ~joined) | (cr & satG2 & okB & isfinite(dB) & dBr >= rcut);
         end
-        if sum(mainsp & ~joined) >= sig.crypto_split_min_n
+        % (count of the events fitted, saturated ones included: AR99 preserved C03N01 had 35
+        % unsaturated main-spectrum events, under crypto_split_min_n, and 26 hand low-PE
+        % events at ~1 Syn just above the red cut went bright beside a bright group at ~10 Syn)
+        if sum(fitset) >= sig.crypto_split_min_n
             x = PEs(fitset);
             try
                 rng(sd + 7, 'twister')
@@ -1046,6 +1058,7 @@ G.pe_est = F.GL2;
 if sum(syB) >= sig.min_ref_n
     k = satG2 & ~satch('BL2'); G.pe_est(k) = F.BL2(k) - median(F.BL2(syB) - F.GL2(syB));
 end
+G.satG2 = satG2; %GL2-saturated (the preserved wrapper's kept cryptos)
 G.euksyn_need_pe = sig.euksyn_need_pe;
 % Syn window: the Syn check's (centred on the Syn components) joined with the same window
 % re-centred on the checked Syn (syn_size, syn_PEchl), as the catch-all tested its Syn
@@ -1412,7 +1425,7 @@ end
 function G = subset_ref(G, m)
 % class_rules references for the events in mask m (per-event fields subset; numbers kept)
 f = {'valid' 'has_chl' 'has_pe' 'pile_ev' 'at_edge' 'gl3ok' 'below_trend' 'synpart_ok' 'euk_prolike' 'euk_below_gap' ...
-    'pe_euk' 'crypto_spec' 'pe_syn_rej' 'okB' 'dBc' 'pro_wide_pulse' 'pe_est'};
+    'pe_euk' 'crypto_spec' 'pe_syn_rej' 'okB' 'dBc' 'pro_wide_pulse' 'pe_est' 'satG2'};
 for k = 1:numel(f), G.(f{k}) = G.(f{k})(m); end
 end
 

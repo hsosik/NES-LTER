@@ -173,7 +173,7 @@ class(chl_ex & ~syn & F.SSC <= h.pro_max_SSC) = 7;
 seuk = class == 0 & ~syn & F.SSC > h.bact_max_SSC & chlx - oc > h.euk_stained_min_chlx & chlSSC > h.min_chlSSC ...
     & PEchl - (op - oc) < -h.euk_stained_below_sybr;
 class(seuk) = 1; info.n_stained_euk = sum(seuk);
-[class, info.large_pro] = hbac_large_pro(class, F, chlSSC, PEchl - (op - oc), h.lp);
+[class, info.large_pro] = hbac_large_pro(class, F, chlSSC, PEchl - (op - oc), stain, h.lp);
 bact =~phyto & stain > h.stain_min & F.BL1 > e.BL1 + h.bl1_edge_margin & F.SSC <= h.bact_max_SSC;
 class(bact) = 9;
 info.chlx = [oc sc cut_c]; info.pex = [op sp cut_p];
@@ -184,7 +184,7 @@ info.counts = struct('syn', sum(class == 2), 'euk', sum(class == 1), 'pro', sum(
     'lna', info.hna.n_lna, 'hna', info.hna.n_hna);
 end
 
-function [class, s] = hbac_large_pro(class, F, chlSSC, dS, g)
+function [class, s] = hbac_large_pro(class, F, chlSSC, dS, stain, g)
 % Large deep Pro (SSC -1.3 to -0.9, above pro_max_SSC) are named Euk (EN644 C12N07
 % 60 m: 1889 of 1994 extra "Euks" in the hand Pro gate; EN720 C19N03, AR38 C12N15,
 % AR39B C10N07 alike). They are dim (BL3 ~ 0.1), have little chl for their size
@@ -196,11 +196,22 @@ function [class, s] = hbac_large_pro(class, F, chlSSC, dS, g)
 % at least lp.min_below_sybr below the bacteria's) become Pro only where they
 % dominate: at least lp.min_n of them and lp.min_ratio times the run's other Euks
 % (204 held-out and tuning SYBR runs, hbdom2, Nov 2026: on in 9 deep runs, 8415 of
-% 11293 hand Pro named Euk recovered, no hand Euks moved)
-s = struct('accepted', false, 'n', 0, 'n_other_euk', 0);
+% 11293 hand Pro named Euk recovered, no hand Euks moved), counting only those
+% stained (BL1 - SSC above lp.min_stain; Dec 2026). Pro take up SYBR; in runs where
+% the candidates are hand Pro their median stain is -0.11 to +0.25, where they are
+% outside every hand gate (unstained particles, EN644 C22N14, EN661 C13N06, AT46
+% C01N13) -0.60 to -0.84. With that test the ratio is 1.5 (was 2): EN720 C08N09 had
+% 2,444 candidates against 1,245 Euks (1.96), two streaks of Pro 0.28 apart in BL1
+% (G1 / G2) at 52,000 per mL against 46,000-47,500 hand Pro in its CHL and Pro runs.
+% 176 held-out SYBR runs: on in 15 (11 before), the same 11 plus EN720 C08N09,
+% C16N03, TN368 C116N12, C10N14; no further hand Euks moved; the same at
+% min_stain -0.6 to -0.3. lp.min_n counts all candidates and at least
+% lp.min_frac_stained of them must be stained: EN687 C16N02 has 235 candidates
+% (176 hand Pro), 194 stained, so a stained count against min_n turned it off
+s = struct('accepted', false, 'n', 0, 'n_other_euk', 0, 'n_stained', 0);
 cand = class == 1 & F.BL3 < g.max_BL3 & chlSSC < g.max_chlSSC & dS < -g.min_below_sybr;
-s.n = sum(cand); s.n_other_euk = sum(class == 1 & ~cand);
-if s.n < g.min_n || s.n < g.min_ratio * s.n_other_euk, s.n = 0; return, end
+s.n = sum(cand); s.n_other_euk = sum(class == 1 & ~cand); s.n_stained = sum(cand & stain > g.min_stain);
+if s.n < g.min_n || s.n_stained < g.min_ratio * s.n_other_euk || s.n_stained < g.min_frac_stained * s.n, s.n = 0; return, end
 class(cand) = 7;
 s.accepted = true;
 end

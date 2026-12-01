@@ -318,3 +318,29 @@ Checks (`classifier_baseline('step9','both')` against step6, 360 live and 521 pr
 | preserved (hand gates) | 43,034 | +38,573 | 8→0 38,450 (+37,148); 5→1 2,486 (+1,459); 5→11 1,111 (−13: hand none) |
 
 Preserved by run type: PE +37,802, CHL +612, pro +159. Worst runs: live −12 (HRS2303 04May2023(7) Sample(38)), preserved −81 (EN649 Feb2020 C02N03 CHL).
+
+## Step 9 results (1 Dec 2026)
+
+Fixes from examples found in the hold-out views.
+
+- **Preserved crypto keep, dim or bright by the PE estimate.** The wrapper's kept cryptos took dim or bright from GL2, which saturates in bright cryptos; they now use v2's per-event PE (`rule_ref.pe_est`, from BL2 where GL2 saturates) and GL2-saturated events (`rule_ref.satG2`) are bright. AR99 C03N01: 95 HighP_Euk events were dim.
+- **Dim/bright PE split counts every event in the fit.** The minimum count (`crypto_split_min_n`) counted only unsaturated main-spectrum events, so a run whose bright cryptos mostly saturate GL2 skipped the split. AR99 C03N01: 35 such events, no split, 26 hand LowP went bright. Now the split is at −0.11 / 0.72 (gap ratio 0.08) and all 121 HighP-gate events are bright, all 176 LowP-gate events dim.
+- **Crypto on both spectra** (`crypto_both_spectra`, live and preserved): BL2:GL3 below the median-relative cut and GL2:GL3 below every Syn type. Where the Syn spectrum has a long low tail the BL2:GL3 low end (dB_low) falls below the file's own cryptos. AR92 C25N02: 62 hand PE euks at BL2:GL3 −0.41, GL2:GL3 −0.51 went to Euk with Syn; LowP-gate events in class 5 77 → 25.
+- **Large Pro in SYBR runs counts stained candidates for the ratio** (`hbac.lp.min_stain` −0.5, `min_ratio` 1.5 (was 2), `min_frac_stained` 0.5; `min_n` 200 still counts all candidates). EN720 C08N09: two streaks above the bacteria in BL3 vs BL1, 2,444 events, 52,000 per mL against 46,000–47,500 hand Pro in its CHL and Pro runs, were Euk (ratio 1.96). Candidates' median stain (BL1 − SSC) is −0.11 to +0.25 in hand-Pro runs and −0.60 to −0.84 in the unstained particle runs (EN644 C22N14, EN661 C13N06, AT46 C01N13), which stay off. A first version also applied `min_n` to the stained count and turned EN687 C16N02 off (194 of 235 stained; 184 hand Pro → Euk).
+
+Crypto checks by hand gate membership (HighP_Euk; LowP_Euk or LowP_Euk_plus and not HighP), 34 changed preserved CHL/PE runs with gate assignments — the hand-class scoring counts events in both the Euk and a PE-euk gate as Euk, so it undercounts these fixes:
+
+| | step 8 | step 9 |
+|---|---|---|
+| HighP-gate events dim (3) | 300 | 51 |
+| LowP-gate events bright (4) | 151 | 51 |
+| HighP-gate events in Euk with Syn (5) | 128 | 107 |
+| LowP-gate events in Euk with Syn (5) | 203 | 146 |
+
+17 runs better, 16 the same, 1 worse by one event (AT46 C17N02). Largest: AR99 C03N01 +250, C03N04 +116, AR92 C25N02 +102, EN727 C20N02 +54, MV453N02 +52, AR99 C02N16 +48.
+
+SYBR runs (176 held out) against the hand gates: 4 changed, net +955 events: TN368 C10N14 +419 (Pro 98 → 568, hand 635), EN720 C16N03 +357 (65 → 502, hand 430), TN368 C116N12 +179 (47 → 268, hand 275), EN720 C08N09 0 (490 → 2,934; its SYBR run has no hand Pro gate).
+
+Live runs (`refscore` against old classes): 115 changed, 434 events, net −114; 432 of them from `crypto_both_spectra`. 5→4 125 (old PE euk 78, none 40): Euk with Syn at about 8–10 Syn of PE on the bright crypto spectrum, at the edge of the crypto pile (AE2426 10Nov2024(11) Sample(50) 45, HRS2609 Pro(10) 24); kept, the old classes call them none or Syn. 0→4 126 (old none 96): mostly a few events per run at about a quarter Syn of PE on the crypto spectrum next to the Euks (AR79 12Nov2023(3) Sample(7) 7), uncertain. 1→0 38 (old Euk 31): knock-on through the catch-all. AR78 02Nov2023(4) Sample(36) dim cryptos checked in BL2 vs GL3: two groups below the Syn line (32 on the bright crypto band at low intensity, 14 red-shifted), none in the Euk cloud.
+
+Baselines (`classifier_baseline('step10','both')` against step9, 360 live and 521 preserved runs, 0 errors): live 115 runs changed (434 events); preserved 65 runs changed (4,404 events: 1→7 3,572 in the SYBR runs; 3→4 328, 4→3 145, 5→3 93, 0→4 82, 5→4 60). `refscore` against the hand classes, CHL/PE/Pro runs: 832 events, net −74 (CHL −76, PE +5, pro −3), mostly 0→4 events outside the hand PE-euk gates and the dim/bright moves the hand classes cannot score; the gate-membership counts above are the check for those.

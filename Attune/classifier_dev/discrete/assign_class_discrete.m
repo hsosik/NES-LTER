@@ -239,9 +239,13 @@ if ck.on && all(isfield(info.trace, {'after_pro_pe'})) && isfield(info.trigger_e
             & F.size > syn_size + cfg.sig.peeuk_size_above_syn & F.PEchl > median(F.PEchl(core)) + ck.PEchl_above_euk ...
             & F.chlSSC > cfg.sig.detritus_max_chlSSC;
         % dim (3) or bright (4) by PE, as v2's fallback split: bright above crypto_min_PE_above_syn
-        % (log10 Syn equivalents of GL2 over the run's Syn; it always gave 3 before step 3)
-        pes = F.GL2 - median(F.GL2(class == 2));
-        class(m) = 3; class(m & pes > cfg.sig.crypto_min_PE_above_syn) = 4; info.n_crypto_kept = sum(m);
+        % (log10 Syn equivalents of PE over the run's Syn; it always gave 3 before step 3).
+        % GL2-saturated ones are bright, as in v2's split, and PE is BL2-estimated where GL2
+        % saturates: from raw GL2 they read as a few Syns' PE and went dim (AR99 C03N01:
+        % 95 events in the hand HighP_Euk gate, GL2 at its maximum)
+        pes = F.GL2 - median(F.GL2(class == 2)); sat2 = false(size(m));
+        if ~isempty(G) && isfield(G, 'pe_est'), pes = G.pe_est - median(F.GL2(class == 2)); sat2 = G.satG2; end
+        class(m) = 3; class(m & (pes > cfg.sig.crypto_min_PE_above_syn | sat2)) = 4; info.n_crypto_kept = sum(m);
         if ~isempty(G), G.pe_euk(m) = true; end %kept although they failed the PE-euk PE test (the other crypto rules still apply)
     end
 end
