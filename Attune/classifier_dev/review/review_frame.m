@@ -24,6 +24,10 @@ if ~ismember('chlSSC', F.Properties.VariableNames), F.chlSSC = F.BL3 - F.size; e
 if ~ismember('GL2GL3', F.Properties.VariableNames), F.GL2GL3 = F.GL2 - F.GL3; end
 if ~ismember('BL3_AH', F.Properties.VariableNames), F.BL3_AH = nan(height(F), 1); end
 F.BL2GL2 = F.BL2 - F.GL2; % Syn type excitation ratio (type views)
+% crypto panel: BL2:GL3 against the classifier's PE estimate (GL2, from BL2 where GL2
+% saturates: rule_ref.pe_est, the PE of the dim/bright split)
+F.BL2GL3 = F.BL2 - F.GL3; F.PEest = F.GL2;
+if isfield(info, 'rule_ref') && isfield(info.rule_ref, 'pe_est') && numel(info.rule_ref.pe_est) == height(F), F.PEest = info.rule_ref.pe_est(:); end
 st = zeros(size(cls)); if isfield(info, 'syn_type'), st = double(info.syn_type(:)); end
 fl = zeros(size(cls)); if isfield(info, 'flag'), fl = double(info.flag(:)); end
 

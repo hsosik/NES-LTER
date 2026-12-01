@@ -85,6 +85,12 @@ q.euksyn_cut = -fieldor(rl, 'euksyn_max_chl_below_euk', NaN);
 q.euk_min_size = fieldor(rl, 'euk_min_size', NaN);
 q.trig = fieldor(info, 'trigger_edges', struct());
 q.pro_AH_max = fieldor(info, 'pro_AH_max', NaN); % Pro wide-pulse cut (chl pulse-shape panel)
+% crypto panel (BL2:GL3 vs PE): the Syn reference and the crypto cuts as BL2 - GL3
+sb = finite_or_nan(fieldor(info, 'syn_ref_BL2GL3', NaN));
+q.crypto_syn_BL2GL3 = sb;
+q.crypto_dB_cut_x = sb + finite_or_nan(fieldor(info, 'crypto_dB_cut', NaN));
+q.crypto_dB_low_x = sb + finite_or_nan(fieldor(info, 'crypto_dB_low', NaN));
+q.crypto_red_x = sb + fieldor(info, 'crypto_ref_offset', 0) + finite_or_nan(fieldor(info, 'crypto_red_cut', NaN));
 if isfield(info, 'syn_type_edges'), q.syn_type_edges = info.syn_type_edges(:)'; else, q.syn_type_edges = [NaN NaN NaN]; end
 % type A also needs min(BL2, GL2) at least this far above its floor (drawn in the
 % GL2 vs BL2 view as the corner GL2 >= floor + a, BL2 >= floor + a below the first edge)

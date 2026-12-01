@@ -16,6 +16,7 @@ R.views = {'size' 'BL3' 'size (log10 SSC rel. 1 um bead)' 'chl (BL3)'; ...
     'size' 'dEuk' 'size' 'chl minus Euk chl-size line'; ...
     'chlSSC' 'GL2GL3' 'chl:size (BL3 - size)' 'GL2:GL3'; ...      % Pro colour: Pro low in both, small Euks high (large Pro vs Euk)
     'BL3' 'BL3_AH' 'chl (BL3)' 'chl pulse shape log10(A/H)'; ...  % Pro wide-pulse cut; trigger-floor debris
+    'BL2GL3' 'PEest' 'BL2:GL3 (BL2 - GL3)' 'PE (GL2; from BL2 where GL2 saturates)'; ... % crypto: spectrum (crypto vs Euk with Syn, red cut) against PE (dim vs bright)
     'GL2' 'BL2' 'PE (GL2, green laser)' 'PE (BL2, blue laser)'; ...       % Syn type view: brightness (explains untyped)
     'BL2GL2' 'PEchl' 'BL2-GL2 (PE excitation ratio)' 'PE:chl (GL2-BL3)'}; % Syn type view: types along the ratio
 % Syn type views: Syn-bearing events coloured by type (review_frame) and the type rules drawn
@@ -28,7 +29,8 @@ R.type_views{end - 1} = 'diag'; R.type_views{end} = 'vbox';
 % fixed axis limits per channel; events outside are drawn on the panel edge
 R.lim = struct('size', [-2.6 2.8], 'BL3', [-1.3 3.2], 'GL2', [-3.5 1.7], 'GL3', [-2.5 2.8], ...
     'PEchl', [-4.4 1.8], 'BL2', [-2.5 2.3], 'FSCW', [1.0 2.8], 'dEuk', [-3 2], ...
-    'chlSSC', [-1 3], 'GL2GL3', [-2.5 1.5], 'BL3_AH', [-0.8 0.8], 'BL2GL2', [-1.0 1.1]);
+    'chlSSC', [-1 3], 'GL2GL3', [-2.5 1.5], 'BL3_AH', [-0.8 0.8], 'BL2GL2', [-1.0 1.1], ...
+    'BL2GL3', [-1.8 1.2], 'PEest', [-3.5 2.5]); % PEest: BL2-estimated PE of GL2-saturated bright cryptos runs past GL2's range (AR99 C03N01 to 2.1)
 % per-view limits that override R.lim: the Syn type view is zoomed on the Syn region
 R.view_lim = cell(size(R.views, 1), 1);
 R.view_lim{end - 1} = [-2.2 1.8; -1.7 2.3]; % GL2 vs BL2: [x; y], equal spans so type edges (y = x + e) run at 45 degrees; low enough to show dim Syn and the type-A brightness limit (floor + 2, about GL2 -1.5, BL2 -1.0)
