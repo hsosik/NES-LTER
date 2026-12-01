@@ -318,6 +318,7 @@ d2own = d2(sub2ind(size(d2), (1:size(X, 1))', comp));
 lab = mu.label(comp);
 lab(d2own > chi2inv(cfg.outlier_p, size(X, 2))) = 0;
 class(has_chl) = lab;
+comp_ev = zeros(n, 1); comp_ev(has_chl) = comp; %mixture component of each event (0 = none)
 % with the pile under-weighted in the fit, its events can fall into Syn or PE-euk
 % components; they have no PE, so they may only be Euks (cut later as the Pro tail
 % where small) or unassigned, and stay out of the catch-all
@@ -1014,7 +1015,10 @@ if any(class == 2)
     % cut by the trigger. Where the chl trigger cuts through the Syn cluster, PE-triggered
     % large particles with faint PE at the trigger limits formed a band of false Syn on
     % particle (EN617 20Jul2018A Sample(1): 2,201 of 2,269 below the chl edge) (Nov 2026)
-    if isfield(edge, 'BL3'), synpart_rule = synpart_rule & F.BL3 > edge.BL3; end
+    % Runs with no chl trigger (preserved PE runs) give no such check: there every event
+    % carries PE and the low-chl particle cloud has Syn-like PE:chl, so its upper corner
+    % passed as Syn on particle (TN368 15N24(1) PE: 160, all hand none). No class 8 there
+    if isfield(edge, 'BL3'), synpart_rule = synpart_rule & F.BL3 > edge.BL3; else, synpart_rule(:) = false; end
     synpart = ismember(class, [0 2]) & synpart_rule;
     class(synpart) = 8;
     info.trace.synpart_main = synpart; %(trace only)
@@ -1036,6 +1040,13 @@ G.valid = ~noblue & ~nogreen & ~mergedg;
 G.has_chl = has_chl; G.has_pe = has_pe; G.pe_min = pe_min; G.pile_ev = pile_ev;
 G.at_edge = false(n, 1); if isfield(edge, 'BL3'), G.at_edge = F.BL3 >= edge.BL3; end
 G.syn_size = syn_size; G.syn_PEchl = syn_PEchl;
+% PE per event for the Syn-clump test on Euk with Syn (after the catch-all): GL2, or BL2
+% scaled to GL2 (from this file's Syn) where GL2 saturates and BL2 does not
+G.pe_est = F.GL2;
+if sum(syB) >= sig.min_ref_n
+    k = satG2 & ~satch('BL2'); G.pe_est(k) = F.BL2(k) - median(F.BL2(syB) - F.GL2(syB));
+end
+G.euksyn_need_pe = sig.euksyn_need_pe;
 % Syn window: the Syn check's (centred on the Syn components) joined with the same window
 % re-centred on the checked Syn (syn_size, syn_PEchl), as the catch-all tested its Syn
 % before step 1. The check's window alone took 20k catch-all Syn below its size floor in
@@ -1206,6 +1217,37 @@ if sig.euksyn_min_syn_PE_prc > 0 && sum(class == 2) >= sig.min_ref_n
     weak = class == 5 & F.GL2 < info.euksyn_min_GL2;
     class(weak) = 1; info.n_euksyn_weak = sum(weak);
 end
+% ... and, in preserved runs (euksyn_need_pe), PE detected (has_pe: above the run's own
+% Euk autofluorescence). Euk with Syn entered by the PE-euk spill floor, which does not
+% test has_pe, can be bright Euks whose chl spillover is just above the floor (TN368
+% 15N24(1) PE: 20 large Euks, PE:chl -0.85, below the run's PE-detected cut -0.45, all
+% hand none, beside 125 hand Euks at -1.45): they are Euks (1). Not in live files, where
+% has_pe is a fixed PE:chl cut (pe_min_PEchl -2.2): bright Euks carrying one Syn's PE
+% fall below it for their high chl (EN668, EN706, EN644 summer: GL2 about one Syn's,
+% PE:chl -2.6 against the Euks' -3.1; old classes PE euk)
+info.n_euksyn_nope = 0;
+if sig.euksyn_need_pe
+    nope = class == 5 & ~has_pe;
+    class(nope) = 1; info.n_euksyn_nope = sum(nope);
+end
+% Syn clumps among Euk with Syn: PE (BL2-estimated where GL2 saturates) more than
+% euksyn_max_PE_above_syn above the main Syn cluster's GL2 mode (several Syns' worth),
+% on the Syn line (PE:chl from that PE within euksyn_clump_PEchl_tol of the Syn's) and
+% meeting the class-11 rules: Syn clump (catchall_syn_clump_class). MVCO MV418N01 CHL:
+% 199 class 5 with GL2 saturated, PE ~12 Syn by BL2 (above every Syn), chl ~12 Syn,
+% Syn-like BL2:GL3 and BL2:chl; 196 hand none. Others with that much PE stay Euk with
+% Syn (live summer files: 5-8 Syns' PE, Euk-level PE:chl -1.0 to -1.4, old-class PE euk)
+info.euksyn_max_GL2 = NaN; info.n_euksyn_clump = 0;
+if isfinite(info.euksyn_syn_mode)
+    info.euksyn_max_GL2 = info.euksyn_syn_mode + sig.euksyn_max_PE_above_syn;
+    high = class == 5 & info.rule_ref.pe_est > info.euksyn_max_GL2 & ...
+        abs(info.rule_ref.pe_est - F.BL3 - info.rule_ref.syn_PEchl) < sig.euksyn_clump_PEchl_tol;
+    if any(high)
+        Mh = class_rules(F(high, :), subset_ref(info.rule_ref, high), sig);
+        clump = false(n, 1); clump(high) = Mh(:, 12);
+        class(clump) = sig.catchall_syn_clump_class; info.n_euksyn_clump = sum(clump);
+    end
+end
 % Pro in runs without Pro settings (Nov 2026): their chl trigger cuts the Pro cluster,
 % and the part above it was left unassigned, by the Euk chl gap (flag 2: AE2426
 % 08Nov alternating Euk runs, ~30% of the neighbouring Pro runs' Pro lie above the Euk
@@ -1220,9 +1262,9 @@ end
 % Single events with very short pulses (pile_AH_below_ref_event below the reference)
 % stay unassigned (flag 3). AE2426 8-10 Nov, 460 Euk runs: Euk-run Pro / the
 % neighbouring Pro runs' Pro above the Euk-run edge, median 0.99; Euk unchanged
-info.pro_eukrun = struct('n_cand', 0, 'pile', false, 'n_pro', 0, 'stats', {[]});
+info.pro_eukrun = struct('n_cand', 0, 'pile', false, 'n_pro', 0, 'n_from_euk', 0, 'stats', {[]});
 info.pro_lower_bound = false;
-pro_eukrun_pile = false(n, 1);
+pro_eukrun_pile = false(n, 1); pro_comp_take = false;
 if ~pro_measured && sig.pro_in_euk_runs && isfield(edge, 'BL3') && any(class == 2) && ~info.edge_pile_capped
     pe_c = class == 0 & ~has_pe & F.BL3 >= edge.BL3 & F.size <= syn_size + sig.pro_eukrun_size_above & ...
         F.size >= syn_size - sig.pro_eukrun_size_below & F.chlSSC > sig.detritus_max_chlSSC & F.chlSSC < sig.pro_eukrun_max_chlSSC & ...
@@ -1239,6 +1281,7 @@ if ~pro_measured && sig.pro_in_euk_runs && isfield(edge, 'BL3') && any(class == 
             class(pe_c & ~narrow) = 7; pro_eukrun_pile = narrow;
             info.pro_eukrun.n_pro = sum(pe_c & ~narrow);
             info.pro_lower_bound = true;
+            pro_comp_take = true; %the rest of the Pro cluster, after the Euk chl:size cut (below)
         end
     end
 end
@@ -1276,6 +1319,28 @@ if sig.euk_chl_in_v2 && isfield(edge, 'BL3')
     info.euk_chl_pile_peak = ci.pile_peak; info.euk_chl_pile_ratio = ci.pile_ratio;
     info.n_euk_lowchl = ci.n_lowchl; info.n_euk_dim = ci.n_dim; info.n_euk_highpe = ci.n_highpe;
     class(euk_chl_low) = 0;
+end
+% the rest of the Pro cluster in files run without Pro settings (Nov 2026): the mixture
+% can give a Pro cluster Euk components; only their small dim part was unassigned as
+% Pro-like (euk_prolike: smaller than the Syn peak, BL3 below pro_max_BL3), so the cluster
+% was cut at those lines (AR39B 08Oct2019c Sample(63): 12,334 Pro and 4,517 Euks of the
+% same cluster at Syn size or BL3 above -0.3, same chl:size and pulses). Where a
+% component's events are now mostly Pro, its Euks within the Pro step's limits are Pro
+% too. Summer small Euks form components of their own that stay mostly Euk. After the Euk
+% chl:size cut, so the Euks it cuts stay cut (taken before it, AR79 08Nov2023(9)
+% Sample(35): 505 low-chl events near the edge became Pro and the cut's pile gate then
+% kept 1,049 more as Euk, all old-class none)
+if pro_comp_take
+    box = ~has_pe & F.BL3 >= edge.BL3 & F.size <= syn_size + sig.pro_eukrun_size_above & ...
+        F.size >= syn_size - sig.pro_eukrun_size_below & F.chlSSC > sig.detritus_max_chlSSC & ...
+        F.chlSSC < sig.pro_eukrun_max_chlSSC & ~info.trace.wide_pulse & ~pile_ev;
+    for k = unique(comp_ev(class == 7 & comp_ev > 0))'
+        mk = comp_ev == k;
+        if sum(class(mk) == 7) > sum(class(mk) == 1)
+            tk = mk & class == 1 & box;
+            class(tk) = 7; info.pro_eukrun.n_from_euk = info.pro_eukrun.n_from_euk + sum(tk);
+        end
+    end
 end
 % every class's rules, once more, for every event (classifier review step 1, Nov 2026):
 % the steps after the main rules (Syn-check rejects, PE euks, the catch-all, the Euk-with-Syn
@@ -1347,7 +1412,7 @@ end
 function G = subset_ref(G, m)
 % class_rules references for the events in mask m (per-event fields subset; numbers kept)
 f = {'valid' 'has_chl' 'has_pe' 'pile_ev' 'at_edge' 'gl3ok' 'below_trend' 'synpart_ok' 'euk_prolike' 'euk_below_gap' ...
-    'pe_euk' 'crypto_spec' 'pe_syn_rej' 'okB' 'dBc' 'pro_wide_pulse'};
+    'pe_euk' 'crypto_spec' 'pe_syn_rej' 'okB' 'dBc' 'pro_wide_pulse' 'pe_est'};
 for k = 1:numel(f), G.(f{k}) = G.(f{k})(m); end
 end
 
@@ -1491,17 +1556,17 @@ function [isp, st] = edge_pop_is_pile(F, m, e, ref, sig)
 % 0.02-0.03 and no size-chl relation; cell clusters near the edge (Syn, Pro, small
 % Euks, the AR77 branch, flag 4/5 groups after 2019) have pulses like the reference,
 % chl spread 0.07-0.4 and chl rising with size. Pile: median log A/H more than
-% pile_AH_below_ref below the reference; without pulse width (no BL3-A column),
-% chl SD below pile_max_sd_chl, more than pile_min_frac_edge within 0.1 of the edge,
+% pile_AH_below_ref below the reference, or (with or without pulse width) chl SD below
+% pile_max_sd_chl, more than pile_min_frac_edge within 0.1 of the edge,
 % and |Spearman rho(size, chl)| below pile_max_rho
 x = F.BL3(m); st = struct('n', sum(m), 'dAH', NaN, 'sd_chl', 1.4826 * mad(x, 1), 'f01', mean(x - e < 0.1), 'rho', NaN);
 if isfinite(ref) && any(isfinite(F.BL3_AH(m))), st.dAH = median(F.BL3_AH(m), 'omitnan') - ref; end
 if sum(m) >= 10, st.rho = corr(F.size(m), x, 'Type', 'Spearman'); end
-if isfinite(st.dAH)
-    isp = st.dAH < -sig.pile_AH_below_ref;
-else
-    isp = st.sd_chl < sig.pile_max_sd_chl && st.f01 > sig.pile_min_frac_edge && abs(st.rho) < sig.pile_max_rho;
-end
+% either test (Nov 2026): with pulse widths recorded only the pulse test ran, and a pile
+% with normal pulses passed as cells (AR70B 17Nov2022(53) Sample(50): 614 "Pro", all within
+% 0.07 of the edge, chl SD 0.028, rho 0.16, pulses 0.01 below the reference)
+isp = (isfinite(st.dAH) && st.dAH < -sig.pile_AH_below_ref) || ...
+    (st.sd_chl < sig.pile_max_sd_chl && st.f01 > sig.pile_min_frac_edge && abs(st.rho) < sig.pile_max_rho);
 end
 
 function r = pe_gap_ratio(x, cen, bw)

@@ -34,7 +34,8 @@ cfg.sig.peeuk_min_GL2 = 0.35;
 % real Euks then failed the Euk-vs-Syn size rule. Hand-gated Syn and Euks have
 % chl:size above ~1.0 (5th percentile); Pro has its own SD-based exception. Live 0.04
 cfg.sig.detritus_max_chlSSC = 0.6;
-cfg.sig.wrapper_min_syn_n = 20;   %assign_class_discrete: Syn needed for the run's Syn size and the wrapper steps that use it (else syn_size_default / step skipped)
+cfg.sig.wrapper_min_syn_n = 20;   %assign_class_discrete: Syn needed for the wrapper steps that use the run's Syn (else step skipped); their Syn size is v2's Syn reference (info.rule_ref.syn_size)
+cfg.sig.euksyn_need_pe = true;    %Euk with Syn needs PE above the run's Euk autofluorescence (has_pe); else Euk (TN368 15N24(1) PE: 20 bright Euks, chl spillover just above the spill floor)
 cfg.sig.detritus_max_chlSSC_pro = 0.04; %Pro only (assign_class_v2, class_rules); every other class keeps 0.6 in Pro runs too (classifier review step 3)
 % Pro brightness limit: hand-gated preserved Pro BL3 5-95% -1.42 to +0.26 (live rule
 % "dimmer than -0.3"); in CHL runs the chl trigger edge is ~ -0.45, so -0.3 left

@@ -23,7 +23,8 @@ function M = class_rules(F, G, sig)
 %  3, 4  crypto: has_chl and PE detected; passes the PE-euk test (PE above the large-Euk
 %     spillover trend, larger than Syn + peeuk_size_above_syn, chl:size above detritus,
 %     PE:chl below Syn or a crypto-type spectrum); crypto-type spectrum by the main rule
-%  5  Euk with Syn: has_chl; larger than Syn + peeuk_size_above_syn; chl:size above
+%  5  Euk with Syn: has_chl; PE detected (has_pe) where euksyn_need_pe (preserved runs);
+%     larger than Syn + peeuk_size_above_syn; chl:size above
 %     detritus; within euksyn_max_chl_below_euk of the Euk chl-size line; and either the
 %     PE-euk test with a non-crypto spectrum, or the Syn-reject route (Syn-like PE
 %     spectrum, PE:chl above the Euks' and below Syn - peeuk_PEchl_below_syn)
@@ -32,7 +33,7 @@ function M = class_rules(F, G, sig)
 %  7  Pro: pigment present or chl at the trigger edge; no PE (GL2 at or below the file's
 %     Pro ceiling, or PE not detected); chl pulse not wide; not detritus (Pro's own cut,
 %     detritus_max_chlSSC_pro, and relative to the Pro cluster)
-%  8  Syn on particle: the Syn-on-particle rule
+%  8  Syn on particle: the Syn-on-particle rule (none in runs without a chl trigger edge)
 %  10 low-chl Euk-like: the Euk rules, no PE, inside the class-10 size and chl:size box
 %  11 Syn clump: has_chl; PE detected; larger than Syn + peeuk_size_above_syn; chl:size
 %     above detritus; Syn-type BL2:GL3 (at or above the crypto cut) and PE:chl within
@@ -67,7 +68,7 @@ M(:, 4) = cr; M(:, 5) = cr;
 
 % 5 Euk with Syn
 line5 = euk_line_ok(F, G, sig);
-M(:, 6) = cell & big & notdet & line5 & ((G.pe_euk & ~G.crypto_spec) | G.pe_syn_rej);
+M(:, 6) = cell & (G.has_pe | ~G.euksyn_need_pe) & big & notdet & line5 & ((G.pe_euk & ~G.crypto_spec) | G.pe_syn_rej);
 
 % 6 Euk, PE raised by preservation
 M(:, 7) = cell & F.GL2 > G.pe_min & notdet & F.size > G.syn_size - sig.euk_min_size_below_syn;

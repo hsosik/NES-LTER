@@ -297,3 +297,24 @@ Docs only; no code changes apart from comments, so no classifier baseline.
   - already fixed in steps 1–6: the `'gmm'` preserved-split comments (code removed), `classifier_config` low-chl Euk-with-Syn comment, the v2 and `process_cruise` class and flag lists, `generate_attune_table` class 6, `crypto_mix` comments (removed);
   - fixed now: v2's class-6 comment (class 6 has its own table column, not Euk), the wrapper header's class list (6 and 11 added; no 10 in preserved runs), a stray comment in `discrete_config` after `pro_lb_max_frac_near_edge`.
 - **`DOCS.md`:** lines for `CLASSIFIER_RULES.md`, `RETIRED_RULES.md` and this review.
+
+## Step 8 results (30 Nov 2026)
+
+Fixes from examples found in the hold-out views (not in the review list above).
+
+- **Syn on particle (8) needs a chl trigger edge.** In preserved PE runs (no chl trigger) the class was the particle cloud: TN368 15N24(1) PE, 160 events, all hand none. None are assigned there now.
+- **Euk with Syn (5), preserved runs, needs detected PE** (`discrete_config` `euksyn_need_pe = true`): bright Euks whose chl spillover just cleared the PE-euk spill floor entered class 5 without PE (TN368: 20, all hand none; MV418N01 CHL: 64, 49 hand Euk) → Euk. Live runs skip it: there `has_pe` is a fixed PE:chl cut that bright Euks carrying one Syn's PE fail (a first version applied it live too: live net −1,332).
+- **Syn clumps in Euk with Syn:** class-5 events with PE more than `euksyn_max_PE_above_syn` (0.6, about 4 Syn) above the Syn GL2 mode (per-event PE estimate `rule_ref.pe_est`, from BL2 where GL2 saturates), on the Syn PE:chl line (`euksyn_clump_PEchl_tol` 0.3) and meeting the class-11 rules → Syn clump (11). MV418N01 CHL: 198 GL2-saturated events with about 12 Syns' PE. A first version unassigned every class 5 above the ceiling, losing real Euk with Syn in live EN668/EN706/EN644 runs; only Syn-line events move now.
+- **Wrapper Syn size** is v2's Syn reference (`info.rule_ref.syn_size`, local `wrapper_syn_size`) in all six places it used the median size of class 2; `wrapper_min_syn_n` still gates the steps that need the run's Syn.
+- **Pro pile test:** a population is the trigger-noise pile if its pulses are short (as before) or its chl is collapsed on the edge (chl SD below `pile_max_sd_chl`, more than `pile_min_frac_edge` within 0.1 of it, no size–chl relation). AR70B 17Nov2022(53) Sample(50): 614 "Pro" → 0.
+- **Rest of the Pro cluster** (files run without Pro settings): where a mixture component's events are mostly Pro, its Euks within the Pro step's limits become Pro. AR39B 08Oct2019c Sample(63): 4,481 Euks of the Pro cluster → Pro. It runs after the Euk chl:size cut; a first version ran before it and turned the cut's low-chl events into Pro (AR79 08Nov2023(9) Sample(35): −1,538 against old classes; EN644 22Aug2019a Sample(53) the same on a smaller scale), both now unchanged.
+- **AR39B 08Oct2019a Sample(23) Pro left as they are:** compared with preserved cast 12 (L9, 25 min earlier), hand Pro relative to Syn are size −0.35 and chl:size −0.79; the fraction above the underway edge gives 1.07–1.20× Syn against 1.08 underway, so the low-trigger Pro are real.
+
+Checks (`classifier_baseline('step9','both')` against step6, 360 live and 521 preserved runs, 0 errors; `refscore` net events toward the reference):
+
+| | changed | net | main transitions |
+|---|---|---|---|
+| live (old classes) | 8,221 | +2,718 | 8→0 2,393 (+2,120); 7→0 878 (+829); 1→7 4,722 (−70: old classes have no Pro in these runs; 4,481 are AR39B Sample(63)); 5→11 199 (−160: old PE euk) |
+| preserved (hand gates) | 43,034 | +38,573 | 8→0 38,450 (+37,148); 5→1 2,486 (+1,459); 5→11 1,111 (−13: hand none) |
+
+Preserved by run type: PE +37,802, CHL +612, pro +159. Worst runs: live −12 (HRS2303 04May2023(7) Sample(38)), preserved −81 (EN649 Feb2020 C02N03 CHL).

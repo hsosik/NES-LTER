@@ -88,7 +88,7 @@ info.n_pro_comp_euk = 0; info.pro_comp_sib = [];
 if assign_pro && ~info.pro_swap.applied && ~info.large_pro.accepted && isfinite(cfg.sig.lp_comp_min_score) ...
         && isfield(info, 'gmm') && ~isempty(info.gmm) && isfield(info, 'comp') && istable(info.comp) && isfield(info.trace, 'has_chl')
     F = info.features; mu = info.comp;
-    if sum(class == 2) >= cfg.sig.wrapper_min_syn_n, syn_size = median(F.size(class == 2)); else, syn_size = cfg.sig.syn_size_default; end
+    syn_size = wrapper_syn_size(info, cfg.sig);
     scm = cfg.sig.lp_lda(1) * mu.chlSSC + cfg.sig.lp_lda(2) * mu.GL2GL3 + cfg.sig.lp_lda(3);
     pc = find(mu.label == 1 & scm > cfg.sig.lp_comp_min_score & mu.SSC < syn_size + cfg.sig.lp_size_above_syn ...
         & mu.BL3 < cfg.sig.lp_max_BL3 & mu.chlSSC >= cfg.sig.lp_comp_min_chlSSC & mu.weight >= cfg.sig.lp_comp_min_weight);
@@ -129,7 +129,7 @@ info.n_pro_sib_after_lp = 0; info.pro_sib_after_lp = [];
 if info.large_pro.accepted && cfg.sig.lp_sib_after_large && isfinite(cfg.sig.lp_comp_sib_tol) ...
         && isfield(info, 'gmm') && ~isempty(info.gmm) && isfield(info, 'comp') && istable(info.comp) && isfield(info.trace, 'has_chl')
     F = info.features; mu = info.comp; t = cfg.sig.lp_comp_sib_tol;
-    if sum(class == 2) >= cfg.sig.wrapper_min_syn_n, syn_size = median(F.size(class == 2)); else, syn_size = cfg.sig.syn_size_default; end
+    syn_size = wrapper_syn_size(info, cfg.sig);
     hc = info.trace.has_chl; ci = zeros(size(class));
     ci(hc) = cluster(info.gmm, [F.size(hc) F.BL3(hc) F.PEchl(hc) F.GL2GL3(hc)]);
     np = accumarray(ci(hc), class(hc) == 7, [height(mu) 1]); nn = accumarray(ci(hc), 1, [height(mu) 1]);
@@ -185,7 +185,7 @@ if dc.on && isfield(info, 'gmm') && ~isempty(info.gmm) && isfield(info, 'comp') 
     core = class == 1 & F.BL3 > info.trigger_edges.BL3 + cfg.sig.euk_chl.core_above_edge & isfinite(F.chlSSC);
     if sum(core) >= cfg.sig.euk_chl.core_min_n
         pc = median(F.PEchl(core)); cc = median(F.chlSSC(core));
-        syn_size = median(F.size(class == 2)); syn_pe = median(F.PEchl(class == 2));
+        syn_size = wrapper_syn_size(info, cfg.sig); syn_pe = median(F.PEchl(class == 2));
         hc = info.trace.has_chl; ci = zeros(size(class));
         ci(hc) = cluster(info.gmm, [F.size(hc) F.BL3(hc) F.PEchl(hc) F.GL2GL3(hc)]);
         rej = info.trace.after_gmm == 2 & info.trace.after_syncheck == 0;
@@ -232,7 +232,7 @@ if ck.on && all(isfield(info.trace, {'after_pro_pe'})) && isfield(info.trigger_e
     F = info.features;
     core = class == 1 & F.BL3 > info.trigger_edges.BL3 + cfg.sig.euk_chl.core_above_edge & isfinite(F.chlSSC);
     if sum(core) >= cfg.sig.euk_chl.core_min_n
-        syn_size = median(F.size(class == 2));
+        syn_size = wrapper_syn_size(info, cfg.sig);
         % (only events now unassigned or Euk: classifier review step 3; it overwrote Syn, Pro,
         % Syn on particle, class 10 and Syn clumps before)
         m = info.trace.after_pro_pe == 3 & ismember(class, [0 1]) & F.GL2GL3 < cfg.sig.peeuk_max_GL2GL3 ...
@@ -345,7 +345,7 @@ function [class, s] = large_pro(class, info, cfg, pro_run)
 g = cfg.sig;
 s = struct('accepted', false, 'n', 0, 'method', '', 'mu', [], 'sep', NaN, 'ncand', 0, 'lda_n', 0, 'lda_median', NaN, 'lda_frac', NaN, 'n_extended', 0);
 F = info.features;
-if sum(class == 2) >= g.wrapper_min_syn_n, syn_size = median(F.size(class == 2)); else, syn_size = g.syn_size_default; end
+syn_size = wrapper_syn_size(info, g);
 % the fixed-boundary fallback (large_pro_lda; its candidates need chl:size >= lp_min_chlSSC,
 % since the boundary favours low chl:size and took detritus in EN655 C15N09): Pro runs, and CHL runs where v2 has
 % already named a Pro component (v2 judges Pro against Syn since Nov 2026 and can name
@@ -587,7 +587,7 @@ p = struct('n', sum(class == 7), 'peak_above_edge', NaN, 'frac_near_edge', NaN, 
 % Pro, frac 0.43; hand gate unusable)
 F = info.features; g = cfg.sig;
 if p.n >= g.lp_min_group_n
-    if sum(class == 2) >= g.wrapper_min_syn_n, syn_size = median(F.size(class == 2)); else, syn_size = g.syn_size_default; end
+    syn_size = wrapper_syn_size(info, g);
     b = prctile(F.BL3(class == 7), [5 95]);
     low = class == 0 & F.PEchl < g.pe_min_PEchl & F.size < syn_size + g.lp_size_above_syn ...
         & F.BL3 >= b(1) & F.BL3 <= b(2) & F.chlSSC < g.lp_min_chlSSC;
@@ -653,4 +653,14 @@ if isempty(pk), return, end
 w = pk(g(pk) < g(pk(1)) + cfg.sig.euk_af_above_mode);
 [~, b] = max(d(w));
 m = g(w(b));
+end
+
+
+function s = wrapper_syn_size(info, sig)
+% Syn size for the wrapper's steps: v2's Syn reference (info.rule_ref.syn_size: peak of
+% the checked Syn no larger than syn_ref_max_size, taken again after v2's moves), not the
+% median of class 2, which moves with a few large events named Syn (classifier review
+% step 4); syn_size_default where v2 returned no reference
+s = sig.syn_size_default;
+if isfield(info, 'rule_ref') && isfield(info.rule_ref, 'syn_size'), s = info.rule_ref.syn_size; end
 end

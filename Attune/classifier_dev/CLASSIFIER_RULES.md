@@ -1,6 +1,6 @@
-# Attune classifier rules (as of 30 Nov 2026)
+# Attune classifier rules (as of 30 Nov 2026, step 8)
 
-Each class as the code assigns it now, after classifier review steps 1–6 (`CLASSIFIER_REVIEW.md`). The README is the development log: it gives the evidence and the history of each rule. Rules that were tried and removed are in `RETIRED_RULES.md`. Setting names are `cfg.sig` fields in `classifier_config.m`; the preserved settings in `discrete/discrete_config.m` start from it and change some values.
+Each class as the code assigns it now, after classifier review steps 1–8 (`CLASSIFIER_REVIEW.md`). The README is the development log: it gives the evidence and the history of each rule. Rules that were tried and removed are in `RETIRED_RULES.md`. Setting names are `cfg.sig` fields in `classifier_config.m`; the preserved settings in `discrete/discrete_config.m` start from it and change some values.
 
 Codes, names, colours, table columns and scoring groups are in `class_scheme.m` at the Attune root.
 
@@ -121,6 +121,8 @@ Possible grazers with ingested Syn, or Syn attached: Syn-like PE spectrum, about
   - chl:size above the detritus cut.
   - Within `euksyn_max_chl_below_euk` (0.5) of the Euk chl-size line. Below that line → unassigned, flag 1 (`euksyn_low_chl_class` = 0).
 - **PE floor:** GL2 at least the `euksyn_min_syn_PE_prc` (1st) percentile of the file's Syn GL2, kept within `euksyn_min_core_sd` robust SDs of the main Syn cluster; below it → Euk (1). It applies after every route and needs `min_ref_n` Syn.
+- **PE detected (preserved runs only, `euksyn_need_pe`):** `has_pe`, PE:chl above the run's Euk autofluorescence; else → Euk (1). Bright Euks whose chl spillover just clears the PE-euk spill floor entered class 5 without it. Live files skip this: there `has_pe` is a fixed PE:chl cut that bright Euks carrying one Syn's PE fail.
+- **Syn clumps:** class 5 with PE more than `euksyn_max_PE_above_syn` (0.6, about 4 Syn) above the main Syn cluster's GL2 mode (BL2-estimated where GL2 saturates), PE:chl from that PE within `euksyn_clump_PEchl_tol` (0.3) of the Syn's, and meeting the class-11 rules → Syn clump (11). Others with that much PE stay class 5.
 - **Catch-all class 5:** chl no lower than the main-rule Euks.
 - **Type:** the Syn type of the carried Syn.
 - **Tables:** own column `Euk_with_Syn`; in neither the Euk nor the Syn totals.
@@ -153,7 +155,8 @@ Euks whose PE-channel signal is raised by preservation. The live sample nearest 
   - Not detritus: Pro's own cut `detritus_max_chlSSC_pro`, and relative to the Pro cluster.
 - **Files without Pro settings:** the chl trigger cuts the Pro cluster.
   - Candidates are unassigned events with no PE, at or above the chl edge, sized Syn − `pro_eukrun_size_below` to Syn + `pro_eukrun_size_above`, and with chl:size up to `pro_eukrun_max_chlSSC`.
-  - As a population they are Pro unless they are the trigger-noise pile (flag 3). `info.pro_lower_bound` is set; the remaining Pro-like events carry flag 4.
+  - As a population they are Pro unless they are the trigger-noise pile (flag 3): short chl pulses, or chl collapsed on the edge (chl SD below `pile_max_sd_chl`, more than `pile_min_frac_edge` within 0.1 of it, no size–chl relation). `info.pro_lower_bound` is set; the remaining Pro-like events carry flag 4.
+  - Where a mixture component's events are now mostly Pro, its Euks within the same limits become Pro too, after the per-file Euk chl:size cut (so the Euks it cuts stay cut): the Pro-like rule (smaller than the Syn peak, BL3 below `pro_max_BL3`) otherwise cuts a bright Pro cluster in two.
 - **Preserved:**
   - Pro in CHL runs too (`pro_in_chl_runs`), with `info.pro.lower_bound` where the trigger cuts the cluster.
   - Large, bright Pro: deep samples, larger than Syn (`large_pro`: a group fit on small no-PE Euks in [chl:size, GL2:GL3], with an LDA fallback).
@@ -169,6 +172,7 @@ About one Syn's pigment on a much larger particle: an aggregate, detritus, or a 
   - Larger than the core Syn by `synpart_min_size_above` and `synpart_size_sd` SDs.
   - Below the Syn chl-size trend by `synpart_below_trend`.
   - No upper size limit; exempt from the chl:size detritus cut.
+  - None in runs without a chl trigger edge (preserved PE runs), where one Syn's chl cannot be shown to be measured.
 
   Events larger than Syn and below the trend that fail these are unassigned.
 - **Type:** the Syn type.
@@ -194,7 +198,7 @@ Identity uncertain.
 
 ### 11 Syn clump
 
-- **Route:** catch-all only. Events with crypto neighbours but a Syn-type spectrum and Syn PE:chl, with PE and chl several Syns' worth (`catchall_syn_clump_class`).
+- **Routes:** the catch-all (events with crypto neighbours but a Syn-type spectrum and Syn PE:chl, with PE and chl several Syns' worth; `catchall_syn_clump_class`), and Euk with Syn with several Syns' PE on the Syn line (class 5 above).
 - **Rules:**
   - Pigment and PE present.
   - Larger than Syn + `peeuk_size_above_syn`.
@@ -236,4 +240,5 @@ The first that applies, in this order: 1, 2, 3, 5, 4. Split-Syn parts (6–9) al
 - **Euk chl:size cut:** applied by the wrapper after its Pro steps (`euk_chl_in_v2` false), without the pile gate.
 - **Off in preserved runs:** Pro in Euk runs and class 10.
 - **Syn defaults** and Syn-type positions shifted for preservation.
-- **Wrapper's Syn-size reference:** needs `wrapper_min_syn_n` (20) Syn.
+- **Wrapper's Syn size:** v2's Syn reference (`info.rule_ref.syn_size`); its steps that use the run's Syn need `wrapper_min_syn_n` (20) Syn.
+- **Euk with Syn needs detected PE** (`euksyn_need_pe`).
