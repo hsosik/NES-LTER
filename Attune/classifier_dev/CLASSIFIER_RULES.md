@@ -207,6 +207,7 @@ Identity uncertain.
   - chl:size above the detritus cut.
   - BL2:GL3 at or above the crypto cut.
   - PE:chl within `syn_PEchl_tol` of Syn.
+  - PE (GL2, BL2-estimated where GL2 saturates) at most `syn_clump_max_PE_above_syn` (1.5, about 30 Syns) above the file's Syn median GL2. Brighter events leave class 11: unassigned from the catch-all, class 5 from the Euk-with-Syn route.
 - **Type:** the Syn type.
 - **Tables:** own column `Syn_clump`; not in the Syn counts.
 

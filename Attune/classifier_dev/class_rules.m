@@ -37,7 +37,8 @@ function M = class_rules(F, G, sig)
 %  10 low-chl Euk-like: the Euk rules, no PE, inside the class-10 size and chl:size box
 %  11 Syn clump: has_chl; PE detected; larger than Syn + peeuk_size_above_syn; chl:size
 %     above detritus; Syn-type BL2:GL3 (at or above the crypto cut) and PE:chl within
-%     syn_PEchl_tol of Syn
+%     syn_PEchl_tol of Syn; PE (pe_est) no more than syn_clump_max_PE_above_syn above the
+%     file's Syn median GL2
 %
 % Nov 2026, classifier review
 
@@ -87,7 +88,11 @@ if sig.dim_euk_class
 end
 
 % 11 Syn clump
-M(:, 12) = cell & G.has_pe & big & notdet & G.okB & G.dBc >= G.crypto_dB_cut & abs(F.PEchl - G.syn_PEchl) < sig.syn_PEchl_tol;
+% PE no more than syn_clump_max_PE_above_syn above the file's Syn (Dec 2026): EN644
+% 23Aug2019f Sample(22), 16 catch-all events with crypto neighbours at ~65 Syns' PE and
+% ~100 Syns' chl, BL2:GL3 just above the crypto cut, took class 11
+M(:, 12) = cell & G.has_pe & big & notdet & G.okB & G.dBc >= G.crypto_dB_cut & abs(F.PEchl - G.syn_PEchl) < sig.syn_PEchl_tol & ...
+    ~(G.pe_est > G.syn_GL2 + sig.syn_clump_max_PE_above_syn);
 end
 
 

@@ -357,3 +357,9 @@ Left as they are:
 
 - **AR39B C12N08_lower_thresh**: 574 hand Syn in a compact cluster on the chl trigger edge (chl −1.24, edge −1.37) with PE about 20 times below the main Syn, on the Syn spectrum. PE:chl 0.87 (Syn window high 0.60) and PE below the Syn PE floor; mixture component named none. Lowered-trigger run; loosening the Syn check would let the PE-trigger pile and Syn-pigment particles in elsewhere.
 - **AT46 C17N02** (class 6 accepted): class 6 (266) covers one band at PE:chl about −0.9 that the hand gates split into HighP_Euk (122 in class 6) and LowP_Euk (44), leaving the dim end (99) none. Hand HighP elsewhere: none 77, bright crypto 52 (GL2 saturated, PE from BL2), Euk with Syn 13.
+
+## Step 12 results (1 Dec 2026)
+
+**Syn clump PE cap** (`syn_clump_max_PE_above_syn` 1.5, class_rules): class 11 PE (`pe_est`) at most 1.5 log10 (about 30 Syns) above the file's Syn median GL2 (`rule_ref.syn_GL2`). Live EN644 23Aug2019f Sample(22): 16 catch-all events with crypto neighbours, 1.78 above the Syn median in PE (about 60 Syns) and about 100 Syns in chl, BL2:GL3 −0.23 just above the crypto cut (−0.31), were class 11; now unassigned. MV418N01, where class 11 was written: 205 clumps, at most 1.29 above the Syn median, unchanged (a 1.3 cap left a margin of 0.01).
+
+Baselines against the code before the cap (`gl3`, HEAD 8337445 after the GL3 bead change; `step12` with the cap; 360 live and 521 preserved runs, 0 errors): only class 11 changes. Live 111 runs, 374 events, net +173 against the old classes: 11→0 249 (old PE euk 183, none 66), 11→5 125 (old PE euk 107, none 18). Preserved 55 runs, 230 events, net +76 against the hand classes: 11→0 77 (hand none 75), 11→5 153 (hand none 147). No run worse; at most 7 to 19 events per run.

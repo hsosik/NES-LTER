@@ -1059,6 +1059,7 @@ if sum(syB) >= sig.min_ref_n
     k = satG2 & ~satch('BL2'); G.pe_est(k) = F.BL2(k) - median(F.BL2(syB) - F.GL2(syB));
 end
 G.satG2 = satG2; %GL2-saturated (the preserved wrapper's kept cryptos)
+G.syn_GL2 = NaN; if sum(class == 2) >= sig.min_ref_n, G.syn_GL2 = median(F.GL2(class == 2)); end %Syn PE, for the Syn-clump PE cap
 G.euksyn_need_pe = sig.euksyn_need_pe;
 % Syn window: the Syn check's (centred on the Syn components) joined with the same window
 % re-centred on the checked Syn (syn_size, syn_PEchl), as the catch-all tested its Syn
