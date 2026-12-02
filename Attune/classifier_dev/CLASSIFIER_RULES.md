@@ -109,6 +109,7 @@ Events with no class. Some carry a flag (below).
   5. **No usable spectrum:** by PE.
 - **With fewer Syn than `min_ref_n`:** 3 below `crypto_min_PE_above_syn` Syn equivalents of PE, else 4.
 - **Catch-all cryptos:** need a crypto-type spectrum (`catchall_crypto_spectrum`), then take 3 or 4 by the same rules, not their neighbours' label.
+  - **Margin:** catch-all events with crypto neighbours less than `catchall_crypto_margin` (0.1 log10) above the crypto cut in BL2:GL3 count as crypto-type for both the crypto spectrum and the PE-euk test, if they have PE above the large-Euk spillover trend, pigment, size above Syn + `peeuk_size_above_syn` and chl:size above the detritus cut, and are not pile events. If they then meet the crypto rules they are 3 or 4, not Syn clumps (crypto clouds that straddle the cut). They are marked in `rule_ref` so the final check and the preserved wrapper keep them.
 - **Preserved:** the wrapper keeps crypto-named component events that v2's event test dropped when their PE:chl is `cryptokeep.PEchl_above_euk` above the Euks: dim or bright by v2's per-event PE estimate (`rule_ref.pe_est`, from BL2 where GL2 saturates), and bright if GL2 saturates. It also takes a compact rejected low-PE group as dim crypto (`dimcrypto`).
 - **Tables:** own columns `Crypto_dim` and `Crypto_bright`. Scoring pools 3, 4 and 5 as PE euk (the hand gates have only that group).
 
@@ -200,7 +201,7 @@ Identity uncertain.
 
 ### 11 Syn clump
 
-- **Routes:** the catch-all (events with crypto neighbours but a Syn-type spectrum and Syn PE:chl, with PE and chl several Syns' worth; `catchall_syn_clump_class`), and Euk with Syn with several Syns' PE on the Syn line (class 5 above).
+- **Routes:** the catch-all (events with crypto neighbours, more than `catchall_crypto_margin` above the crypto cut, with a Syn-type spectrum and Syn PE:chl, with PE and chl several Syns' worth; `catchall_syn_clump_class`), and Euk with Syn with several Syns' PE on the Syn line (class 5 above).
 - **Rules:**
   - Pigment and PE present.
   - Larger than Syn + `peeuk_size_above_syn`.

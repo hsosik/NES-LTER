@@ -1076,6 +1076,7 @@ if sig.euksyn_low_chl_class == 8 && isfield(info.trace, 'euksyn_lowchl'), G.synp
 G.euk_prolike = euk_prolike; G.euk_below_gap = euk_below_gap;
 if exist('euk_cut', 'var'), G.euk_cut = euk_cut; else, G.euk_cut = sig.detritus_max_chlSSC; end
 G.pe_euk = pe_euk; G.crypto_spec = crypto_spec; G.pe_syn_rej = pe_syn_rej;
+G.pe_big = pe_big; %PE above the large-Euk spillover trend (the PE-euk test's PE part; catch-all crypto margin)
 G.euk_line = euk_line5; %the class-5 low-chl test's line, for class_rules
 if isempty(G.euk_line) && sum(class == 1) >= sig.min_ref_n, G.euk_line = robustfit(F.size(class == 1), F.BL3(class == 1)); end
 G.okB = okB; G.crypto_dB_cut = info.crypto_dB_cut;
@@ -1105,7 +1106,7 @@ end
 if ~isfield(info.trace, 'euksyn_lowchl'), info.trace.euksyn_lowchl = false(n, 1); end
 left = class == 0 & (cell_pe | cell_chl) & ~euk_below_gap & ~pile_ev & ~(info.trace.euksyn_lowchl & sig.euksyn_low_chl_class == 0);
 refset = ismember(class, [1 2 3 4 5 6 7 8]);
-info.n_catchall = 0; info.n_catchall_syn_clump = 0;
+info.n_catchall = 0; info.n_catchall_syn_clump = 0; info.n_catchall_crypto_margin = 0;
 info.trace.catchall_syn_proposed = false(n, 1); %events the catch-all proposed as Syn, kept or not (pe_syn_trim)
 if any(left) && sum(refset) >= sig.min_ref_n
     Z = [F.size F.BL3 F.GL2 F.BL2 F.GL3];
@@ -1135,6 +1136,26 @@ if any(left) && sum(refset) >= sig.min_ref_n
     clumpz = false(size(nl));
     if sig.catchall_crypto_spectrum && any(nl == 3 | nl == 4)
         clumpz = (nl == 3 | nl == 4) & ~Mz(:, 4) & Mz(:, 12);
+        % ... except just above the crypto cut (within catchall_crypto_margin in BL2:GL3, Dec
+        % 2026): there the crypto cloud reaches over the cut, and events with crypto neighbours
+        % that pass the PE-euk test with the margin standing in for the crypto spectrum are
+        % cryptos (crypto_spec and pe_euk are set, so the final rule check and the preserved
+        % wrapper agree). AR70B 17Nov2022(40) Sample(37): bright cryptos up to 0.03 below the
+        % cut, 14 class 11 within 0.05 above it, same size, chl and PE; crypto PE:chl (-0.45)
+        % near the Syn's (-0.08), so the clump rule took them
+        if sig.catchall_crypto_margin > 0
+            Gz = subset_ref(G, left); dzc = Gz.dBc - G.crypto_dB_cut;
+            nearz = (nl == 3 | nl == 4) & ~Mz(:, 4) & Gz.okB & dzc >= 0 & dzc < sig.catchall_crypto_margin & ...
+                Gz.pe_big & Gz.has_chl & ~Gz.pile_ev & fz.size > G.syn_size + sig.peeuk_size_above_syn & fz.chlSSC > sig.detritus_max_chlSSC;
+            if any(nearz)
+                Gz.crypto_spec(nearz) = true; Gz.pe_euk(nearz) = true; Mn = class_rules(fz, Gz, sig);
+                nearz = nearz & Mn(:, 4);
+                il = find(left(:)); k = il(nearz);
+                G.crypto_spec(k) = true; G.pe_euk(k) = true; info.rule_ref.crypto_spec(k) = true; info.rule_ref.pe_euk(k) = true;
+                Mz(nearz, 4:5) = true; clumpz(nearz) = false;
+            end
+            info.n_catchall_crypto_margin = sum(nearz);
+        end
         % catch-all cryptos take dim/bright by the same rule as the main cryptos
         % (spectral split), not their neighbours' label: red-shifted
         % BL2:GL3 = 3, else 4; without a usable spectrum, GL2-saturated = 4, otherwise
@@ -1426,7 +1447,7 @@ end
 function G = subset_ref(G, m)
 % class_rules references for the events in mask m (per-event fields subset; numbers kept)
 f = {'valid' 'has_chl' 'has_pe' 'pile_ev' 'at_edge' 'gl3ok' 'below_trend' 'synpart_ok' 'euk_prolike' 'euk_below_gap' ...
-    'pe_euk' 'crypto_spec' 'pe_syn_rej' 'okB' 'dBc' 'pro_wide_pulse' 'pe_est' 'satG2'};
+    'pe_euk' 'crypto_spec' 'pe_syn_rej' 'okB' 'dBc' 'pro_wide_pulse' 'pe_est' 'satG2' 'pe_big'};
 for k = 1:numel(f), G.(f{k}) = G.(f{k})(m); end
 end
 
