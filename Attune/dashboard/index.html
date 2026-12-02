@@ -48,6 +48,7 @@
     <h2>Underway</h2>
     <label>x axis <select id="uwX"><option value="time">time</option><option value="lat">latitude</option><option value="lon">longitude</option></select></label>
     <label>smoothing <select id="uwSmooth"><option value="1">none</option><option value="5">5 files</option><option value="11">11 files</option><option value="25">25 files</option></select></label>
+    <label title="Drive letter of \\sosiknas1\Lab_data on this computer, used for copied review links">NAS drive <input id="nasDrive" maxlength="1" size="2" value="Z">:</label>
   </section>
   <section id="ctl-discrete" class="tabctl" hidden>
     <h2>Discrete</h2>
@@ -90,7 +91,7 @@
   <section id="tab-underway" class="tab">
     <div id="uwSeries" class="plot tall"></div>
     <div id="uwMap" class="plot"></div>
-    <p class="note">Zoom the series to show that stretch on the map (double-click to reset).</p>
+    <p class="note">Zoom the series to show that stretch on the map (double-click to reset). Right-click a point to open that file in the class review page.</p>
   </section>
   <section id="tab-discrete" class="tab" hidden>
     <div class="grid2">

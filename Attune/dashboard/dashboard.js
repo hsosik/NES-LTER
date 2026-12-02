@@ -197,10 +197,54 @@ function drawUnderway() {
       else return
       drawUnderwayMap()
     })
+    el.on('plotly_hover', ev => { S.hoverFile = ev.points[0].text })
+    el.on('plotly_unhover', () => { S.hoverFile = null })
+    el.addEventListener('contextmenu', ev => {
+      if (!S.hoverFile) return
+      ev.preventDefault()
+      reviewMenu(S.hoverFile, ev.clientX, ev.clientY)
+    })
     el._bound = true
   }
   drawUnderwayMap()
 }
+
+// ---------- right-click: open a file's class review frame ----------
+const nasDrive = () => ($('nasDrive').value.trim().toUpperCase().match(/^[A-Z]$/) || ['Z'])[0]
+const reviewChecked = {} // folder -> Promise<boolean>: does the cruise have a review page?
+function reviewMenu(file, x, y) {
+  closeMenu()
+  const e = S.exports.find(e => e.cruise === S.cruise && e.sample === 'underway')
+  if (!e) return
+  const rel = `${e.folder}/bead_calibrated/review/index.html`
+  const hash = '#f=' + encodeURIComponent(file)
+  const httpUrl = new URL(rel, ROOT).href + hash
+  const fileUrl = `file:///${nasDrive()}:/Attune/cruise_data/${rel}${hash}`
+  const m = document.createElement('div')
+  m.id = 'ctxmenu'
+  m.innerHTML = '<div class="hd"></div><button data-a="open" disabled>Open class view (checking…)</button><button data-a="copy">Copy ' + nasDrive() + ': link</button><div class="msg" hidden></div>'
+  m.querySelector('.hd').textContent = file
+  document.body.appendChild(m)
+  const r = m.getBoundingClientRect()
+  m.style.left = Math.min(x, innerWidth - r.width - 4) + 'px'
+  m.style.top = Math.min(y, innerHeight - r.height - 4) + 'px'
+  const open = m.querySelector('[data-a=open]'), msg = m.querySelector('.msg')
+  reviewChecked[e.folder] ??= fetch(new URL(rel, ROOT), { method: 'HEAD', cache: 'no-cache' }).then(r => r.ok, () => false)
+  reviewChecked[e.folder].then(ok => {
+    open.disabled = !ok
+    open.textContent = ok ? 'Open class view' : 'Open class view (no review page for this cruise)'
+  })
+  open.onclick = () => { window.open(httpUrl, '_blank'); closeMenu() }
+  m.querySelector('[data-a=copy]').onclick = async () => {
+    msg.hidden = false
+    try { await navigator.clipboard.writeText(fileUrl); msg.textContent = 'copied: paste into the address bar'; setTimeout(closeMenu, 1500) }
+    catch { msg.textContent = fileUrl; msg.style.userSelect = 'all' } // no clipboard access: show it to copy by hand
+  }
+}
+function closeMenu() { const m = $('ctxmenu'); if (m) m.remove() }
+document.addEventListener('mousedown', ev => { if (!ev.target.closest('#ctxmenu')) closeMenu() })
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape') closeMenu() })
+addEventListener('scroll', closeMenu, true)
 function drawUnderwayMap() {
   const map = $('uwMap'), s = series()[0]
   if (!S.uw || !s) { Plotly.purge(map); return }
@@ -455,6 +499,8 @@ async function init() {
     redraw()
   })
   $('cruise').onchange = e => selectCruise(e.target.value)
+  try { const d = localStorage.getItem('nas_drive'); if (d) $('nasDrive').value = d } catch { }
+  $('nasDrive').addEventListener('change', () => { $('nasDrive').value = nasDrive(); try { localStorage.setItem('nas_drive', nasDrive()) } catch { } })
   try {
     const idx = await fetch(INDEX, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(r.status + ' ' + INDEX); return r.json() })
     S.exports = [].concat(idx.exports || [])
