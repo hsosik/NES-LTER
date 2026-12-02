@@ -275,6 +275,13 @@ s = struct('accepted', false, 'n', 0, 'n_other_euk', 0, 'n_stained', 0);
 cand = class == 1 & F.BL3 < g.max_BL3 & chlSSC < g.max_chlSSC & dS < -g.min_below_sybr;
 s.n = sum(cand); s.n_other_euk = sum(class == 1 & ~cand); s.n_stained = sum(cand & stain > g.min_stain);
 if s.n < g.min_n || s.n_stained < g.min_ratio * s.n_other_euk || s.n_stained < g.min_frac_stained * s.n, s.n = 0; return, end
+% Once on, only the stained candidates are Pro (EN688 C10N19: 633 candidates, a tail of
+% 234 toward the BL1 floor, stain median -0.67, none hand Pro, 114 in the hand bacteria
+% gate); the unstained ones are left unassigned, not Euk (Dec 2026)
+s.n_unstained = 0;
+if g.stained_only
+    un = cand & stain <= g.min_stain; class(un) = 0; cand = cand & ~un; s.n_unstained = sum(un);
+end
 class(cand) = 7;
 s.accepted = true;
 end

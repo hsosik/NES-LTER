@@ -149,6 +149,7 @@ cfg.hbac.lp.min_n = 200;           %applied if at least this many ...
 cfg.hbac.lp.min_ratio = 1.5;       %... and this many times the run's other Euks (was 2; counting stained ones only since Dec 2026: EN720 C08N09 at 1.96) ...
 cfg.hbac.lp.min_frac_stained = 0.5; %... with at least this fraction of all candidates stained (min_n counts all)
 cfg.hbac.lp.min_stain = -0.5;     %... stained: BL1 - SSC above this (median of the candidates in hand-Pro runs -0.11 to +0.25, unstained particle runs -0.60 to -0.84)
+cfg.hbac.lp.stained_only = true;   %once on, only candidates stained above min_stain become Pro; the rest are unassigned (EN688 C10N19 tail; Dec 2026)
 cfg.hbac.pro_max_SSC = -1.45;    %chl excess without Syn PE: Pro at or below this SSC, Euk above
 cfg.hbac.pro_below_sybr = 0.3;   %Pro: PE:chl at least this below the stained bacteria's (no PE); the rest may be bacteria. Review step 3, 132 held-out SYBR runs: removes 9,834 events from Pro, 2 hand Pro (hand Pro 0.41-0.85 below)
 cfg.hbac.pro_min_above_bl1_edge = 0.3; %Pro: BL1 at least this above the BL1 trigger edge (trigger-floor events have inflated BL3 - BL1; EN727 C11N14)
