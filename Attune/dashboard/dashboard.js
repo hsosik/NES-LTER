@@ -1,0 +1,467 @@
+// Attune cruise results dashboard. Reads the per-cruise exports written by
+// dashboard_export.m (samples.parquet, sizehist.parquet, meta.json) through the
+// index cruises.json (dashboard_index.m). Page lives in <root>/dashboard/; export
+// paths in the index are relative to <root>. Dec 2026.
+import { parquetRead } from 'https://cdn.jsdelivr.net/npm/hyparquet@1.32.0/src/index.js'
+
+const $ = id => document.getElementById(id)
+const INDEX = new URL(new URLSearchParams(location.search).get('index') || 'cruises.json', location.href)
+const ROOT = new URL('../', INDEX)
+const RUNS = ['CHL', 'PE', 'pro', 'hbac']
+const DEFAULT_GROUPS = ['c1', 'c2', 'c7']
+
+const S = { exports: [], cruise: null, uw: null, pr: null, groups: [], tab: 'underway', hist: {}, uwRange: null }
+
+// ---------- data loading ----------
+async function readParquet(url, columns) {
+  const res = await fetch(url)
+  if (!res.ok) throw new Error(`${res.status} ${url}`)
+  const file = await res.arrayBuffer()
+  const chunks = {}
+  await parquetRead({ file, columns, onChunk: c => { (chunks[c.columnName] ||= []).push(c) } })
+  const out = {}
+  for (const [name, list] of Object.entries(chunks)) {
+    list.sort((a, b) => a.rowStart - b.rowStart)
+    const arr = []
+    for (const c of list) for (const v of c.columnData) arr.push(norm(v))
+    out[name] = arr
+  }
+  return out
+}
+function norm(v) {
+  if (v instanceof Date) return v.getTime()
+  if (typeof v === 'bigint') return Number(v)
+  return v
+}
+function toRows(cols) {
+  const names = Object.keys(cols), n = names.length ? cols[names[0]].length : 0
+  const rows = new Array(n)
+  for (let i = 0; i < n; i++) { const r = {}; for (const k of names) r[k] = cols[k][i]; rows[i] = r }
+  return rows
+}
+async function loadExport(e) {
+  const base = new URL(e.path.replace(/\/?$/, '/'), ROOT)
+  const meta = await fetch(new URL('meta.json', base)).then(r => r.json())
+  const rows = toRows(await readParquet(new URL('samples.parquet', base)))
+  for (const r of rows) {
+    r.t_mid = (r.t_start + r.t_stop) / 2
+    if (r.date_sampled == null || Number.isNaN(r.date_sampled)) r.date_sampled = r.t_start
+    r.lb = r.pro_lower_bound === 1 || (r.sample === 'underway' && r.pro_measured === 0)
+  }
+  rows.sort((a, b) => a.t_mid - b.t_mid)
+  return { meta, rows, base }
+}
+async function loadHist(which) {
+  const key = S.cruise + '|' + which
+  if (S.hist[key]) return S.hist[key]
+  const d = which === 'underway' ? S.uw : S.pr
+  setStatus('loading size distributions…')
+  const c = await readParquet(new URL('sizehist.parquet', d.base))
+  const byGroup = {}
+  const nb = d.meta.bin_edges_log10_um3.length - 1
+  for (let i = 0; i < c.id.length; i++) {
+    const g = c.group[i]; const m = (byGroup[g] ||= new Map())
+    let a = m.get(c.id[i]); if (!a) { a = new Float64Array(nb); m.set(c.id[i], a) }
+    a[c.bin[i]] += c.count[i]
+  }
+  setStatus('')
+  return (S.hist[key] = byGroup)
+}
+
+// ---------- values ----------
+const measureLabel = () => ({ n: 'cells per ml', bv: 'µm³ per ml', pc: 'µg C per L' })[$('measure').value]
+function value(r, gids) {
+  const m = $('measure').value
+  let s = 0
+  for (const g of gids) { const v = r[`${m}_${g}`]; if (v == null || Number.isNaN(v)) return NaN; s += v }
+  if (!(r.vol_ml > 0)) return NaN
+  return m === 'pc' ? s / r.vol_ml / 1000 : s / r.vol_ml
+}
+function pooled(rows, gids) { // sum over files / summed volume
+  const m = $('measure').value
+  let s = 0, v = 0
+  for (const r of rows) {
+    let x = 0, ok = true
+    for (const g of gids) { const y = r[`${m}_${g}`]; if (y == null || Number.isNaN(y)) ok = false; else x += y }
+    if (ok && r.vol_ml > 0) { s += x; v += r.vol_ml }
+  }
+  if (!v) return NaN
+  return m === 'pc' ? s / v / 1000 : s / v
+}
+const keep = r => !(($('dropExcluded').checked && r.review_status === 'exclude') ||
+  ($('dropQC').checked && r.sample === 'underway' && r.qc_flag === 0) || (r.export_error && r.export_error !== ''))
+const hasPro = s => s.gids.some(g => g === 'c7' || g.startsWith('c7_'))
+const groupById = id => S.groups.find(g => g.id === id)
+
+function series() {
+  const ticked = [...document.querySelectorAll('#groups input:checked')].map(i => i.value)
+  if (!ticked.length) return []
+  if ($('sumGroups').checked && ticked.length > 1)
+    return [{ id: ticked.join('+'), label: ticked.map(g => groupById(g).label).join(' + '), gids: ticked, colour: groupById(ticked[0]).colour }]
+  return ticked.map(g => ({ id: g, label: groupById(g).label, gids: [g], colour: groupById(g).colour }))
+}
+
+// discrete samples: one entry per bottle (sample label + size fraction) with its runs
+function bottles() {
+  if (!S.pr) return []
+  const m = new Map()
+  for (const r of S.pr.rows) {
+    if (!keep(r)) continue
+    const k = r.sample_label + '|' + (r.sizefrac || '')
+    let b = m.get(k)
+    if (!b) m.set(k, b = { key: k, label: r.sample_label + (r.sizefrac ? ' ' + r.sizefrac : ''), cast: r.cast, niskin: r.niskin,
+      depth: r.depth_m, lat: r.lat, lon: r.lon, date: r.date_sampled, station: r.station, runs: {} })
+    const cur = b.runs[r.runtype]
+    if (!cur || r.repeat > cur.repeat) b.runs[r.runtype] = r // last repeat
+  }
+  return [...m.values()].sort((a, b) => a.cast - b.cast || a.depth - b.depth)
+}
+// which run reports a group (as preserved_table): Syn-bearing PE else CHL; Euk-like CHL else PE;
+// Pro pro run, else CHL (a lower bound when flagged); bacteria SYBR
+function bestRun(b, gids) {
+  const cls = gids.map(g => groupById(g)?.class ?? 0)
+  const R = b.runs
+  if (cls.some(c => c === 9)) return R.hbac
+  if (cls.some(c => c === 7)) return R.pro || R.CHL
+  if (cls.every(c => [2, 8, 11].includes(c))) return R.PE || R.CHL
+  return R.CHL || R.PE
+}
+const runFor = (b, gids, choice) => choice === 'best' ? bestRun(b, gids) : b.runs[choice]
+
+// ---------- plotting helpers ----------
+function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim() }
+function baseLayout(extra = {}) {
+  const ink = css('--ink'), grid = css('--grid')
+  const ax = { gridcolor: grid, zerolinecolor: grid, linecolor: css('--line'), automargin: true }
+  return Object.assign({ paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { color: ink, size: 12 },
+    margin: { l: 60, r: 20, t: 30, b: 45 }, legend: { orientation: 'h', y: -0.18 }, hovermode: 'closest',
+    xaxis: { ...ax, ...(extra.xaxis || {}) }, yaxis: { ...ax, ...(extra.yaxis || {}) } },
+    Object.fromEntries(Object.entries(extra).filter(([k]) => k !== 'xaxis' && k !== 'yaxis')))
+}
+const cfg = { responsive: true, displaylogo: false }
+function geoLayout(lat, lon) {
+  const f = a => a.filter(Number.isFinite)
+  const la = f(lat), lo = f(lon)
+  const pad = 0.4
+  const lr = la.length ? [Math.min(...la) - pad, Math.max(...la) + pad] : [38, 44]
+  const or = lo.length ? [Math.min(...lo) - pad, Math.max(...lo) + pad] : [-72, -68]
+  return { projection: { type: 'mercator' }, resolution: 50, lataxis: { range: lr }, lonaxis: { range: or },
+    showland: true, landcolor: css('--grid'), showocean: true, oceancolor: css('--panel'), coastlinecolor: css('--muted'),
+    showcountries: false, bgcolor: 'rgba(0,0,0,0)' }
+}
+const log10 = x => x > 0 ? Math.log10(x) : NaN
+function runningMedian(y, w) {
+  if (w <= 1) return y
+  const h = Math.floor(w / 2), out = new Array(y.length)
+  for (let i = 0; i < y.length; i++) {
+    const a = y.slice(Math.max(0, i - h), i + h + 1).filter(Number.isFinite).sort((p, q) => p - q)
+    out[i] = a.length ? a[Math.floor(a.length / 2)] : NaN
+  }
+  return out
+}
+const fmt = x => !Number.isFinite(x) ? '' : Math.abs(x) >= 1000 ? x.toExponential(2) : x.toPrecision(3)
+const fmtDate = t => new Date(t).toISOString().slice(0, 16).replace('T', ' ')
+function empty(el, msg) { Plotly.react(el, [], baseLayout({ annotations: [{ text: msg, showarrow: false, xref: 'paper', yref: 'paper', x: .5, y: .5, font: { color: css('--muted') } }], xaxis: { visible: false }, yaxis: { visible: false } }), cfg) }
+
+// ---------- underway ----------
+function drawUnderway() {
+  const el = $('uwSeries'), map = $('uwMap')
+  if (!S.uw) { empty(el, 'no underway export for this cruise'); Plotly.purge(map); return }
+  const rows = S.uw.rows.filter(keep), xs = $('uwX').value, w = +$('uwSmooth').value
+  const xv = r => xs === 'time' ? new Date(r.t_mid) : xs === 'lat' ? r.lat : r.lon
+  const traces = []
+  for (const s of series()) {
+    const y = runningMedian(rows.map(r => value(r, s.gids)), w)
+    const split = hasPro(s) && $('markLB').checked
+    const parts = split ? [[false, 'circle'], [true, 'circle-open']] : [[null, 'circle']]
+    for (const [lb, sym] of parts) {
+      const idx = rows.map((r, i) => i).filter(i => lb === null || rows[i].lb === lb)
+      if (!idx.length) continue
+      traces.push({ type: 'scattergl', mode: xs === 'time' ? 'lines+markers' : 'markers', name: s.label + (lb ? ' (lower bound)' : ''),
+        x: idx.map(i => xv(rows[i])), y: idx.map(i => y[i]), text: idx.map(i => rows[i].file),
+        marker: { color: s.colour, size: 4, symbol: sym }, line: { color: s.colour, width: 1 },
+        hovertemplate: '%{text}<br>%{y:.3s}<extra>' + s.label + '</extra>' })
+    }
+  }
+  if (!traces.length) { empty(el, 'tick one or more groups'); return }
+  const lay = baseLayout({ yaxis: { type: $('logy').checked ? 'log' : 'linear', title: { text: measureLabel() } },
+    xaxis: { title: { text: { time: 'time (UTC)', lat: 'latitude', lon: 'longitude' }[xs] } }, title: { text: `${S.cruise} underway`, font: { size: 13 } } })
+  Plotly.react(el, traces, lay, cfg)
+  if (!el._bound) {
+    el.on('plotly_relayout', ev => {
+      if (ev['xaxis.range[0]'] !== undefined) S.uwRange = [ev['xaxis.range[0]'], ev['xaxis.range[1]']]
+      else if (ev['xaxis.autorange']) S.uwRange = null
+      else return
+      drawUnderwayMap()
+    })
+    el._bound = true
+  }
+  drawUnderwayMap()
+}
+function drawUnderwayMap() {
+  const map = $('uwMap'), s = series()[0]
+  if (!S.uw || !s) { Plotly.purge(map); return }
+  let rows = S.uw.rows.filter(keep).filter(r => Number.isFinite(r.lat))
+  const all = rows
+  if (S.uwRange) {
+    const xs = $('uwX').value
+    const lo = xs === 'time' ? new Date(S.uwRange[0]).getTime() : +S.uwRange[0], hi = xs === 'time' ? new Date(S.uwRange[1]).getTime() : +S.uwRange[1]
+    const xv = r => xs === 'time' ? r.t_mid : xs === 'lat' ? r.lat : r.lon
+    rows = rows.filter(r => xv(r) >= lo && xv(r) <= hi)
+  }
+  const z = rows.map(r => value(r, s.gids)), logc = $('logy').checked
+  const traces = [
+    { type: 'scattergeo', mode: 'lines', lat: all.map(r => r.lat), lon: all.map(r => r.lon), line: { color: css('--line'), width: 1 }, hoverinfo: 'skip', showlegend: false },
+    { type: 'scattergeo', mode: 'markers', lat: rows.map(r => r.lat), lon: rows.map(r => r.lon),
+      text: rows.map((r, i) => `${fmtDate(r.t_mid)}<br>${fmt(z[i])} ${measureLabel()}`),
+      marker: { size: 6, color: z.map(v => logc ? log10(v) : v), colorscale: 'Viridis', showscale: true,
+        colorbar: { title: { text: (logc ? 'log10 ' : '') + s.label, side: 'right' }, thickness: 12 } },
+      hovertemplate: '%{text}<extra></extra>', showlegend: false }]
+  Plotly.react(map, traces, baseLayout({ geo: geoLayout(all.map(r => r.lat), all.map(r => r.lon)), margin: { l: 0, r: 0, t: 30, b: 0 },
+    title: { text: `map: ${s.label}` + (S.uwRange ? ' (zoomed stretch)' : ''), font: { size: 13 } } }), cfg)
+}
+
+// ---------- discrete ----------
+function drawDiscrete() {
+  const sec = $('dSection'), map = $('dMap'), prof = $('dProfiles')
+  const B = bottles()
+  if (!B.length) { empty(sec, 'no preserved export for this cruise'); Plotly.purge(map); Plotly.purge(prof); return }
+  const ser = series(); fillColorGroup(ser)
+  const s = ser.find(x => x.id === $('dColorGroup').value) || ser[0]
+  if (!s) { empty(sec, 'tick one or more groups'); return }
+  const choice = $('dRun').value, xs = $('dX').value, logc = $('logy').checked
+  const pts = B.map(b => { const r = runFor(b, s.gids, choice); return { b, r, v: r ? value(r, s.gids) : NaN } }).filter(p => p.r)
+  const xv = p => xs === 'time' ? new Date(p.b.date) : xs === 'lat' ? p.b.lat : xs === 'lon' ? p.b.lon : p.b.cast
+  const lbs = p => hasPro(s) && p.r.lb && $('markLB').checked
+  Plotly.react(sec, [{ type: 'scatter', mode: 'markers', x: pts.map(xv), y: pts.map(p => p.b.depth),
+    text: pts.map(p => `${p.b.label} ${fmt(p.b.depth)} m<br>${p.r.runtype}: ${fmt(p.v)} ${measureLabel()}${lbs(p) ? ' (lower bound)' : ''}`),
+    marker: { size: 10, symbol: pts.map(p => lbs(p) ? 'circle-open' : 'circle'), color: pts.map(p => logc ? log10(p.v) : p.v), colorscale: 'Viridis', showscale: true,
+      line: { width: 0.5, color: css('--line') }, colorbar: { title: { text: (logc ? 'log10 ' : '') + measureLabel(), side: 'right' }, thickness: 12 } },
+    hovertemplate: '%{text}<extra></extra>' }],
+    baseLayout({ title: { text: `${s.label}: section (${choice === 'best' ? 'run per group' : choice + ' runs'})`, font: { size: 13 } },
+      yaxis: { autorange: 'reversed', title: { text: 'depth (m)' } }, xaxis: { title: { text: { time: 'time sampled', lat: 'latitude', lon: 'longitude', cast: 'cast' }[xs] } } }), cfg)
+  // stations
+  const casts = [...new Map(B.map(b => [b.cast, b])).values()].filter(b => Number.isFinite(b.lat))
+  Plotly.react(map, [{ type: 'scattergeo', mode: 'markers+text', lat: casts.map(b => b.lat), lon: casts.map(b => b.lon),
+    text: casts.map(b => 'C' + b.cast), textposition: 'top right', textfont: { size: 10, color: css('--ink') },
+    customdata: casts.map(b => `cast ${b.cast} ${b.station || ''}<br>${fmtDate(b.date)}`),
+    marker: { size: 7, color: css('--accent') }, hovertemplate: '%{customdata}<extra></extra>' }],
+    baseLayout({ geo: geoLayout(casts.map(b => b.lat), casts.map(b => b.lon)), margin: { l: 0, r: 0, t: 30, b: 0 }, title: { text: 'casts', font: { size: 13 } } }), cfg)
+  // profiles, one line per cast
+  const byCast = new Map()
+  for (const p of pts) { if (!byCast.has(p.b.cast)) byCast.set(p.b.cast, []); byCast.get(p.b.cast).push(p) }
+  const tr = [...byCast.entries()].map(([c, ps]) => {
+    ps.sort((a, b) => a.b.depth - b.b.depth)
+    return { type: 'scatter', mode: 'lines+markers', name: 'C' + c + (ps[0].b.station ? ' ' + ps[0].b.station : ''), x: ps.map(p => p.v), y: ps.map(p => p.b.depth),
+      marker: { size: 6, symbol: ps.map(p => lbs(p) ? 'circle-open' : 'circle') },
+      text: ps.map(p => `${p.b.label} ${p.r.runtype}`), hovertemplate: '%{text}<br>%{x:.3s} at %{y:.0f} m<extra></extra>' }
+  })
+  Plotly.react(prof, tr, baseLayout({ title: { text: `${s.label}: profiles by cast (click legend to hide)`, font: { size: 13 } },
+    yaxis: { autorange: 'reversed', title: { text: 'depth (m)' } }, xaxis: { type: logc ? 'log' : 'linear', title: { text: measureLabel() } },
+    legend: { orientation: 'v', x: 1.02, y: 1 } }), cfg)
+}
+function fillColorGroup(ser) {
+  const sel = $('dColorGroup'), cur = sel.value
+  sel.innerHTML = ser.map(s => `<option value="${s.id}">${s.label}</option>`).join('')
+  if (ser.some(s => s.id === cur)) sel.value = cur
+}
+
+// ---------- compare ----------
+function comparePairs(s) {
+  const mode = $('cmpMode').value, pairs = []
+  if (mode === 'uwbottle') {
+    if (!S.uw || !S.pr) return { pairs, xl: 'underway', yl: 'preserved', msg: 'needs both underway and preserved exports' }
+    const D = +$('cmpDepth').value, W = +$('cmpWin').value * 60000, choice = $('cmpRunP').value
+    const uw = S.uw.rows.filter(keep)
+    for (const b of bottles()) {
+      if (!(b.depth <= D) || !Number.isFinite(b.date)) continue
+      const r = runFor(b, s.gids, choice); if (!r) continue
+      let m = uw.filter(u => Math.abs(u.t_mid - b.date) <= W)
+      if (!m.length) continue
+      let xlb = false
+      if (hasPro(s)) { const good = m.filter(u => !u.lb); if (good.length) m = good; else xlb = true }
+      pairs.push({ label: b.label, info: `${fmt(b.depth)} m, ${m.length} uw files, ${r.runtype}`, x: pooled(m, s.gids), y: value(r, s.gids), xlb, ylb: r.lb })
+    }
+    return { pairs, xl: 'underway (files within window, pooled)', yl: 'preserved bottle' }
+  }
+  if (mode === 'runs') {
+    const a = $('cmpRunA').value, bb = $('cmpRunB').value
+    if (!S.pr) return { pairs, xl: a, yl: bb, msg: 'no preserved export' }
+    for (const b of bottles()) {
+      const ra = b.runs[a], rb = b.runs[bb]; if (!ra || !rb) continue
+      pairs.push({ label: b.label, info: `${fmt(b.depth)} m`, x: value(ra, s.gids), y: value(rb, s.gids), xlb: ra.lb, ylb: rb.lb })
+    }
+    return { pairs, xl: a + ' run', yl: bb + ' run' }
+  }
+  // underway Pro-setting files vs the nearest non-Pro file
+  if (!S.uw) return { pairs, xl: '', yl: '', msg: 'no underway export' }
+  const W = +$('cmpWinPro').value * 60000
+  const uw = S.uw.rows.filter(keep), np = uw.filter(r => r.pro_measured === 0)
+  for (const r of uw.filter(r => r.pro_measured === 1)) {
+    let best = null, d = Infinity
+    for (const q of np) { const dd = Math.abs(q.t_mid - r.t_mid); if (dd < d) { d = dd; best = q } }
+    if (best && d <= W) pairs.push({ label: fmtDate(r.t_mid), info: `${Math.round(d / 60000)} min apart`, x: value(best, s.gids), y: value(r, s.gids), xlb: best.lb, ylb: r.lb })
+  }
+  return { pairs, xl: 'non-Pro-setting file', yl: 'Pro-setting file' }
+}
+function quant(a, q) { const s = a.filter(Number.isFinite).sort((x, y) => x - y); if (!s.length) return NaN; const i = (s.length - 1) * q, lo = Math.floor(i); return s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (i - lo) }
+function drawCompare() {
+  const ser = series(), sc = $('cScatter'), rh = $('cRatio')
+  if (!ser.length) { empty(sc, 'tick one or more groups'); Plotly.purge(rh); $('cTable').innerHTML = ''; $('cSummary').textContent = ''; return }
+  const logs = $('logy').checked, tr = [], hist = [], summary = [], all = []
+  let xl = '', yl = '', msg = ''
+  const res = ser.map(s => ({ s, ...comparePairs(s) }))
+  for (const { s, pairs, xl: a, yl: b, msg: m } of res) {
+    xl = a; yl = b; msg = m || msg
+    const mark = p => $('markLB').checked && hasPro(s) && (p.xlb || p.ylb)
+    tr.push({ type: 'scatter', mode: 'markers', name: s.label, x: pairs.map(p => p.x), y: pairs.map(p => p.y),
+      text: pairs.map(p => `${p.label} (${p.info})${mark(p) ? '<br>lower bound' : ''}`),
+      marker: { color: s.colour, size: 8, symbol: pairs.map(p => mark(p) ? 'circle-open' : 'circle'), line: { width: 1, color: s.colour } },
+      hovertemplate: '%{text}<br>x %{x:.3s}, y %{y:.3s}<extra>' + s.label + '</extra>' })
+    const r = pairs.filter(p => p.x > 0 && p.y > 0 && !mark(p)).map(p => Math.log10(p.y / p.x))
+    hist.push({ type: 'histogram', x: r, name: s.label, marker: { color: s.colour }, opacity: 0.6, xbins: { size: 0.05 } })
+    summary.push(`${s.label}: ${pairs.length} pairs, median y/x ${fmt(10 ** quant(r, .5))} (10–90%: ${fmt(10 ** quant(r, .1))}–${fmt(10 ** quant(r, .9))}, n ${r.length})`)
+    for (const p of pairs) all.push(...[p.x, p.y].filter(v => v > 0))
+  }
+  if (!all.length) { empty(sc, msg || 'no matched pairs'); Plotly.purge(rh); $('cTable').innerHTML = ''; $('cSummary').textContent = msg; return }
+  const lo = Math.min(...all), hi = Math.max(...all)
+  tr.push({ type: 'scatter', mode: 'lines', x: [lo, hi], y: [lo, hi], line: { color: css('--muted'), dash: 'dot', width: 1 }, name: '1:1', hoverinfo: 'skip' })
+  const ax = t => ({ type: logs ? 'log' : 'linear', title: { text: `${t} (${measureLabel()})` } })
+  Plotly.react(sc, tr, baseLayout({ xaxis: ax(xl), yaxis: ax(yl), title: { text: $('cmpMode').selectedOptions[0].text, font: { size: 13 } } }), cfg)
+  Plotly.react(rh, hist, baseLayout({ barmode: 'overlay', xaxis: { title: { text: 'log10(y / x)' }, zeroline: true }, yaxis: { title: { text: 'pairs' } },
+    shapes: [{ type: 'line', x0: 0, x1: 0, yref: 'paper', y0: 0, y1: 1, line: { color: css('--muted'), dash: 'dot' } }],
+    title: { text: 'ratio (lower bounds left out)', font: { size: 13 } } }), cfg)
+  $('cSummary').textContent = summary.join(' · ')
+  // table: one row per pair label
+  const labels = [...new Set(res.flatMap(x => x.pairs.map(p => p.label)))]
+  let h = '<table><tr><th>sample</th><th>info</th>' + res.map(x => `<th>${x.s.label} x</th><th>y</th><th>y/x</th>`).join('') + '</tr>'
+  for (const L of labels) {
+    const first = res.map(x => x.pairs.find(p => p.label === L)).find(Boolean)
+    h += `<tr><td>${L}</td><td>${first.info}</td>` + res.map(x => { const p = x.pairs.find(q => q.label === L); if (!p) return '<td></td><td></td><td></td>'
+      const lb = v => v ? ' <span class="muted">lb</span>' : ''
+      return `<td>${fmt(p.x)}${lb(p.xlb && hasPro(x.s))}</td><td>${fmt(p.y)}${lb(p.ylb && hasPro(x.s))}</td><td>${fmt(p.y / p.x)}</td>` }).join('') + '</tr>'
+  }
+  $('cTable').innerHTML = h + '</table>'
+}
+
+// ---------- size distributions ----------
+async function drawSize() {
+  const el = $('sHeat'), mean = $('sMean'), which = $('sSample').value
+  const d = which === 'underway' ? S.uw : S.pr
+  if (!d) { empty(el, `no ${which} export for this cruise`); Plotly.purge(mean); return }
+  const H = await loadHist(which), g = $('sGroup').value, M = H[g] || new Map()
+  const edges = d.meta.bin_edges_log10_um3, nb = edges.length - 1, width = edges[1] - edges[0]
+  let rows = d.rows.filter(keep)
+  const preserved = which === 'preserved'
+  if (preserved) {
+    rows = rows.filter(r => r.runtype === $('sRun').value)
+    rows.sort($('sX').value === 'time' ? (a, b) => a.date_sampled - b.date_sampled : (a, b) => a.cast - b.cast || a.depth_m - b.depth_m)
+  }
+  if (!rows.length) { empty(el, 'no samples'); Plotly.purge(mean); return }
+  const norm = $('sNorm').value
+  const cols = rows.map(r => {
+    const a = M.get(r.id) || new Float64Array(nb), tot = a.reduce((p, q) => p + q, 0)
+    return { r, a, tot, z: Array.from(a, c => norm === 'frac' ? (tot ? c / tot : NaN) : (r.vol_ml > 0 ? c / r.vol_ml / width : NaN)) }
+  })
+  let b0 = nb, b1 = 0
+  for (const c of cols) c.a.forEach((v, i) => { if (v) { b0 = Math.min(b0, i); b1 = Math.max(b1, i) } })
+  if (b1 < b0) { empty(el, `no ${groupById(g)?.label || g} events with volumes`); Plotly.purge(mean); return }
+  b0 = Math.max(0, b0 - 2); b1 = Math.min(nb - 1, b1 + 2)
+  const yc = []; for (let i = b0; i <= b1; i++) yc.push(edges[i] + width / 2)
+  const x = preserved && $('sX').value === 'sample' ? cols.map(c => `${c.r.sample_label} ${fmt(c.r.depth_m)}m` + (c.r.repeat ? ` (${c.r.repeat})` : ''))
+    : cols.map(c => new Date(preserved ? c.r.date_sampled : c.r.t_mid))
+  const z = yc.map((_, j) => cols.map(c => { const v = c.z[b0 + j]; return norm === 'frac' ? (v || null) : (v > 0 ? Math.log10(v) : null) }))
+  const med = cols.map(c => { if (!c.tot) return null; let s = 0; for (let i = 0; i < nb; i++) { s += c.a[i]; if (s >= c.tot / 2) return edges[i] + width / 2 } return null })
+  const tickv = []; for (let k = Math.ceil(yc[0]); k <= yc[yc.length - 1]; k++) tickv.push(k)
+  const label = groupById(g)?.label || g
+  const tr = [{ type: 'heatmap', x, y: yc, z, colorscale: 'Viridis', hoverongaps: false,
+    colorbar: { title: { text: norm === 'frac' ? 'fraction' : 'log10 cells ml⁻¹ dec⁻¹', side: 'right' }, thickness: 12 },
+    hovertemplate: 'volume 10^%{y:.2f} µm³<br>%{z:.3g}<extra>%{x}</extra>' }]
+  if ($('sMedian').checked) tr.push({ type: 'scatter', mode: 'lines', x, y: med, name: 'median', line: { color: '#ffffff', width: 1.2 }, hovertemplate: 'median 10^%{y:.2f} µm³<extra></extra>' })
+  Plotly.react(el, tr, baseLayout({ title: { text: `${S.cruise} ${which}${preserved ? ' ' + $('sRun').value + ' runs' : ''}: ${label} cell volume`, font: { size: 13 } },
+    yaxis: { title: { text: 'cell volume (µm³)' }, tickvals: tickv, ticktext: tickv.map(k => k === 0 ? '1' : '10' + sup(k)) },
+    xaxis: preserved && $('sX').value === 'sample' ? { type: 'category', tickangle: -60, tickfont: { size: 9 } } : {}, showlegend: false }), cfg)
+  // mean distribution over the samples shown
+  const mz = yc.map((_, j) => { const v = cols.map(c => c.z[b0 + j]).filter(Number.isFinite); return v.length ? v.reduce((p, q) => p + q, 0) / v.length : NaN })
+  Plotly.react(mean, [{ type: 'scatter', mode: 'lines', x: yc.map(v => 10 ** v), y: mz, line: { color: groupById(g)?.colour || css('--accent'), width: 2 }, name: label }],
+    baseLayout({ title: { text: `mean over the ${cols.length} samples shown`, font: { size: 13 } }, xaxis: { type: 'log', title: { text: 'cell volume (µm³)' } },
+      yaxis: { type: norm === 'frac' ? 'linear' : 'log', title: { text: norm === 'frac' ? 'fraction per bin' : 'cells ml⁻¹ dec⁻¹' } } }), cfg)
+}
+const sup = k => String(k).split('').map(ch => '⁰¹²³⁴⁵⁶⁷⁸⁹'['0123456789'.indexOf(ch)] ?? (ch === '-' ? '⁻' : ch)).join('')
+
+// ---------- controls ----------
+function buildGroups() {
+  const meta = (S.uw || S.pr).meta
+  S.groups = meta.groups
+  const totals = {}
+  for (const d of [S.uw, S.pr]) if (d) for (const r of d.rows) for (const g of S.groups) totals[g.id] = (totals[g.id] || 0) + (r['n_' + g.id] || 0)
+  const prev = new Set([...document.querySelectorAll('#groups input:checked')].map(i => i.value))
+  const ticked = prev.size ? prev : new Set(DEFAULT_GROUPS)
+  const types = $('showTypes').checked
+  $('groups').innerHTML = S.groups.filter(g => g.kind === 'class' || types).filter(g => g.kind === 'class' || totals[g.id] > 0).map(g =>
+    `<label class="${g.kind === 'class' ? '' : 'sub'} ${totals[g.id] ? '' : 'zero'}" title="${(totals[g.id] || 0).toLocaleString()} events in this cruise">` +
+    `<input type="checkbox" value="${g.id}" ${ticked.has(g.id) ? 'checked' : ''}><span class="sw" style="background:${g.colour}"></span>${g.label}</label>`).join('')
+  const hg = meta.hist_groups
+  const cur = $('sGroup').value
+  $('sGroup').innerHTML = hg.map(id => `<option value="${id}">${groupById(id)?.label || id}</option>`).join('')
+  $('sGroup').value = hg.includes(cur) ? cur : 'c2'
+}
+function buildRunSelects() {
+  const present = new Set(S.pr ? S.pr.rows.map(r => r.runtype) : [])
+  for (const sel of document.querySelectorAll('.runsel')) {
+    const cur = sel.value
+    const opts = (sel.classList.contains('runonly') ? [] : ['best']).concat(RUNS.filter(r => present.has(r)))
+    sel.innerHTML = opts.map(o => `<option value="${o}">${o === 'best' ? 'run per group (as DiscreteTable)' : o}</option>`).join('')
+    if (opts.includes(cur)) sel.value = cur
+  }
+  if (!$('cmpRunA').dataset.init && present.has('CHL')) { $('cmpRunA').value = 'CHL'; $('cmpRunB').value = present.has('pro') ? 'pro' : 'PE'; $('cmpRunA').dataset.init = 1 }
+  if (!$('sRun').dataset.init && present.has('CHL')) { $('sRun').value = 'CHL'; $('sRun').dataset.init = 1 }
+}
+function redraw() {
+  const f = { underway: drawUnderway, discrete: drawDiscrete, compare: drawCompare, size: drawSize }[S.tab]
+  Promise.resolve(f()).catch(e => { console.error(e); setStatus('error: ' + e.message) })
+}
+function setStatus(t) { $('status').textContent = t }
+async function selectCruise(c) {
+  S.cruise = c; S.uw = S.pr = null; S.uwRange = null
+  setStatus('loading ' + c + '…')
+  const ex = S.exports.filter(e => e.cruise === c)
+  const [uw, pr] = await Promise.all(['underway', 'preserved'].map(s => { const e = ex.find(x => x.sample === s); return e ? loadExport(e) : null }))
+  S.uw = uw; S.pr = pr
+  buildGroups(); buildRunSelects()
+  const m = (uw || pr).meta
+  $('footer').textContent = ex.map(e => `${e.sample}: ${e.n_samples} samples, exported ${e.exported}`).join(' · ') +
+    ` · classifier ${[...new Set([uw, pr].filter(Boolean).flatMap(d => d.rows.map(r => r.classifier_tag)))].join(', ')} · format v${m.format_version}`
+  setStatus('')
+  history.replaceState(null, '', '#' + c)
+  redraw()
+}
+function showTab(t) {
+  S.tab = t
+  for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.tab === t)
+  for (const s of document.querySelectorAll('.tab')) s.hidden = s.id !== 'tab-' + t
+  for (const s of document.querySelectorAll('.tabctl')) s.hidden = s.id !== 'ctl-' + t
+  redraw()
+}
+async function init() {
+  document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab))
+  $('controls').addEventListener('change', e => {
+    if (e.target.id === 'showTypes') buildGroups()
+    if (e.target.id === 'cmpMode') for (const m of ['uwbottle', 'runs', 'uwpro']) $('cmp-' + m).hidden = m !== e.target.value
+    if (e.target.id === 'uwX') S.uwRange = null
+    redraw()
+  })
+  $('cruise').onchange = e => selectCruise(e.target.value)
+  try {
+    const idx = await fetch(INDEX).then(r => { if (!r.ok) throw new Error(r.status + ' ' + INDEX); return r.json() })
+    S.exports = [].concat(idx.exports || [])
+  } catch (e) { setStatus('cannot read the cruise index: ' + e.message); return }
+  const cruises = [...new Set(S.exports.map(e => e.cruise))]
+  if (!cruises.length) { setStatus('no exports yet: run dashboard_export(cruise) in MATLAB'); return }
+  $('cruise').innerHTML = cruises.map(c => `<option>${c}</option>`).join('')
+  const want = decodeURIComponent(location.hash.slice(1))
+  const c = cruises.includes(want) ? want : cruises[cruises.length - 1]
+  $('cruise').value = c
+  await selectCruise(c)
+}
+init()

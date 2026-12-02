@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attune Cruise Results</title>
+<link rel="stylesheet" href="dashboard.css">
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
+</head>
+<body>
+<header>
+  <h1>Attune cruise results</h1>
+  <label>Cruise <select id="cruise"></select></label>
+  <span id="status" class="muted"></span>
+</header>
+
+<nav id="tabs">
+  <button data-tab="underway" class="on">Underway</button>
+  <button data-tab="discrete">Discrete</button>
+  <button data-tab="compare">Compare runs</button>
+  <button data-tab="size">Size distributions</button>
+</nav>
+
+<div id="layout">
+<aside id="controls">
+  <section>
+    <h2>Groups</h2>
+    <div id="groups"></div>
+    <label class="row"><input type="checkbox" id="sumGroups"> plot the sum of the ticked groups</label>
+    <label class="row"><input type="checkbox" id="showTypes"> list Syn types, bacteria types, flags</label>
+  </section>
+  <section>
+    <h2>Quantity</h2>
+    <select id="measure">
+      <option value="n">cells per ml</option>
+      <option value="bv">biovolume (µm³ per ml)</option>
+      <option value="pc">carbon (µg C per L)</option>
+    </select>
+    <label class="row"><input type="checkbox" id="logy" checked> log scale</label>
+  </section>
+  <section>
+    <h2>Samples</h2>
+    <label class="row"><input type="checkbox" id="dropExcluded" checked> drop files marked exclude in review</label>
+    <label class="row"><input type="checkbox" id="dropQC"> drop QC-flagged underway files</label>
+    <label class="row"><input type="checkbox" id="markLB" checked> mark Pro lower bounds (hollow)</label>
+  </section>
+  <section id="ctl-underway" class="tabctl">
+    <h2>Underway</h2>
+    <label>x axis <select id="uwX"><option value="time">time</option><option value="lat">latitude</option><option value="lon">longitude</option></select></label>
+    <label>smoothing <select id="uwSmooth"><option value="1">none</option><option value="5">5 files</option><option value="11">11 files</option><option value="25">25 files</option></select></label>
+  </section>
+  <section id="ctl-discrete" class="tabctl" hidden>
+    <h2>Discrete</h2>
+    <label>run type <select id="dRun" class="runsel"></select></label>
+    <label>x axis <select id="dX"><option value="time">time sampled</option><option value="lat">latitude</option><option value="lon">longitude</option><option value="cast">cast</option></select></label>
+    <label>section colour <select id="dColorGroup"></select></label>
+  </section>
+  <section id="ctl-compare" class="tabctl" hidden>
+    <h2>Comparison</h2>
+    <label>compare <select id="cmpMode">
+      <option value="uwbottle">underway vs preserved bottles</option>
+      <option value="runs">preserved run type vs run type</option>
+      <option value="uwpro">underway Pro vs non-Pro settings</option>
+    </select></label>
+    <div id="cmp-uwbottle" class="sub">
+      <label>bottles shallower than <input type="number" id="cmpDepth" value="7" min="0" step="1"> m</label>
+      <label>time window ± <input type="number" id="cmpWin" value="30" min="1" step="5"> min</label>
+      <label>preserved run <select id="cmpRunP" class="runsel"></select></label>
+    </div>
+    <div id="cmp-runs" class="sub" hidden>
+      <label>x: run <select id="cmpRunA" class="runsel runonly"></select></label>
+      <label>y: run <select id="cmpRunB" class="runsel runonly"></select></label>
+    </div>
+    <div id="cmp-uwpro" class="sub" hidden>
+      <label>neighbour within <input type="number" id="cmpWinPro" value="30" min="1" step="5"> min</label>
+    </div>
+  </section>
+  <section id="ctl-size" class="tabctl" hidden>
+    <h2>Size distributions</h2>
+    <label>sample <select id="sSample"><option value="underway">underway</option><option value="preserved">preserved</option></select></label>
+    <label>group <select id="sGroup"></select></label>
+    <label>run type <select id="sRun" class="runsel runonly"></select></label>
+    <label>scale <select id="sNorm"><option value="conc">cells per ml per decade</option><option value="frac">fraction of each sample</option></select></label>
+    <label>preserved x axis <select id="sX"><option value="sample">cast / depth</option><option value="time">time sampled</option></select></label>
+    <label class="row"><input type="checkbox" id="sMedian" checked> median volume line</label>
+  </section>
+</aside>
+
+<main>
+  <section id="tab-underway" class="tab">
+    <div id="uwSeries" class="plot tall"></div>
+    <div id="uwMap" class="plot"></div>
+    <p class="note">Zoom the series to show that stretch on the map (double-click to reset).</p>
+  </section>
+  <section id="tab-discrete" class="tab" hidden>
+    <div class="grid2">
+      <div id="dSection" class="plot"></div>
+      <div id="dMap" class="plot"></div>
+    </div>
+    <div id="dProfiles" class="plot tall"></div>
+  </section>
+  <section id="tab-compare" class="tab" hidden>
+    <div class="grid2">
+      <div id="cScatter" class="plot square"></div>
+      <div id="cRatio" class="plot square"></div>
+    </div>
+    <div id="cSummary" class="note"></div>
+    <div id="cTable" class="tablewrap"></div>
+  </section>
+  <section id="tab-size" class="tab" hidden>
+    <div id="sHeat" class="plot tall"></div>
+    <div id="sMean" class="plot"></div>
+  </section>
+</main>
+</div>
+<footer class="muted" id="footer"></footer>
+<script type="module" src="dashboard.js"></script>
+</body>
+</html>

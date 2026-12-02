@@ -1,0 +1,63 @@
+# Attune results dashboard
+
+A browser page for one cruise at a time, showing:
+- underway and preserved concentrations by time, latitude, longitude and depth
+- run-type comparisons:
+  - underway vs bottles in a time window
+  - CHL vs pro runs
+  - SYBR vs other runs
+  - underway Pro vs non-Pro settings
+- cell-volume heat maps by class
+
+## Export (MATLAB)
+
+```matlab
+addpath Attune\dashboard
+dashboard_export("EN727")                      % underway + preserved, then rebuild the index
+dashboard_export("EN727", Sample="preserved")
+dashboard_export("EN727", Force=true)          % reread every class file
+```
+
+The export reads the class files directly, not AttuneTable or DiscreteTable. It writes the following, per cruise and sample type, to `<cruise>\bead_calibrated\dashboard\` or `<cruise>\preserved\bead_calibrated\dashboard\`:
+
+- `samples.parquet`: one row per FCS file or run. Columns:
+  - metadata
+  - `n_<group>`, `bv_<group>` (µm³), `pc_<group>` (pg C)
+  - groups: classes `c0`–`c11`, Syn types per Syn-bearing class, bacteria `c9_LNA` / `c9_HNA`, flags
+- `sizehist.parquet`: `id`, `group`, `bin`, `count`, for nonzero bins of log10 cell volume (1/16 decade).
+- `meta.json`: format version, groups (labels, colours), bin edges, class scheme.
+
+Reruns reread only class files that changed. EN727 takes about 55 s for 2230 underway files (26 workers) and 4 s for 134 preserved runs. `dashboard_index` rebuilds `cruise_data\dashboard\cruises.json` and copies the page there.
+
+The files are plain Parquet, so they can be read outside MATLAB. Examples (Python):
+
+```python
+import duckdb
+duckdb.sql("""SELECT file, t_start, n_c2 / vol_ml AS syn_per_ml
+              FROM '//sosiknas1/Lab_data/Attune/cruise_data/*/bead_calibrated/dashboard/samples.parquet'""")
+```
+
+## View
+
+Serve `cruise_data` and open `/dashboard/`:
+
+```powershell
+python -m http.server 8770 --bind 127.0.0.1 --directory \\sosiknas1\Lab_data\Attune\cruise_data
+```
+
+Then go to http://localhost:8770/dashboard/ (`#EN727` selects a cruise).
+
+The page loads Plotly 2.35.2 and hyparquet 1.32.0 from jsdelivr, so it needs internet access.
+
+How the page computes values:
+- Concentrations are `n / vol_ml`.
+- For preserved runs, counts are time-gated and `vol_ml` is the gated volume.
+- Classes are mutually exclusive. Tick several groups and "plot the sum" to combine them, e.g. Euk + Euk PE shift.
+- "Run per group" follows DiscreteTable's rules:
+  - Syn: PE run, else CHL
+  - Euk-like: CHL run, else PE
+  - Pro: pro run, else CHL
+  - bacteria: SYBR run
+- Pro lower bounds are drawn hollow:
+  - underway files without Pro settings
+  - preserved CHL runs with `pro.lower_bound`
