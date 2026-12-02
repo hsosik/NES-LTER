@@ -54,6 +54,7 @@ end
 chlx = F.BL3 - F.BL1; pex = F.GL2 - F.BL1; stain = F.BL1 - F.SSC; PEchl = F.GL2 - F.BL3;
 core = stain > h.stain_min & F.SSC < h.core_max_SSC & F.BL1 > e.BL1 + h.bl1_edge_margin & isfinite(chlx) & isfinite(pex);
 info = struct('n_core', sum(core), 'edges', e, 'features', F);
+bcore = core;
 if sum(core) < h.min_core
     oc = h.default_chlx; sc = h.default_sd; op = h.default_pex; sp = h.default_sd;
 else
@@ -186,6 +187,36 @@ class(seuk) = 1; info.n_stained_euk = sum(seuk);
 [class, info.large_pro] = hbac_large_pro(class, F, chlSSC, PEchl - (op - oc), stain, h.lp);
 bact =~phyto & stain > h.stain_min & F.BL1 > e.BL1 + h.bl1_edge_margin & F.SSC <= h.bact_max_SSC;
 class(bact) = 9;
+% Pro streaks under the chl-excess cut: the bacteria's BL3 - BL1 spread grows toward the
+% BL1 floor (AR39B C06N20: robust SD 0.18 at BL1 -1.7, 0.07 at -0.5), so one cut for the
+% core (median + 4 SD) is set by the dim bacteria and can sit above a whole Pro streak
+% (AR39B C06N20: Pro at BL1 ~ -1.1, 0.2-0.65 above the core, cut 0.70; 67,000 Pro per mL
+% in its Pro run, 8 in the SYBR run). Fit the core's median and robust SD of BL3 - BL1
+% against BL1 (0.1 bins, robust lines); Pro-coloured, stained, Pro-sized events off the
+% BL1 floor and more than pro_streak.min_z SDs above that line are Pro where they bunch in
+% BL1: in 0.05 bins, at least pro_streak.min_frac of the core there and pro_streak.min_bg
+% times the run's median fraction, at least pro_streak.min_n in all (AR39B C06N20 and
+% EN720 C08N09: 0.03-0.08 in the Pro bins, ~0.0005 elsewhere) (Dec 2026)
+info.n_pro_streak = 0;
+if h.pro_streak.on && sum(bcore) >= h.min_core
+    ed = prctile(F.BL1(bcore), [1 99]); bb = ed(1):0.1:ed(2); xm = []; md = []; sd = [];
+    for k = 1:numel(bb) - 1
+        m = bcore & F.BL1 > bb(k) & F.BL1 <= bb(k + 1);
+        if sum(m) >= 200, xm(end + 1) = mean(bb(k:k + 1)); md(end + 1) = median(chlx(m)); sd(end + 1) = 1.4826 * mad(chlx(m), 1); end %#ok<AGROW>
+    end
+    if numel(xm) >= 3
+        pm = robustfit(xm, md); ps = robustfit(xm, sd); xb = min(max(F.BL1, ed(1)), ed(2));
+        z = (chlx - (pm(1) + pm(2) * xb)) ./ max(ps(1) + ps(2) * xb, h.min_sd);
+        cand = class == 9 & stain > h.stain_min & F.SSC <= h.pro_max_SSC & F.BL1 > e.BL1 + h.pro_min_above_bl1_edge ...
+            & z > h.pro_streak.min_z & PEchl - (op - oc) < -h.pro_below_sybr & chlSSC < h.lp.max_chlSSC;
+        hb = floor(min(F.BL1(bcore)) / 0.05) * 0.05:0.05:max(F.BL1(bcore)) + 0.05;
+        nc = histcounts(F.BL1(cand), hb); nb = histcounts(F.BL1(bcore), hb);
+        ok = nb >= 200; fr = nc ./ max(nb, 1); bg = median(fr(ok));
+        sb = ok & fr >= h.pro_streak.min_frac & fr >= h.pro_streak.min_bg * bg;
+        [~, ~, bi] = histcounts(F.BL1, hb); st = cand & bi > 0; st(st) = sb(bi(st));
+        if sum(st) >= h.pro_streak.min_n, class(st) = 7; info.n_pro_streak = sum(st); end
+    end
+end
 % Pro below the chl-excess cut: the cut (core + max(phyto_min, phyto_sd SDs)) crosses the
 % base of the Pro streaks in runs with a wide bacteria core (EN720 C08N09: cut 0.57 above
 % the core, Pro streaks reach ~0.3 above it, PE:chl -0.5 to -0.8 against the bacteria's).
