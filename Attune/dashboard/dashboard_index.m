@@ -21,6 +21,7 @@ for k = 1:numel(d)
         mf = fullfile(root, rel, 'meta.json');
         if ~exist(mf, 'file'), continue, end
         m = jsondecode(fileread(mf));
+        if m.n_samples == 0, continue, end
         idx(end+1) = struct('cruise', m.cruise, 'folder', d(k).name, 'sample', s, 'path', strrep(rel, '\', '/'), ...
             'exported', m.exported, 'n_samples', m.n_samples, 'start', d(k).name(1:8), 'stop', ''); %#ok<AGROW>
     end

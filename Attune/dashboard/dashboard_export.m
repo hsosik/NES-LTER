@@ -69,7 +69,7 @@ info = struct('sample', {}, 'outdir', {}, 'n_files', {}, 'n_read', {}, 'n_failed
 for s = samples
     t0 = tic;
     if s == "underway", outp = fullfile(base, 'bead_calibrated'); else, outp = fullfile(base, 'preserved', 'bead_calibrated'); end
-    if ~exist(fullfile(outp, 'class'), 'dir') || ~exist(fullfile(outp, 'FCSfileinfo.mat'), 'file')
+    if isempty(dir(fullfile(outp, 'class', '*.mat'))) || ~exist(fullfile(outp, 'FCSfileinfo.mat'), 'file')
         fprintf('dashboard_export %s %s: no class files, skipped\n', cruise, s); continue
     end
     outdir = fullfile(outp, 'dashboard');
