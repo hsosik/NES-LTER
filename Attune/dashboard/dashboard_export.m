@@ -165,6 +165,9 @@ T.sample = repmat(sample, n, 1);
 T.runtype = repmat("underway", n, 1);
 T.t_start = datetime(F.matdate_start, 'ConvertFrom', 'datenum');
 T.t_stop = datetime(F.matdate_stop, 'ConvertFrom', 'datenum');
+% FCSfileinfo gives a run that crosses midnight the start date on its stop time
+wrap = T.t_stop < T.t_start;
+T.t_stop(wrap) = T.t_stop(wrap) + days(1);
 T.date_sampled = T.t_start;
 T.lat = NaN(n, 1); T.lon = NaN(n, 1); T.depth_m = NaN(n, 1);
 T.cast = zeros(n, 1); T.niskin = zeros(n, 1); T.sample_label = strings(n, 1);

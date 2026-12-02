@@ -14,7 +14,7 @@ const S = { exports: [], cruise: null, uw: null, pr: null, groups: [], tab: 'und
 
 // ---------- data loading ----------
 async function readParquet(url, columns) {
-  const res = await fetch(url)
+  const res = await fetch(url, { cache: 'no-cache' })
   if (!res.ok) throw new Error(`${res.status} ${url}`)
   const file = await res.arrayBuffer()
   const chunks = {}
@@ -41,7 +41,7 @@ function toRows(cols) {
 }
 async function loadExport(e) {
   const base = new URL(e.path.replace(/\/?$/, '/'), ROOT)
-  const meta = await fetch(new URL('meta.json', base)).then(r => r.json())
+  const meta = await fetch(new URL('meta.json', base), { cache: 'no-cache' }).then(r => r.json())
   const rows = toRows(await readParquet(new URL('samples.parquet', base)))
   for (const r of rows) {
     r.t_mid = (r.t_start + r.t_stop) / 2
@@ -161,6 +161,9 @@ function runningMedian(y, w) {
 }
 const fmt = x => !Number.isFinite(x) ? '' : Math.abs(x) >= 1000 ? x.toExponential(2) : x.toPrecision(3)
 const fmtDate = t => new Date(t).toISOString().slice(0, 16).replace('T', ' ')
+// Plotly shows a JS Date in the browser's local time; hand it UTC strings instead
+const utc = t => new Date(t).toISOString().replace('T', ' ').replace('Z', '')
+const fromUtc = s => Date.parse(String(s).trim().replace(' ', 'T') + 'Z')
 function empty(el, msg) { Plotly.react(el, [], baseLayout({ annotations: [{ text: msg, showarrow: false, xref: 'paper', yref: 'paper', x: .5, y: .5, font: { color: css('--muted') } }], xaxis: { visible: false }, yaxis: { visible: false } }), cfg) }
 
 // ---------- underway ----------
@@ -168,7 +171,7 @@ function drawUnderway() {
   const el = $('uwSeries'), map = $('uwMap')
   if (!S.uw) { empty(el, 'no underway export for this cruise'); Plotly.purge(map); return }
   const rows = S.uw.rows.filter(keep), xs = $('uwX').value, w = +$('uwSmooth').value
-  const xv = r => xs === 'time' ? new Date(r.t_mid) : xs === 'lat' ? r.lat : r.lon
+  const xv = r => xs === 'time' ? utc(r.t_mid) : xs === 'lat' ? r.lat : r.lon
   const traces = []
   for (const s of series()) {
     const y = runningMedian(rows.map(r => value(r, s.gids)), w)
@@ -205,7 +208,7 @@ function drawUnderwayMap() {
   const all = rows
   if (S.uwRange) {
     const xs = $('uwX').value
-    const lo = xs === 'time' ? new Date(S.uwRange[0]).getTime() : +S.uwRange[0], hi = xs === 'time' ? new Date(S.uwRange[1]).getTime() : +S.uwRange[1]
+    const lo = xs === 'time' ? fromUtc(S.uwRange[0]) : +S.uwRange[0], hi = xs === 'time' ? fromUtc(S.uwRange[1]) : +S.uwRange[1]
     const xv = r => xs === 'time' ? r.t_mid : xs === 'lat' ? r.lat : r.lon
     rows = rows.filter(r => xv(r) >= lo && xv(r) <= hi)
   }
@@ -231,7 +234,7 @@ function drawDiscrete() {
   if (!s) { empty(sec, 'tick one or more groups'); return }
   const choice = $('dRun').value, xs = $('dX').value, logc = $('logy').checked
   const pts = B.map(b => { const r = runFor(b, s.gids, choice); return { b, r, v: r ? value(r, s.gids) : NaN } }).filter(p => p.r)
-  const xv = p => xs === 'time' ? new Date(p.b.date) : xs === 'lat' ? p.b.lat : xs === 'lon' ? p.b.lon : p.b.cast
+  const xv = p => xs === 'time' ? utc(p.b.date) : xs === 'lat' ? p.b.lat : xs === 'lon' ? p.b.lon : p.b.cast
   const lbs = p => hasPro(s) && p.r.lb && $('markLB').checked
   Plotly.react(sec, [{ type: 'scatter', mode: 'markers', x: pts.map(xv), y: pts.map(p => p.b.depth),
     text: pts.map(p => `${p.b.label} ${fmt(p.b.depth)} m<br>${p.r.runtype}: ${fmt(p.v)} ${measureLabel()}${lbs(p) ? ' (lower bound)' : ''}`),
@@ -369,7 +372,7 @@ async function drawSize() {
   b0 = Math.max(0, b0 - 2); b1 = Math.min(nb - 1, b1 + 2)
   const yc = []; for (let i = b0; i <= b1; i++) yc.push(edges[i] + width / 2)
   const x = preserved && $('sX').value === 'sample' ? cols.map(c => `${c.r.sample_label} ${fmt(c.r.depth_m)}m` + (c.r.repeat ? ` (${c.r.repeat})` : ''))
-    : cols.map(c => new Date(preserved ? c.r.date_sampled : c.r.t_mid))
+    : cols.map(c => utc(preserved ? c.r.date_sampled : c.r.t_mid))
   const z = yc.map((_, j) => cols.map(c => { const v = c.z[b0 + j]; return norm === 'frac' ? (v || null) : (v > 0 ? Math.log10(v) : null) }))
   const med = cols.map(c => { if (!c.tot) return null; let s = 0; for (let i = 0; i < nb; i++) { s += c.a[i]; if (s >= c.tot / 2) return edges[i] + width / 2 } return null })
   const tickv = []; for (let k = Math.ceil(yc[0]); k <= yc[yc.length - 1]; k++) tickv.push(k)
@@ -453,7 +456,7 @@ async function init() {
   })
   $('cruise').onchange = e => selectCruise(e.target.value)
   try {
-    const idx = await fetch(INDEX).then(r => { if (!r.ok) throw new Error(r.status + ' ' + INDEX); return r.json() })
+    const idx = await fetch(INDEX, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(r.status + ' ' + INDEX); return r.json() })
     S.exports = [].concat(idx.exports || [])
   } catch (e) { setStatus('cannot read the cruise index: ' + e.message); return }
   const cruises = [...new Set(S.exports.map(e => e.cruise))]
