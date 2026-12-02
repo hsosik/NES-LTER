@@ -186,6 +186,9 @@ About one Syn's pigment on a much larger particle: an aggregate, detritus, or a 
 - **Type:** HNA/LNA (`bact_type`), cut at the run's SYBR density valley, or fixed where there is none.
 - **Also in SYBR runs:** Syn (2), Euk (1) and Pro (7) by chl and PE excess. PE euks are left unassigned, so SYBR Euk is not comparable with phyto Euk (decision 29 Nov 2026).
 - **Large Pro in SYBR runs** (`hbac.lp`): Pro-like "Euks" (BL3 below `lp.max_BL3`, chl:size below `lp.max_chlSSC`, PE:chl at least `lp.min_below_sybr` below the bacteria's) become Pro where they dominate: at least `lp.min_n` of them; their stained ones (BL1 − SSC above `lp.min_stain`) at least `lp.min_ratio` times the run's other Euks and at least `lp.min_frac_stained` of all of them. Unstained particle bands stay Euk.
+- **Pro in SYBR runs, trigger floor:** Pro need BL1 at least `hbac.pro_min_above_bl1_edge` (0.3) above the BL1 trigger edge. Events on the floor have an inflated BL3 − BL1 (EN727 C11N14).
+- **Pro in SYBR runs, below the chl-excess cut** (`hbac.pro_ext`): in runs with at least `pro_ext.min_pro` Pro, stained bacteria with BL3 − BL1 at least `pro_ext.min_above_core` (0.25) above the core but under the cut, Pro-coloured (PE:chl at least `pro_below_sybr` below the bacteria's), BL3 below the run's Pro median and chl:size below `lp.max_chlSSC`, become Pro if at least `pro_ext.min_frac` of their `pro_ext.k` nearest Pro/bacteria in [BL1, BL3, SSC] are Pro.
+- **Syn in SYBR runs, per-run fit:** fitted groups above the PE midpoint are Syn only if their mean chl is no more than `syn_gmm.max_chl_below` (0.7) below the brightest-PE group's. Rule Syn inside a dropped group are dropped too (EN688 C08N23 particle groups).
 
 ### 10 Low-chl Euk-like (live only)
 

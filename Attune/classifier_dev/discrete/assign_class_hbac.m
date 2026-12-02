@@ -129,8 +129,13 @@ if h.syn_gmm.on
         end
         if ~isempty(best)
             mu = best.mu(:, 1); sc_ = find(mu > (min(mu) + max(mu)) / 2);
+            % ... and with chl near the brightest-PE group's: particle groups with Syn-like PE
+            % but far less chl (EN688 C08N23: groups at GL2 -0.95 / -0.80, BL3 ~ -1.0 against
+            % Syn -0.77 / -0.16; 3.7x hand Syn) are not Syn (Dec 2026)
+            [~, ib] = max(mu); lowc = sc_(best.mu(sc_, 2) < best.mu(ib, 2) - h.syn_gmm.max_chl_below); sc_ = setdiff(sc_, lowc);
             if max(mu) - min(mu) >= h.syn_gmm.min_d_PE
                 [~, ci] = max(posterior(best, X), [], 2);
+                cz = zeros(n, 1); cz(iz) = ci;
                 gsyn = false(n, 1); gsyn(iz(ismember(ci, sc_))) = true;
                 info.syn_gmm.K = best.NumComponents; info.syn_gmm.mu = best.mu;
                 % where there is no separate Syn group the fit names the brightest
@@ -141,7 +146,8 @@ if h.syn_gmm.on
                 % the bacteria edge)
                 ccut = info.syn_chlSSC_cut; if ~isfinite(ccut), ccut = h.min_chlSSC; end
                 gsyn = gsyn & chlSSC > ccut & PEchl - (op - oc) > h.syn_gmm.min_above_sybr;
-                gsyn = gsyn | syn;
+                % (rule Syn in those low-chl groups are dropped too)
+                gsyn = gsyn | (syn & ~(zone & ismember(cz, lowc)));
                 chl_ex = chl_ex & ~(zone & ~gsyn);
                 syn = gsyn; phyto = chl_ex | gsyn;
                 info.syn_method = 'gmm';
@@ -164,7 +170,11 @@ pro_pe = chl_ex & ~syn & F.SSC <= h.pro_max_SSC & PEchl - (op - oc) > -h.pro_bel
 chl_ex = chl_ex & ~pro_pe; phyto = phyto & ~pro_pe; info.n_pro_pe = sum(pro_pe);
 class(syn) = 2;
 class(chl_ex & ~syn & euklike & F.SSC > h.pro_max_SSC) = 1;
-class(chl_ex & ~syn & F.SSC <= h.pro_max_SSC) = 7;
+% Pro take up SYBR: events on the BL1 trigger floor have an inflated BL3 - BL1 (EN727
+% C11N14: 102 "Pro" at BL1 0.04 above the edge, SSC -2.4, BL3 -1.0; none in a hand
+% gate) and are not Pro (Dec 2026)
+info.n_pro_bl1_edge = sum(chl_ex & ~syn & F.SSC <= h.pro_max_SSC & F.BL1 <= e.BL1 + h.pro_min_above_bl1_edge);
+class(chl_ex & ~syn & F.SSC <= h.pro_max_SSC & F.BL1 > e.BL1 + h.pro_min_above_bl1_edge) = 7;
 % stained Euks: SYBR raises their BL1, so their chl excess over the bacteria line is
 % small (hand Euks left unassigned: chlx - oc median 0.46, under the ~0.5 cut; about
 % half the hand Euks in EN668 C007N13, EN655 C10N13, AR92 C20N15), but their PE:chl
@@ -176,6 +186,28 @@ class(seuk) = 1; info.n_stained_euk = sum(seuk);
 [class, info.large_pro] = hbac_large_pro(class, F, chlSSC, PEchl - (op - oc), stain, h.lp);
 bact =~phyto & stain > h.stain_min & F.BL1 > e.BL1 + h.bl1_edge_margin & F.SSC <= h.bact_max_SSC;
 class(bact) = 9;
+% Pro below the chl-excess cut: the cut (core + max(phyto_min, phyto_sd SDs)) crosses the
+% base of the Pro streaks in runs with a wide bacteria core (EN720 C08N09: cut 0.57 above
+% the core, Pro streaks reach ~0.3 above it, PE:chl -0.5 to -0.8 against the bacteria's).
+% Stained events between pro_ext.min_above_core and the cut, Pro-coloured (PE:chl at
+% least pro_below_sybr below the bacteria's) and no larger than bacteria, become Pro when
+% most of their nearest Pro / bacteria neighbours in [BL1, BL3, SSC] are Pro. Downward
+% only (BL3 below the run's Pro median): in EN655 C07N13 (no Pro; 114,000 Euk per mL in
+% its CHL run) 83 wrong Pro at the top of a stained picoeuk cluster below the cut grew
+% into 546 hand Euks; with the trigger-floor Pro gone the Pro median sat in that cluster,
+% so the extension also needs the large-Pro rule's Pro-like chl:size, below lp.max_chlSSC
+% (cluster ~1.9) (Dec 2026)
+info.n_pro_ext = 0;
+if h.pro_ext.on && sum(class == 7) >= h.pro_ext.min_pro
+    band = class == 9 & chlx - oc > h.pro_ext.min_above_core & chlx <= cut_c & PEchl - (op - oc) < -h.pro_below_sybr ...
+        & F.BL3 < median(F.BL3(class == 7)) & chlSSC < h.lp.max_chlSSC;
+    if any(band)
+        lab = (class == 7 | class == 9) & ~band; X = [F.BL1 F.BL3 F.SSC];
+        idx = knnsearch(X(lab, :), X(band, :), 'K', h.pro_ext.k); cl = class(lab);
+        ib = find(band); ib = ib(mean(cl(idx) == 7, 2) >= h.pro_ext.min_frac);
+        class(ib) = 7; info.n_pro_ext = numel(ib);
+    end
+end
 info.chlx = [oc sc cut_c]; info.pex = [op sp cut_p];
 % HNA / LNA subtype of the bacteria (like info.syn_type; class 9 unchanged)
 [info.bact_type, info.hna] = hbac_hna_split(F.BL1, F.SSC, class == 9, h.hna);
