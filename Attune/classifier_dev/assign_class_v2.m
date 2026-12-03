@@ -597,7 +597,8 @@ if isfield(edge, 'BL3')
             info.euk_gap_peak = gk(ip);
             for j = ip - 1:-1:2
                 if gk(j) <= edge.BL3, break, end
-                if fk(j) <= fk(j - 1) && fk(j) <= fk(j + 1) && fk(j) < sig.euk_gap_frac * fm && ...
+                if fk(j) <= fk(j - 1) && fk(j) <= fk(j + 1) && (fk(j) < sig.euk_gap_frac * fm || ...
+                        (fk(j) < sig.euk_gap_frac_shallow * fm && gap_euks_smaller(F, class == 1 & cand, gk(j), sig))) && ...
                         max(fk(1:j - 1)) > sig.euk_gap_rise * fk(j) && sum(x < gk(j)) >= sig.euk_gap_min_pile && fk(j) < best && ...
                         pile_near_edge(fk(1:j - 1), gk(1:j - 1), edge.BL3, sig.euk_gap_pile_max_above_edge)
                     best = fk(j); info.euk_chl_gap = gk(j);
@@ -1575,6 +1576,16 @@ for k = up(:)'
         cut = g(i0 + iv - 1); return
     end
 end
+end
+
+function ok = gap_euks_smaller(F, euk, g, sig)
+% shallow chl gap: the Euks below it are the edge of the trigger-noise pile, smaller
+% than the Euks just above it (EN727 25Jan2025(5) Sample(28): median SSC -1.5 below,
+% -0.8 above), not a low-chl cluster of the same size (HRS2303 05May2023: -0.8 and
+% -0.8, old-class Euks)
+lo = euk & F.BL3 < g; hi = euk & F.BL3 >= g & F.BL3 < g + sig.euk_gap_shallow_window;
+ok = sum(lo) >= sig.euk_gap_min_pile && sum(hi) >= sig.euk_gap_min_pile && ...
+    median(F.size(hi)) - median(F.size(lo)) > sig.euk_gap_shallow_size_below;
 end
 
 function ok = pile_near_edge(f, g, e, max_above)
