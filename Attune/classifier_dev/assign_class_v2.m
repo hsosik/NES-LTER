@@ -1218,7 +1218,19 @@ if any(left) && sum(refset) >= sig.min_ref_n
         end
     end
     info.trace.catchall_syn_proposed(left) = nl == 2 & ~bigsyn;
-    info.n_catchall_syn_clump = sum(clumpz & ok);
+    % Syn clumps whatever the neighbours (syn_clump_any_neighbour_min_PE > 0): an event the
+    % proposed class does not take that meets the class-11 rules, with PE more than this
+    % above the file's Syn (log10; one Syn's PE on a large particle stays Syn on particle,
+    % class 8). TN368 preserved(1) C02N12: 58 events on the Syn line between Syn and the
+    % clumps, ~1-8 Syns' PE, with Syn-on-particle or Syn neighbours, left unassigned
+    anyc = false(size(nl));
+    if sig.syn_clump_any_neighbour_min_PE > 0 && isfinite(G.syn_GL2)
+        Gz = subset_ref(G, left);
+        anyc = ~ok & Mz(:, 12) & Gz.pe_est > G.syn_GL2 + sig.syn_clump_any_neighbour_min_PE;
+        nl(anyc) = sig.catchall_syn_clump_class; ok(anyc) = sig.catchall_syn_clump_class > 0;
+    end
+    info.n_catchall_syn_clump_any = sum(anyc & ok);
+    info.n_catchall_syn_clump = sum((clumpz | anyc) & ok);
     nl(~ok) = 0;
     class(left) = nl;
     left(left) = ok;

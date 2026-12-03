@@ -401,3 +401,18 @@ Held-out SYBR runs against step 15 (scratch test, 176 runs, not the full baselin
 **Shallow Euk chl gap where the Euks below it are smaller** (`euk_gap_frac_shallow`, `euk_gap_shallow_size_below`, `euk_gap_shallow_window`; assign_class_v2). In EN727 25Jan2025(5) Sample(28) the chl distribution of small no-PE particles has a clear trough at BL3 0.57 between the trigger pile and the Euk peak, but its density is 24% of the Euk peak, so the 10% gap test failed and 400 Euks stayed below it (325 old-class unassigned). The trough is filled by the pile's tail. A gap may now be as shallow as 30% of the peak when the Euks below it are smaller than those up to 0.5 above it by more than 0.5 in median size (EN727 0.61–0.72). Small Euks on the chl–size line and low-chl clusters of the same size are kept: HRS2303 05May2023 (0.0; 400 old-class Euks per file at a plain 0.3 depth), TN368 preserved C81N18 (0.33; 360 hand Euks), HRS2303 04May2023(6) (0.39).
 
 Live hold-out (T, L1, L2: 300 files, plus Sample(28)): 6 files change, all EN727; 1,352 Euks unassigned (old class: 1,209 unassigned, 142 Euk, 97 of them in Sample(28)). Preserved hold-out (345 CHL and Pro runs): no change. A plain depth of 0.3 without the size test changed 24 live files (1,631 old-class Euks removed) and TN368 C81N18 (789 hand Euks).
+
+## Step 18 results (3 Dec 2026)
+
+**Syn clumps whatever the catch-all neighbours** (`syn_clump_any_neighbour_min_PE` 0.3; assign_class_v2 catch-all). The catch-all made Syn clumps only from events whose nearest neighbours were cryptos. Events on the Syn line with several Syns' PE whose neighbours were Syn or Syn on particle failed those classes' rules (too large for Syn; not a Syn on particle) and stayed unassigned, leaving a gap between Syn and the clumps. TN368 preserved(1) C02N12: 58 such events at ~1-8 Syns' PE (median ~3.4), between Syn and the file's 14 clumps (~13 Syns' PE); neighbours 32 Syn on particle, 15 Syn, 10 crypto. Now an unassigned event that meets the class-11 rules, with PE (GL2, BL2-estimated where GL2 saturates) more than 0.3 log10 above the file's Syn median, is a Syn clump. Below that floor, one Syn's PE on a large particle stays Syn on particle or unassigned.
+
+Hold-outs (old vs new, every change is unassigned -> 11; nothing else moves):
+
+| PE floor | Live events (files) | Preserved events (runs) |
+|---|---|---|
+| 0.15 | 9,700 (347) | 13,603 (300) |
+| **0.30** | **8,537 (344)** | **11,536 (299)** |
+| 0.45 | 7,175 (339) | 9,105 (292) |
+| 0.60 | 5,534 (330) | 6,623 (277) |
+
+At 0.3, live old classes: 6,516 unassigned, 1,251 Syn, 274 + 465 crypto; preserved hand: 10,566 none, 830 Syn, 101 Euk, 39 PE euk (the hand gates have no clump class; 12 of the 14 existing C02N12 clumps are hand none). In the plots (output/clump_any_neighbour.png) the new clumps lie on the Syn PE:chl line, ~1 log larger than Syn: in summer live files (EN668, EN706) the large, bright end of the Syn cloud, cut from Syn only by the Syn size limit; in MVCO MV418N02 and TN368 C02N12 between Syn and the existing clumps. Clumps have their own table column, so Syn and crypto counts do not change.

@@ -207,7 +207,7 @@ Identity uncertain.
 
 ### 11 Syn clump
 
-- **Routes:** the catch-all (events with crypto neighbours, more than `catchall_crypto_margin` above the crypto cut, with a Syn-type spectrum and Syn PE:chl, with PE and chl several Syns' worth; `catchall_syn_clump_class`), and Euk with Syn with several Syns' PE on the Syn line (class 5 above).
+- **Routes:** the catch-all (events with crypto neighbours, more than `catchall_crypto_margin` above the crypto cut, with a Syn-type spectrum and Syn PE:chl, with PE and chl several Syns' worth; `catchall_syn_clump_class`); the catch-all again for any unassigned event, whatever its neighbours, that meets the rules below with PE more than `syn_clump_any_neighbour_min_PE` (0.3, about 2 Syns) above the file's Syn median GL2 (one Syn's PE on a large particle stays Syn on particle); and Euk with Syn with several Syns' PE on the Syn line (class 5 above).
 - **Rules:**
   - Pigment and PE present.
   - Larger than Syn + `peeuk_size_above_syn`.
