@@ -60,7 +60,7 @@ Events with no class. Some carry a flag (below).
   - Not Pro-like (small, dim, no PE).
   - No Syn-like PE: where PE is detected, PE:chl is more than `syn_PEchl_tol` below Syn.
   - chl:size above the file's Euk cut: the looser of (Euk median − `euk_chlSSC_tol`) and the midpoint toward the non-phyto particles.
-  - Not below the Euk chl gap at the trigger edge. The gap is the deepest density minimum (KDE of small no-PE chl) between the trigger pile and the Euk peak with density under `euk_gap_frac` (0.1) of the peak, or under `euk_gap_frac_shallow` (0.3) when the Euks below it are smaller than those up to `euk_gap_shallow_window` (0.5) above it by more than `euk_gap_shallow_size_below` (0.5) in median size (the edge of the noise pile, not a low-chl cluster of small Euks).
+  - Not below the Euk chl gap at the trigger edge. The gap is the deepest density minimum (KDE of small no-PE chl) between the trigger pile and the Euk peak with density under `euk_gap_frac` (0.1) of the peak, or under `euk_gap_frac_shallow` (0.45) when the Euks below it are smaller than those up to `euk_gap_shallow_window` (0.5) above it by more than `euk_gap_shallow_size_below` (0.5) in median size (the edge of the noise pile, not a low-chl cluster of small Euks).
 - **Catch-all Euks** also need chl no lower than the main-rule Euks (`catchall_euk_chl_prc` percentile of their residuals about the chl-size line).
 - **Per-file Euk chl:size cut** (`euk_chl_cut.m`, settings `euk_chl.*`). Reference: Euks at least `core_above_edge` (0.8) above the BL3 trigger edge. A Euk is cut (flag 5) when:
   - its chl:size is below the reference median − `below_core` (cut no higher than `cut_max`) and GL2:GL3 is below `max_GL2GL3`; or
