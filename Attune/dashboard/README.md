@@ -57,6 +57,8 @@ To open a file's class review frame, right-click a point in the underway series:
   - A review page opened from localhost can save decisions through its folder button (Chrome or Edge).
   - But the browser keeps its unsaved decisions separately for localhost and for the Z: copy, because they are different origins.
 
+"Drop files marked exclude in review" reads `review_decisions.csv` next to the `dashboard` folder each time a cruise loads. Decisions saved after the export count without re-exporting. The export's own `review_status` column is used only if the page can't read the file.
+
 How the page computes values:
 - Concentrations are `n / vol_ml`.
 - For preserved runs, counts are time-gated and `vol_ml` is the gated volume.

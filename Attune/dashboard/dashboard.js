@@ -52,7 +52,36 @@ async function loadExport(e) {
     r.lb = r.pro_lower_bound === 1 || (r.sample === 'underway' && r.pro_measured === 0)
   }
   rows.sort((a, b) => a.t_mid - b.t_mid)
+  // review decisions are read live, so ones saved after the export count too
+  const dec = await reviewDecisions(new URL('../review_decisions.csv', base))
+  if (dec) for (const r of rows) r.review_status = dec.get(r.file) || ''
   return { meta, rows, base }
+}
+async function reviewDecisions(url) {
+  try {
+    const res = await fetch(url, { cache: 'no-cache' })
+    if (res.status === 404) return new Map() // no decisions saved yet
+    if (!res.ok) return null // keep the statuses in the export
+    const recs = parseCsv((await res.text()).replace(/^﻿/, ''))
+    const h = recs.shift() || [], fi = h.indexOf('file'), si = h.indexOf('status')
+    if (fi < 0 || si < 0) return null
+    const m = new Map()
+    for (const rec of recs) if (rec[fi]) m.set(rec[fi], rec[si] || '') // later rows win
+    return m
+  } catch { return null }
+}
+function parseCsv(text) { // RFC 4180: quoted fields may hold commas, quotes ("") and newlines
+  const out = []; let rec = [], f = '', q = false
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++ } else q = false } else f += c }
+    else if (c === '"') q = true
+    else if (c === ',') { rec.push(f); f = '' }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; rec.push(f); f = ''; if (rec.length > 1 || rec[0]) out.push(rec); rec = [] }
+    else f += c
+  }
+  if (f || rec.length) { rec.push(f); out.push(rec) }
+  return out
 }
 async function loadHist(which) {
   const key = S.cruise + '|' + which
