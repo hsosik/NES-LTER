@@ -10,7 +10,7 @@ function plot_class_cytograms(fcsdat, fcshdr, old, new, info, ttl, outfile)
 %   size vs PE:chl   PE euks (larger, less PE per chl) vs Syn
 %   chl vs BL2       broadband fluorescence: detritus / noise vs pigment
 %   GL3 vs BL2       PE spectrum without GL2 (on scale where GL2 saturates):
-%                    cryptophyte-type PE (dim and bright cryptos) sits below the Syn line
+%                    cryptophyte-type PE (low-PE and high-PE cryptos) sits below the Syn line
 %   size vs chl relative to the Euk chl-size line (fitted to v2 Euks): the Euk band
 %                    and its bottom (chl gap), the Euk-with-Syn cut 0.5 below the line
 %                    (below it: unassigned, flag 1), the Euk minimum size

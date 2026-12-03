@@ -20,7 +20,7 @@ if ~ismember('pro_measured', Fi.Properties.VariableNames), Fi.pro_measured = zer
 pick = unique(round(linspace(1, height(Fi), min(nfiles, height(Fi)))));
 
 codes = [0 1 2 3 4 5 7 8];
-names = {'none' 'euk' 'syn' 'dim_crypto' 'bright_crypto' 'euk_syn' 'pro' 'syn_particle'};
+names = {'none' 'euk' 'syn' 'lowPE_crypto' 'highPE_crypto' 'euk_syn' 'pro' 'syn_particle'};
 conf = zeros(numel(codes));
 R = table;
 for k = pick

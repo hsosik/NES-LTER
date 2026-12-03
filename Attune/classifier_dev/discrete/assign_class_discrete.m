@@ -3,7 +3,7 @@ function [class, info] = assign_class_discrete(fcsdat, fcshdr, ref, cfg, runtype
 % Classify one preserved (discrete) phytoplankton run: assign_class_v2 with the
 % preserved-sample settings (discrete_config) and run-type adjustments.
 % Class codes are the shared scheme (class_scheme.m): 0 unassigned, 1 Euk, 2 Syn, 3 dim
-% crypto, 4 bright crypto, 5 Euk with Syn, 6 Euk with PE raised by preservation, 7 Pro,
+% crypto, 4 high-PE crypto, 5 Euk with Syn, 6 Euk with PE raised by preservation, 7 Pro,
 % 8 Syn on particle, 11 Syn clump (no class 10: dim_euk_class is off for preserved runs).
 % Rules by class: CLASSIFIER_RULES.md.
 %
@@ -168,17 +168,17 @@ end
 % GL2:GL3 below euk_chl.max_GL2GL3 are unassigned: the particles have low GL2:GL3, while
 % dim real Euks at the low-chl edge of a continuous cloud (EN655 C16N14, TN368 C80N23)
 % keep their cloud's GL2:GL3
-% dim cryptophytes named Syn: v2 names components by PE spectrum only (GL2:GL3 above
+% low-PE cryptophytes named Syn: v2 names components by PE spectrum only (GL2:GL3 above
 % syn_min_GL2GL3 = Syn), and weak crypto PE reads near the Euks' chl spillover spectrum,
-% so a dim crypto cluster can be named Syn. The Syn check rejects it, and v2's re-check
+% so a low-PE crypto cluster can be named Syn. The Syn check rejects it, and v2's re-check
 % then splits it event by event at PE:chl = Euk + euksyn_min_PEchl_above_euk (EN727
 % C20N02 CHL: one component, size 0.78, BL3 2.25, PE:chl -1.40, GL2:GL3 0.60; 177 to
-% class 5, 683 to Euk; user: dim crypto). A Syn-named component that the Syn check mostly
+% class 5, 683 to Euk; user: low-PE crypto). A Syn-named component that the Syn check mostly
 % rejected becomes crypto (3) as a whole when it is much larger than Syn, its PE:chl is
 % between the clear Euks' and Syn's, and its chl:size is Euk-like (Nov 2026). Where its
 % PE spectrum is not crypto-type it is v2's class 6 population instead (see below)
 info.n_crypto_from_syn = 0; info.crypto_from_syn = [];
-dc = cfg.sig.dimcrypto;
+dc = cfg.sig.lowpe_crypto;
 if dc.on && isfield(info, 'gmm') && ~isempty(info.gmm) && isfield(info, 'comp') && istable(info.comp) ...
         && all(isfield(info.trace, {'has_chl' 'after_gmm' 'after_syncheck'})) && isfield(info.trigger_edges, 'BL3') && sum(class == 2) >= cfg.sig.wrapper_min_syn_n
     F = info.features; mu = info.comp;
@@ -238,7 +238,7 @@ if ck.on && all(isfield(info.trace, {'after_pro_pe'})) && isfield(info.trigger_e
         m = info.trace.after_pro_pe == 3 & ismember(class, [0 1]) & F.GL2GL3 < cfg.sig.peeuk_max_GL2GL3 ...
             & F.size > syn_size + cfg.sig.peeuk_size_above_syn & F.PEchl > median(F.PEchl(core)) + ck.PEchl_above_euk ...
             & F.chlSSC > cfg.sig.detritus_max_chlSSC;
-        % dim (3) or bright (4) by PE, as v2's fallback split: bright above crypto_min_PE_above_syn
+        % low-PE (3) or high-PE (4) by PE, as v2's fallback split: high-PE above crypto_min_PE_above_syn
         % (log10 Syn equivalents of PE over the run's Syn; it always gave 3 before step 3).
         % GL2-saturated ones are bright, as in v2's split, and PE is BL2-estimated where GL2
         % saturates: from raw GL2 they read as a few Syns' PE and went dim (AR99 C03N01:

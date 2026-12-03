@@ -10,7 +10,7 @@ function [class, info] = assign_class_v2(fcsdat, fcshdr, ref, cfg, pro_measured)
 %  5. events far from their component (Mahalanobis) are left as 0
 % Class codes (names, colours and table groups in class_scheme.m at the Attune root):
 %  0 = unassigned, 1 = Euk without PE, 2 = Syn,
-%  3 = dim crypto (less PE, more red-shifted PE spectrum), 4 = bright crypto,
+%  3 = low-PE crypto (less PE, more red-shifted PE spectrum), 4 = high-PE crypto,
 %  5 = Euk with Syn (Syn-like PE, ~one Syn's worth; possible grazers),
 %  6 = Euk with PE channels raised by preservation (preserved runs), 7 = Pro,
 %  8 = Syn on particle (Syn on or inside a larger particle, ~1 Syn per event;
@@ -155,7 +155,7 @@ nfit = min(size(X, 1), cfg.gmm_max_fit);
 % trigger-noise pile (Nov 2026): in files run without Pro settings, no-PE events
 % just above the chl trigger edge can be most of the file (AR34B, RB1904, EN627:
 % 60-98% of chl events; post-2019 non-Pro files < 25%). Fitted at full weight they
-% take nearly every component, real Syn are absorbed and a few bright cryptos get
+% take nearly every component, real Syn are absorbed and a few high-PE cryptos get
 % named Syn. Where the pile is over edge_pile_max_frac of the events, it enters the
 % fit sample with at most edge_pile_fit_ratio x the other events (all events are
 % still assigned with the fitted model; the Pro-tail rule below handles the pile)
@@ -432,7 +432,7 @@ else
     syn_PEchl_sdv = 0; syn_size_sdv = 0;
 end
 % Syn PE before the check, for the PE gap below; events too large for Syn are left
-% out (a bright-crypto component named Syn in AR34B files put the PE peak above the
+% out (a high-PE crypto component named Syn in AR34B files put the PE peak above the
 % real Syn, and the gap below it removed every Syn). Only the upper size limit: the
 % faint pile the gap is for is small
 gs0 = F.GL2(syn & F.size <= syn_size + sig.syn_size_tol);
@@ -513,7 +513,7 @@ info.n_euk_synpe = sum(euk_synpe);
 pile_cut = class == 1 & pile_ev;
 class(pile_cut) = 0;
 % events in a component named PE euk (broad large-particle components can hold
-% bright cryptos and large Euks together) but without PE of their own are Euks
+% high-PE cryptos and large Euks together) but without PE of their own are Euks
 class(class == 3 & ~has_pe) = 1;
 % Euks must have clearly more chl per scatter than non-phytoplankton particles.
 % Euks are variable, so the cut is the looser of (Euk median - euk_chlSSC_tol) and
@@ -653,7 +653,7 @@ info.trace.after_pro_pe = class;
 % PE per chlorophyll than Syn or a cryptophyte-type PE spectrum
 % PE spectrum relative to this file's Syn from BL2:GL3 (blue- vs green-excited PE;
 % both stay on scale where GL2 saturates, and cryptophyte PE sits well below Syn).
-% Bright cryptos near GL2 saturation can have Syn-like PE:chl and a GL2:GL3 that is
+% High-PE cryptos near GL2 saturation can have Syn-like PE:chl and a GL2:GL3 that is
 % compressed, so the BL2:GL3 test is needed to recognise them
 % physical channel -> file column (attune_config map; the PE channel is GL1-H before Aug 2019)
 satch = @(ch) sat_col(fcsdat, finfo.col.(ch), sig.sat_frac);
@@ -674,11 +674,11 @@ end
 % PE euks: larger than Syn with clearly less PE per chl than Syn, or with a
 % crypto-type spectrum; the spectrum route also needs PE per chl below the Syn
 % median (Syn-like PE:chl on a larger particle is Syn or Syn on a particle), except
-% where GL2 saturates and PE:chl is compressed (bright cryptos)
+% where GL2 saturates and PE:chl is compressed (high-PE cryptos)
 spec = F.GL2GL3 < sig.peeuk_max_GL2GL3 | (okB & dB < dB_cut);
 % ... or where PE is more than crypto_min_PE_above_syn (~10 Syn) above this file's Syn: one
 % Syn on a particle carries ~1 Syn of PE (classifier review step 3: 761 such events in the
-% held-out live runs, 659 old-class crypto, 18 Syn; AR95, AR82A bright cryptos)
+% held-out live runs, 659 old-class crypto, 18 Syn; AR95, AR82A high-PE cryptos)
 if any(class == 2), syn_GL2 = median(F.GL2(class == 2)); else, syn_GL2 = syn_PEchl + syn_BL3; end
 spec_ok = satG2 | F.PEchl < syn_PEchl - sig.peeuk_spec_PEchl_below_syn | F.GL2 - syn_GL2 > sig.crypto_min_PE_above_syn;
 % PE present on a large particle: clearly above the PE-channel signal of this
@@ -727,7 +727,7 @@ info.trace.after_peeuk = class;
 %  5 = Euk with Syn: Syn-like PE spectrum, Euk-level chl, PE ~ one Syn's worth
 %      (grazers with ingested Syn or Syn attached; not chance coincidences);
 %      those with much less chl than Euks of their size go to 8 (Syn on a particle)
-%  3 = dim cryptophytes and 4 = bright cryptophytes: cryptophyte-type spectrum
+%  3 = low-PE cryptophytes and 4 = high-PE cryptophytes: cryptophyte-type spectrum
 %      (BL2:GL3 below Syn); in winter/fall these form two compact groups that differ
 %      mainly in PE and spectrum (dim ones more red-shifted; also ~3x less scatter), split per file when the
 %      two groups are clearly there; otherwise split by a PE floor (dimmer = 3)
@@ -767,7 +767,7 @@ if any(pe3)
         info.crypto_dB_low = dB_low;
         % events with far more PE than a Syn (> crypto_min_PE_above_syn, i.e. >10 Syn;
         % Euk with Syn holds ~one Syn's worth) keep the median-relative spectrum cut:
-        % unsaturated bright cryptos in summer files sit within the Syn spectral spread
+        % unsaturated high-PE cryptos in summer files sit within the Syn spectral spread
         loose = (okB & dB < dB_cut) | (~okB & ~satG2 & gl3ok & dG < dG_cut);
         % GL2-saturated events are crypto-type unless (peeuk_sat_spectrum) BL2:GL3 is
         % usable and not crypto-type (bright Euks whose chl spillover saturates GL2)
@@ -776,7 +776,7 @@ if any(pe3)
         % median-relative cut and GL2:GL3 below every Syn type too. Where the Syn spectrum has
         % a long low tail dB_low falls below the file's own cryptos (AR92 preserved C25N02:
         % dB_low -0.46; 62 hand PE euks, 52 LowP and 10 HighP, at BL2:GL3 -0.41 with
-        % GL2:GL3 -0.51, the dim cryptos' -0.55 and Syn's 1st percentile -0.14, went to Euk
+        % GL2:GL3 -0.51, the low-PE cryptos' -0.55 and Syn's 1st percentile -0.14, went to Euk
         % with Syn). GL2:GL3 alone is not enough: chl spillover into GL3 lowers it in
         % bright Euks
         both = false(n, 1);
@@ -800,7 +800,7 @@ if any(pe3)
                 mg = median(dB(grp)); sg = min(max(1.4826 * mad(dB(grp), 1), 0.02), sig.crypto_join_max_sd);
                 jn = pe3 & ~crypto & okB & isfinite(dB) & dB < dB_cut & abs(dB - mg) <= sig.crypto_join_sd * sg & PEs > sig.crypto_join_min_PE;
                 crypto = crypto | jn;
-                joined = jn; %kept out of the dim/bright PE fit below (they decide crypto vs Euk with Syn only)
+                joined = jn; %kept out of the low-PE/high-PE fit below (they decide crypto vs Euk with Syn only)
                 info.crypto_join = struct('n', sum(jn), 'median', mg, 'sd', sg);
             end
         end
@@ -855,7 +855,7 @@ if any(pe3)
         class(cr & ~us & ~satG2 & PEs < sig.crypto_min_PE_above_syn) = 3;
         class(pe3 & satcr & ~us) = 4;
         info.crypto_split = struct('n', sum(cr), 'accepted', false, 'method', "spectrum", 'n_red', sum(red), 'n_main', sum(us & ~red), 'n_nospec', sum(cr & ~us), 'red_cut', rcut);
-        % 'gmm2d' (Nov 2026): dim cryptos are either red-shifted (spectral rule above) or
+        % 'gmm2d' (Nov 2026): low-PE cryptos are either red-shifted (spectral rule above) or
         % the low-PE group of a main-spectrum population that splits in PE. Dim and
         % bright differ by spectrum in some files (AR77, AR95 live and AR77 preserved:
         % red group ~0.3 below the main one, no PE gap) and by PE alone in others
@@ -939,9 +939,9 @@ if any(pe3)
             end
         end
     else
-        % no Syn reference: dim (3) below crypto_min_PE_above_syn Syn equivalents, else bright
+        % no Syn reference: low-PE (3) below crypto_min_PE_above_syn Syn equivalents, else high-PE (4)
         class(cr & PEs < sig.crypto_min_PE_above_syn) = 3;
-        % PE euks at or near GL2 saturation are bright cryptos: no other class carries
+        % PE euks at or near GL2 saturation are high-PE cryptos: no other class carries
         % that much PE (Syn on a particle and Euk with Syn hold ~one Syn's worth), and
         % saturation compresses their PE:chl and GL2:GL3 toward Syn-like values
         % (with peeuk_sat_spectrum, only those without a usable non-crypto spectrum;
@@ -1141,7 +1141,7 @@ if any(left) && sum(refset) >= sig.min_ref_n
         % 2026): there the crypto cloud reaches over the cut, and events with crypto neighbours
         % that pass the PE-euk test with the margin standing in for the crypto spectrum are
         % cryptos (crypto_spec and pe_euk are set, so the final rule check and the preserved
-        % wrapper agree). AR70B 17Nov2022(40) Sample(37): bright cryptos up to 0.03 below the
+        % wrapper agree). AR70B 17Nov2022(40) Sample(37): high-PE cryptos up to 0.03 below the
         % cut, 14 class 11 within 0.05 above it, same size, chl and PE; crypto PE:chl (-0.45)
         % near the Syn's (-0.08), so the clump rule took them
         if sig.catchall_crypto_margin > 0
@@ -1157,7 +1157,7 @@ if any(left) && sum(refset) >= sig.min_ref_n
             end
             info.n_catchall_crypto_margin = sum(nearz);
         end
-        % catch-all cryptos take dim/bright by the same rule as the main cryptos
+        % catch-all cryptos take low-PE/high-PE by the same rule as the main cryptos
         % (spectral split), not their neighbours' label: red-shifted
         % BL2:GL3 = 3, else 4; without a usable spectrum, GL2-saturated = 4, otherwise
         % by the PE floor (GL2 above the Syn median, log10 Syn equivalents)

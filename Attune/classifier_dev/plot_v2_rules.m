@@ -22,7 +22,7 @@ function plot_v2_rules(fcsdat, fcshdr, class, info, ttl, outfile)
 F = info.features; R = info.rules; e = info.trigger_edges;
 pn = {fcshdr.par.name};
 codes = [1 2 3 4 5 7 8];
-names = {'Euk' 'Syn' 'dim crypto' 'bright crypto' 'Euk with Syn' 'Pro' 'Syn on particle'};
+names = {'Euk' 'Syn' 'low-PE crypto' 'high-PE crypto' 'Euk with Syn' 'Pro' 'Syn on particle'};
 cols = [0 .6 0; 1 .55 0; 0 .8 .8; .9 0 .75; .55 .55 0; 0 .35 1; .6 .1 .1];
 ccol = @(k) cols(codes == k, :);
 lw = 1.1;
@@ -49,7 +49,7 @@ P = {'size' 'BL3' xs 'chl (BL3)' 'Size vs chl: detritus, Euk, Pro, Syn size, Syn
      'GL3' 'GL2' 'GL3' 'PE (GL2)' 'PE spectrum (green laser): Syn vs crypto'; ...
      'GL3' 'BL2' 'GL3' 'BL2 (PE, blue laser)' 'PE spectrum (blue laser): crypto boundary'; ...
      'size' 'PEchl' xs 'PE:chl (GL2-BL3)' 'Size vs PE:chl: Syn, PE euks, Syn on particle'; ...
-     'PEs' 'dB' 'PE, log10 Syn equivalents (BL2 where GL2 saturates)' 'BL2:GL3 minus Syn' 'PE euks: dim / bright crypto, Euk with Syn'; ...
+     'PEs' 'dB' 'PE, log10 Syn equivalents (BL2 where GL2 saturates)' 'BL2:GL3 minus Syn' 'PE euks: low-PE / high-PE crypto, Euk with Syn'; ...
      'size' 'dEuk' xs 'chl minus Euk chl-size line' 'Chl relative to Euks: Euk band, catch-all floor'};
 
 f = figure('Visible', 'off', 'Position', [20 20 2300 1150]);

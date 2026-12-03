@@ -260,27 +260,27 @@ Candidate fixes:
 - Now a Pro event is dropped only if GL2 is also more than 4 robust SDs above the Pro cluster's median GL2 (`pro_GL2_sd`). That file: old Pro dropped 237 → 115; the rest are larger events the fit put in a detritus component.
 - Low-PE euks (3): in the 60 scored files v2 calls at most ~100 per sample, as a diffuse group, not a tight cluster (`output/examples/lowPE*.png`).
 
-## Dim crypto (3), bright crypto (4), Euk with Syn (5)
+## Low-PE crypto (3), high-PE crypto (4), Euk with Syn (5)
 
-Replaces the low-/high-PE split above. The old scripts intended 3 = dim cryptos (possibly with Syn grazers) and 4 = bright cryptos.
+Replaces the low-/high-PE split above. The old scripts intended 3 = low-PE cryptos (possibly with Syn grazers) and 4 = high-PE cryptos.
 - **5 = Euk with Syn:** Syn-like PE spectrum, PE ~1–1.6 Syn equivalents, chl normal for Euks of that size (`examine_lowpe.m`). Not chance coincidences (low-PE per Euk does not scale with Syn abundance across files). Possible grazers with ingested Syn, or Syn attached; cytometry cannot tell which. Not included in Euk totals: classes are mutually exclusive, and any sums are decided case by case downstream (decision Nov 2026).
   - Events more than 0.5 log10 below the file's Euk chl-size line went to 8 (Syn on a particle; now left unassigned with flag 1, `euksyn_low_chl_class` = 0: see "Euk with Syn / Syn on particle side paths fixed" below): two groups in EN727 (1.2 and 0.24 below) and AR92 (0.8 below, 22%) (`examine_euksyn_en727.m`).
-- **3 = dim crypto, 4 = bright crypto:** cryptophyte-type spectrum (BL2:GL3 > 0.3 below Syn). In EN727/AR95 two compact groups: dim (PE ~0.25–0.75 above Syn, BL2:GL3 ~0.85–1.0 below Syn, side scatter ~0) and bright (PE 1.2–2.2, BL2:GL3 ~0.6 below, side scatter 0.2–1.2) (`output/crypto_groups.png`).
+- **3 = low-PE crypto, 4 = high-PE crypto:** cryptophyte-type spectrum (BL2:GL3 > 0.3 below Syn). In EN727/AR95 two compact groups: low-PE (PE ~0.25–0.75 above Syn, BL2:GL3 ~0.85–1.0 below Syn, side scatter ~0) and high-PE (PE 1.2–2.2, BL2:GL3 ~0.6 below, side scatter 0.2–1.2) (`output/crypto_groups.png`).
   - Per-file 2-group fit on [PE in Syn equivalents, BL2:GL3 − Syn], accepted only if each group ≥15 events, compact (PE SD ≤ 0.4, BL2:GL3 SD ≤ 0.2), ≥3 pooled SDs apart, and the dimmer group more red-shifted. Accepted in all 3 crypto-rich EN727 test files and AR95 22Oct(10); not in summer.
   - Without an accepted split: crypto-type events with PE > 0.5 log10 (~3 Syn) above Syn are 4; dimmer ones are Euks (1).
 - 60 files (old 3/4 → v2 3/4/5): AR92 785/91 → 0/142/353; AR95 791/2712 → 208/2291/274; EN727 1054/2334 → 848/1637/110; HRS2609 1111/193 → 0/264/396. Strict agreement EN727 0.907 → 0.918; others unchanged.
-- Plot colours: dim crypto cyan, bright crypto magenta, Euk with Syn olive.
+- Plot colours: low-PE crypto cyan, high-PE crypto magenta, Euk with Syn olive.
 
 ## Pro and the detritus chl:size cut
 
 - The fixed detritus cut (chl:size < 0.04) sliced the lower-right edge of the Pro cloud, where the largest Pro sit at the chl trigger edge: in AR92 15Aug(18) Pro(7) it dropped 466 of 477 lost Pro (size ~−1.31 vs −1.53 for kept Pro).
 - Pro now fail it only if also more than 4 robust SDs below the Pro cluster's median chl:size (`pro_chlSSC_sd`). That file: old Pro dropped 477 → 12; v2 Pro 27,621 vs old 26,944.
 
-## Large Euks, bright cryptos near GL2 saturation, and the dim/bright PE floor
+## Large Euks, high-PE cryptos near GL2 saturation, and the dim/bright PE floor
 
-- **Large Euks in a PE-euk component** (AR95 22Oct(5) Sample(24)): a broad large-particle component held bright cryptos and large Euks and was named PE euk; the Euks (no PE) failed the PE-euk test and became 0. Events in a PE-euk component without PE are now Euks. Lost large Euks 63 → 3.
+- **Large Euks in a PE-euk component** (AR95 22Oct(5) Sample(24)): a broad large-particle component held high-PE cryptos and large Euks and was named PE euk; the Euks (no PE) failed the PE-euk test and became 0. Events in a PE-euk component without PE are now Euks. Lost large Euks 63 → 3.
 - **Euk chl:size cut** is now the looser of (Euk median − 0.7) and the midpoint between the Euk median and the median of the file's large non-phyto particles (`nonphyto_min_n` ≥ 50), so variable Euks only need to be closer to the Euks than to the non-phyto cloud.
-- **Bright cryptos near GL2 saturation** (AR95 18Oct AltPro(16) Euk(12)): GL2 ~1.4–1.5 gives a Syn-like PE:chl and GL2:GL3 just above 0.1, so 101 old bright cryptos failed the PE-euk test. The test now also accepts BL2:GL3 > 0.3 below Syn. v2 bright crypto 287 → 382 of 393 old.
+- **High-PE cryptos near GL2 saturation** (AR95 18Oct AltPro(16) Euk(12)): GL2 ~1.4–1.5 gives a Syn-like PE:chl and GL2:GL3 just above 0.1, so 101 old high-PE cryptos failed the PE-euk test. The test now also accepts BL2:GL3 > 0.3 below Syn. v2 high-PE crypto 287 → 382 of 393 old.
 - **Dim/bright fallback**: when the per-file 2-group split is not accepted, crypto-type events with PE < 1 log10 (~10 Syn) above Syn are dim (3), brighter are bright (4) (`crypto_min_PE_above_syn`). (An earlier version wrongly sent these dim events to Euk.)
 - 60 files, old dim/bright → v2 dim/bright/Euk+Syn: AR92 785/91 → 268/127/353; AR95 791/2712 → 1039/2910/274; EN727 1054/2334 → 1119/1703/113; HRS2609 1111/193 → 821/229/396.
 - Median agreement AR92 0.981, AR95 0.953, EN727 0.908 (was 0.918; lowest file 0.783, more v2 adds), HRS2609 0.970. Euk v2/old median 1.007–1.029.
@@ -297,14 +297,14 @@ Replaces the low-/high-PE split above. The old scripts intended 3 = dim cryptos 
 The two-group fit and the single-group rule below were part of the `'gmm'` split, since replaced by the two-step rule ("Two-step rule, live and preserved"). Removed 30 Nov 2026 (classifier review step 6): see `RETIRED_RULES.md`.
 
 - AR95 18Oct AltPro(16) Euk(12): the crypto-type events form one compact group (2-group split rejected, groups 1.0 SD apart), and the per-event PE floor cut it into "dim" and "bright" halves.
-- Now, without an accepted split: if the crypto-type events form one compact group (robust SD of PE ≤ 0.4 and of BL2:GL3 ≤ 0.2), the whole group is labelled by its median PE (≥ 1 log10 above Syn → bright); only diffuse groups (summer) are split by the PE floor event by event. That file: all bright, 382 of 393 old bright cryptos.
-- Single-group outliers (Nov 2026): within a single compact crypto group, events more than 4 robust SDs below (above) the group's median PE are dim (bright) (`crypto_outlier_sd`; removed with the `'gmm'` split). AR95 21Oct AltPro(5) Pro(2): 5 low-PE events (PE ~0 vs bright median ~1.35) that had been called bright are now dim; all 80 old bright cryptos stay bright.
-- Decision (Nov 2026): option (a). Dim events with a Syn-like PE spectrum are Euk with Syn (5) or, with much less chl than Euks, Syn on particle (8); dim crypto (3) requires a cryptophyte spectrum. Many v1 dim cryptos therefore become 5 (e.g. 14 of 26 in AR95 21Oct AltPro(5)).
+- Now, without an accepted split: if the crypto-type events form one compact group (robust SD of PE ≤ 0.4 and of BL2:GL3 ≤ 0.2), the whole group is labelled by its median PE (≥ 1 log10 above Syn → high-PE); only diffuse groups (summer) are split by the PE floor event by event. That file: all bright, 382 of 393 old high-PE cryptos.
+- Single-group outliers (Nov 2026): within a single compact crypto group, events more than 4 robust SDs below (above) the group's median PE are low-PE (high-PE) (`crypto_outlier_sd`; removed with the `'gmm'` split). AR95 21Oct AltPro(5) Pro(2): 5 low-PE events (PE ~0 vs bright median ~1.35) that had been called bright are now dim; all 80 old high-PE cryptos stay bright.
+- Decision (Nov 2026): option (a). Dim events with a Syn-like PE spectrum are Euk with Syn (5) or, with much less chl than Euks, Syn on particle (8); low-PE crypto (3) requires a cryptophyte spectrum. Many v1 low-PE cryptos therefore become 5 (e.g. 14 of 26 in AR95 21Oct AltPro(5)).
 - Two-sided single-group fix, 60 files: AR95 dim 437 → 505, bright 3512 → 3444; other cruises within ±10; agreement unchanged.
 
 ## Syn-check rejects re-checked as Euks
 
-- AR95 21Oct AltPro(5) Pro(2): 4 v1 dim cryptos were unassigned. The mixture put them in a Syn component, the Syn check rejected them (PE:chl −2.2 to −1.1 vs Syn −0.29), and nothing re-examined them; three were just under the PE-euk size minimum (Syn + 0.6) and one just under the has-PE PE:chl cutoff. They have Euk-level chl for their size, ~0.1–1 Syn's PE and a Syn-like GL2:GL3, like the file's Euk-with-Syn events.
+- AR95 21Oct AltPro(5) Pro(2): 4 v1 low-PE cryptos were unassigned. The mixture put them in a Syn component, the Syn check rejected them (PE:chl −2.2 to −1.1 vs Syn −0.29), and nothing re-examined them; three were just under the PE-euk size minimum (Syn + 0.6) and one just under the has-PE PE:chl cutoff. They have Euk-level chl for their size, ~0.1–1 Syn's PE and a Syn-like GL2:GL3, like the file's Euk-with-Syn events.
 - Events rejected by the Syn check are now re-checked as Euks: chl within 0.5 of the Euk chl-size line, not smaller than Syn − 0.5, above the detritus cut → Euk with Syn (5) if PE is detected, PE:chl > Euk median + 1 (`euksyn_min_PEchl_above_euk`) and the spectrum is Syn-like (or GL3 too low to tell); otherwise Euk (1). That file: all 4 → 5; 42 rejects → 5 and 8 → 1 overall.
 
 ## Catch-all for cell-like events
@@ -379,15 +379,15 @@ Across the 60 files the gap is found in 24. In most of these it lies below all S
 
 ### Crypto spectrum relative to the Syn spread; no PE-euk entry on spectrum alone (Nov 2026)
 
-- **Problem:** in your old classes, dim crypto (3) look the same in every file: PE:chl 1.3–1.5 log below Syn, PE about one Syn's worth, size 1.1–1.6 above Syn. Their spectrum is crypto-shifted only in EN727 (BL2:GL3 median 0.88 below Syn). In AR92, AR95 and HRS2609 it sits only 0.05–0.27 below Syn.
-- **Why the fixed cut failed:** the v2 crypto cut (BL2:GL3 0.3 below Syn) is 3.7 Syn SDs in EN727 but only 1–1.8 SDs in the AR92 and HRS2609 summer files, where Syn pigment types mix. There v2 sent the old dim crypto to Euk with Syn or Euk. It also pulled Syn-like events (PE:chl at Syn level, about 1 log larger than Syn) into dim crypto: in HRS2609 17Aug(11), 182 of v2's 233 dim crypto were old Syn or unassigned.
+- **Problem:** in your old classes, low-PE crypto (3) look the same in every file: PE:chl 1.3–1.5 log below Syn, PE about one Syn's worth, size 1.1–1.6 above Syn. Their spectrum is crypto-shifted only in EN727 (BL2:GL3 median 0.88 below Syn). In AR92, AR95 and HRS2609 it sits only 0.05–0.27 below Syn.
+- **Why the fixed cut failed:** the v2 crypto cut (BL2:GL3 0.3 below Syn) is 3.7 Syn SDs in EN727 but only 1–1.8 SDs in the AR92 and HRS2609 summer files, where Syn pigment types mix. There v2 sent the old low-PE crypto to Euk with Syn or Euk. It also pulled Syn-like events (PE:chl at Syn level, about 1 log larger than Syn) into low-PE crypto: in HRS2609 17Aug(11), 182 of v2's 233 low-PE crypto were old Syn or unassigned.
 - **Changes:**
-  - **Relative cut:** the crypto-type spectrum must be below Syn by at least the larger of 0.3 and `crypto_dB_sd` (2) robust SDs of the file's Syn BL2:GL3. The same applies to the GL2:GL3 fallback. At 3 SDs, half of AR92's bright cryptos would have failed.
-  - **No entry on spectrum alone:** events entering the PE-euk step on spectrum alone need PE:chl below the Syn median (`peeuk_spec_PEchl_below_syn` = 0), unless GL2 saturates (bright cryptos).
+  - **Relative cut:** the crypto-type spectrum must be below Syn by at least the larger of 0.3 and `crypto_dB_sd` (2) robust SDs of the file's Syn BL2:GL3. The same applies to the GL2:GL3 fallback. At 3 SDs, half of AR92's high-PE cryptos would have failed.
+  - **No entry on spectrum alone:** events entering the PE-euk step on spectrum alone need PE:chl below the Syn median (`peeuk_spec_PEchl_below_syn` = 0), unless GL2 saturates (high-PE cryptos).
   - **Your decision:** summer and fall low-PE:chl euks with a Syn-like spectrum are Euk with Syn (5).
 - **Effect over the 60 files:**
 
-  | Cruise | v2 dim crypto | v2 bright crypto | Euk with Syn |
+  | Cruise | v2 low-PE crypto | v2 high-PE crypto | Euk with Syn |
   |---|---|---|---|
   | AR92 | 287 → 32 | 128 → 129 | 609 → 672 |
   | AR95 | 510 → 466 | 3,637 → 3,635 | 656 → 665 |
@@ -395,21 +395,21 @@ Across the 60 files the gap is found in 24. In most of these it lies below all S
   | HRS2609 | 995 → 247 | 229 → 211 | 759 → 881 |
 
   Agreement medians are unchanged (HRS2609 0.977 → 0.978).
-- **Still open:** many old dim crypto in summer files are plain Euk in v2. They fail the absolute PE thresholds `pe_min_PEchl` (−2.2) and `peeuk_min_GL2` (−1.0), sitting at PE:chl about −2.4 and GL2 −0.8 to −1.2. That is about 10x more PE per chl than plain Euks (about −3.5).
+- **Still open:** many old low-PE crypto in summer files are plain Euk in v2. They fail the absolute PE thresholds `pe_min_PEchl` (−2.2) and `peeuk_min_GL2` (−1.0), sitting at PE:chl about −2.4 and GL2 −0.8 to −1.2. That is about 10x more PE per chl than plain Euks (about −3.5).
 
-### PE euks: chl-spillover floor, saturated GL2 = bright crypto, spectrum vs every Syn type (Nov 2026)
+### PE euks: chl-spillover floor, saturated GL2 = high-PE crypto, spectrum vs every Syn type (Nov 2026)
 
-The old dim crypto class is known to be a mixture, so agreement with it is not a target.
+The old low-PE crypto class is known to be a mixture, so agreement with it is not a target.
 
 **Changes:**
 
 - **PE present on large particles.** PE:chl must be at least `peeuk_spill_sd` (3) robust SDs above the large Euks' PE:chl-vs-chl trend. Large Euks show PE-channel signal only from chl spillover, and their PE:chl falls with chl (about −3 at chl 0.5, −4 at chl 2.5). This replaces the fixed `pe_min_PEchl` (−2.2) and `peeuk_min_GL2` (−1.0) cuts, which ran through a separate PE band 1–1.5 log above the Euk cloud in summer files (`output/examples/pe_spillover.png`). The fixed cuts remain the fallback when a file has fewer than 50 large Euks.
-- **Saturated GL2 means bright crypto.** PE euks at or near GL2 saturation are bright crypto regardless of spectrum. No other class carries that much PE, and saturation compresses PE:chl and GL2:GL3 toward Syn-like values. The dim/bright two-group fit still uses only events with a crypto-type spectrum, so the EN727 split is still accepted.
-- **Spectrum vs every Syn type.** Syn can be a mix of pigment types. HRS2609 17Aug(11) has a second type about 0.7 below the main one in BL2:GL3, and v2's dim crypto there had exactly that spectrum (`output/examples/dim_crypto_spectra.png`). An unsaturated PE euk is crypto-type only if its spectrum is below the 1st percentile of the file's Syn spectrum minus 0.1 (`crypto_syn_low_prc`, `crypto_syn_low_margin`). Otherwise it is Euk with Syn. The exception is events with more than 10 Syn's worth of PE (`crypto_min_PE_above_syn`): they keep the median-relative cut, because unsaturated bright cryptos in HRS2609 sit within the Syn spectral spread (without this, HRS2609 bright crypto fell from 211 to 58).
+- **Saturated GL2 means high-PE crypto.** PE euks at or near GL2 saturation are high-PE crypto regardless of spectrum. No other class carries that much PE, and saturation compresses PE:chl and GL2:GL3 toward Syn-like values. The dim/bright two-group fit still uses only events with a crypto-type spectrum, so the EN727 split is still accepted.
+- **Spectrum vs every Syn type.** Syn can be a mix of pigment types. HRS2609 17Aug(11) has a second type about 0.7 below the main one in BL2:GL3, and v2's low-PE crypto there had exactly that spectrum (`output/examples/dim_crypto_spectra.png`). An unsaturated PE euk is crypto-type only if its spectrum is below the 1st percentile of the file's Syn spectrum minus 0.1 (`crypto_syn_low_prc`, `crypto_syn_low_margin`). Otherwise it is Euk with Syn. The exception is events with more than 10 Syn's worth of PE (`crypto_min_PE_above_syn`): they keep the median-relative cut, because unsaturated high-PE cryptos in HRS2609 sit within the Syn spectral spread (without this, HRS2609 high-PE crypto fell from 211 to 58).
 
 **Results, 60 files:**
 
-| Cruise | Dim crypto (v2) | Bright crypto (v2) | Euk with Syn | Euk v2/old (median) | Agreement (median) |
+| Cruise | Low-PE crypto (v2) | High-PE crypto (v2) | Euk with Syn | Euk v2/old (median) | Agreement (median) |
 |---|---|---|---|---|---|
 | AR92 | 32 → 5 | 129 → 140 | 672 → 1,181 | 1.009 → 0.994 | 0.984 → 0.983 |
 | AR95 | 466 → 425 | 3,635 → 3,676 | 665 → 1,065 | 1.033 → 1.021 | 0.953 → 0.945 |
@@ -417,7 +417,7 @@ The old dim crypto class is known to be a mixture, so agreement with it is not a
 | HRS2609 | 247 → 26 | 211 → 217 | 881 → 1,711 | 1.022 → 1.001 | 0.978 → 0.974 |
 
 - In summer files, the low-PE:chl euks with a Syn-type spectrum are now Euk with Syn, as decided.
-- The small agreement drops come from the old dim crypto class, which mixes groups v2 now separates.
+- The small agreement drops come from the old low-PE crypto class, which mixes groups v2 now separates.
 
 ### PE euks: spill floor at the residual valley, saturated events by spectrum (Nov 2026)
 
@@ -429,7 +429,7 @@ The old dim crypto class is known to be a mixture, so agreement with it is not a
 **Saturated events (`peeuk_sat_spectrum = true`).** Chl spillover and Syn PE share the same BL2:GL3 spectrum.
 - **GL2 saturated, BL2/GL3 on scale.** Such events are crypto only with a crypto-type spectrum.
 - **BL3 saturated.** Chl is capped, so PE:chl is overstated. An event with a usable non-crypto spectrum is not a PE euk.
-- **Example.** In EN627 C45N05 about 10 BL3-saturated bright Euks had been forced to bright crypto. About 20 more hand-gated "Euks" there carry crypto-type PE far above spillover and stay crypto.
+- **Example.** In EN627 C45N05 about 10 BL3-saturated bright Euks had been forced to high-PE crypto. About 20 more hand-gated "Euks" there carry crypto-type PE far above spillover and stay crypto.
 - **Held-out (on top of the valley floor).** 151 runs change: 138 up, 13 down (worst −0.0008). PE euks within 20% of hand: tuning CHL 0.41 → 0.44, 2a 0.50 → 0.53.
 - **Live.** Cruise means are flat or up (AR95 0.9338 → 0.9344, EN727 0.9281 → 0.9280).
 
@@ -442,9 +442,9 @@ The old dim crypto class is known to be a mixture, so agreement with it is not a
 - **Where it fires.** 5 of 607 held-out runs: AT46 C17N02, EN727 C20N02, AR43 C02N24 PE, MVCO MV417N04, MV432N04 PE. All five share GL2:GL3 0.55–0.61 and BL2−GL2 −0.34 to −0.42. It never fires in live files (7 cruises × 40 files), where class 5 has PE:chl SD 0.4–1.6 and PE independent of chl. Not Crocosphaera-like: PE:chl ~13x below Syn, cells larger than Euks, 4.7 °C water (AT46).
 - **What it is (27 Nov 2026): Euks whose PE channels are raised by preservation, not a PE population.** Each class-6 sample was compared with the live file nearest in time (AT46 C17N02 75 min, AR43 C02N24 1 min, EN727 C02N02 53 min, EN727 C20N12 1 min). The live sample has the same Euks (same size and chl) with GL2 1.5–2.3 log10 lower and GL2:GL3 −0.3 to −0.5 (preserved 0.53–0.61), and no events where class 6 sits. The whole preserved Euk cloud shifts up on GL2 (+1.3 to +2.5) while Syn moves ~0.3. Class 6 is the top of that shifted cloud, where the extra signal is tight and tracks chl. Hand gates in AT46 C17N02 follow the same shift (383 hand PE euks).
 - **Downstream.** Counted as Euk: in the Euk columns (`Euk_celltypes = [1 6]`) with its own `Euk_PE_shift` columns (`generate_attune_table`); in `euk` and `euk_leqXum` with its own `euk_pe_shift_*` subset in `preserved_table` and the `merge_discrete_tables` extra of the same name; as Euk (1) in the held-out scoring, `live_holdout_*` and `score_agreement`'s merged agreement. Kept as its own code in the class files, `n6_peeuk_cluster` in the class log, and the review (brown, "Euk, PE shift (preserved)").
-- **EN727 C20N02 and `dimcrypto`.** The 860 events the discrete `dimcrypto` rule moved to dim crypto are the same population as v2's class 6 there: size 0.75 vs 0.80, GL2:GL3 0.60 vs 0.61, BL2−GL2 −0.32 vs −0.34, dB +0.05 vs +0.03 (the run's cryptos: dB −0.7 to −0.8). v2's re-check of Syn-check rejects split the cloud at a PE:chl cut (below: Euk, above: class 5, then 6). `dimcrypto` now sends its group to class 6 when the group's dB is at or above the crypto cut and its GL2:GL3 is at least 0.15 above Syn; crypto-type groups still go to 3. EN727 C20N02: class 6 192 → 1,052 events, dim crypto 901 → 41.
+- **EN727 C20N02 and `lowpe_crypto` (was `dimcrypto`).** The 860 events the discrete `lowpe_crypto` rule (was `dimcrypto`) moved to low-PE crypto are the same population as v2's class 6 there: size 0.75 vs 0.80, GL2:GL3 0.60 vs 0.61, BL2−GL2 −0.32 vs −0.34, dB +0.05 vs +0.03 (the run's cryptos: dB −0.7 to −0.8). v2's re-check of Syn-check rejects split the cloud at a PE:chl cut (below: Euk, above: class 5, then 6). `dimcrypto` now sends its group to class 6 when the group's dB is at or above the crypto cut and its GL2:GL3 is at least 0.15 above Syn; crypto-type groups still go to 3. EN727 C20N02: class 6 192 → 1,052 events, low-PE crypto 901 → 41.
 
-**Dim/bright crypto split: robust compactness (`crypto_robust_compact`, 27 Nov 2026; part of the `'gmm'` split, removed 30 Nov 2026).** The two-group fit's compactness check now uses each group's robust SD (1.4826 MAD of its hard-assigned members) instead of the Gaussian SD. In EN727 27Jan2025(4) Sample(41) a few dim stragglers gave the dim group a dB SD of 0.217 (limit 0.2; robust ~0.1). That rejected a clear split (separation 4.3). The single-group fallback's median PE then fell at 0.999, just under the 10-Syn floor, and 39 unsaturated bright cryptos were called dim. With the change: 31 dim / 100 bright (was 68 / 63).
+**Low-PE/high-PE crypto split: robust compactness (`crypto_robust_compact`, 27 Nov 2026; part of the `'gmm'` split, removed 30 Nov 2026).** The two-group fit's compactness check now uses each group's robust SD (1.4826 MAD of its hard-assigned members) instead of the Gaussian SD. In EN727 27Jan2025(4) Sample(41) a few dim stragglers gave the dim group a dB SD of 0.217 (limit 0.2; robust ~0.1). That rejected a clear split (separation 4.3). The single-group fallback's median PE then fell at 0.999, just under the 10-Syn floor, and 39 unsaturated high-PE cryptos were called dim. With the change: 31 dim / 100 bright (was 68 / 63).
 - **Held-out:** hand low-/high-PE euk vs auto dim/bright match: tuning 0.908 → 0.932, 2a 0.945 → 0.947, 2a′ 0.798 (same), 2b 0.825 → 0.824. Split accepted in 23 → 29, 25 → 28, 0 → 0 and 8 → 9 runs. Overall agreement unchanged in every set.
 - **Live (7 cruises × 40 files):** split accepted in more files (EN727 36 → 40, AR77 1 → 7, AR95 4 → 5); no file's agreement moves by more than 0.005.
 
@@ -515,7 +515,7 @@ The old dim crypto class is known to be a mixture, so agreement with it is not a
   - Held-out: means change by at most 0.0001 (tuning 0.8889 → 0.8888, 2a 0.8920 → 0.8919, 2a′ and 2b unchanged); 16 of about 2,250 class-11 events were hand Syn.
 
 **Euk with Syn PE ceiling (`euksyn_max_syn_PE_prc`, off; code removed 30 Nov 2026).** Class 5 above the file's Syn GL2 99th percentile (BL2 against the Syn BL2 percentile where GL2 saturates) becomes Euk (1). It applies after class 6, Syn on particle and the catch-all.
-- **The `cryptokeep` fix.** Discrete `cryptokeep` now skips events moved by the ceiling. Their GL2:GL3 is compressed by GL2 saturation: MVCO MV418N01 would otherwise have turned 197 of them into dim crypto.
+- **The `cryptokeep` fix.** Discrete `cryptokeep` now skips events moved by the ceiling. Their GL2:GL3 is compressed by GL2 saturation: MVCO MV418N01 would otherwise have turned 197 of them into low-PE crypto.
 - **Live held-out.** PE euk totals move onto the old classes: T 9,314 → 9,042 (old 9,071), L1 45,023 → 43,774 (43,818), L2 21,970 → 21,269 (21,228). Merged agreement changes by at most 0.0005; 1–2 files per set flip pass/fail near the ±20% limit.
 - **Preserved held-out.** Set means: tuning 0.8887 (unchanged), 2a 0.8918 → 0.8920, 2a′ 0.9230 (unchanged), 2b 0.9058 → 0.9060. The 3,319 moved events are hand Euk 1,099, PE euk 339, Syn 108 and none 1,773.
 - **Examples.**
@@ -672,11 +672,11 @@ The old dim crypto class is known to be a mixture, so agreement with it is not a
 
 ### Trigger-noise pile and rare Syn (Nov 2026)
 
-- **Problem.** In AR34B, RB1904 and EN627 (no OD2, low trigger thresholds), no-PE events within 0.4 of the chl trigger are 60–98% of the chl-bearing events (non-Pro files after 2019: under 25%; `measure_edge_pile.m`). The mixture spent its components on them: real Syn were absorbed, and a few bright cryptos were named Syn. Some files fell to 0.03–0.25.
+- **Problem.** In AR34B, RB1904 and EN627 (no OD2, low trigger thresholds), no-PE events within 0.4 of the chl trigger are 60–98% of the chl-bearing events (non-Pro files after 2019: under 25%; `measure_edge_pile.m`). The mixture spent its components on them: real Syn were absorbed, and a few high-PE cryptos were named Syn. Some files fell to 0.03–0.25.
 - **Changes in `assign_class_v2`:**
   1. **Capped fit.** In non-Pro files where the pile is over `edge_pile_max_frac` (0.5) of chl events, it enters the fit sample at most `edge_pile_fit_ratio` (1) times the other events, with enough events left to fit the largest mixture (`info.edge_pile_frac`, `info.edge_pile_capped`).
   2. **Pile labels.** In those files pile events may only be Euk or unassigned and stay out of the catch-all. Euk-labelled pile events are unassigned at any size, as the old per-cruise classifiers did (raw BL3 < 200 with a trigger of 100). Flag 3.
-  3. **Rare Syn.** If no component is named Syn, events with PE, a Syn-type spectrum, and PE:chl and size near the `cfg` Syn defaults start as Syn (at least `syn_rescue_min_n`, 20), then pass the usual Syn checks (`info.syn_rescued`). They must have chl above the chl trigger + 0.4: in RB1904 12May Sample(1) the PE-triggered pile below the chl trigger otherwise became the Syn reference (2,187 false Syn on particle; saturated bright cryptos called dim).
+  3. **Rare Syn.** If no component is named Syn, events with PE, a Syn-type spectrum, and PE:chl and size near the `cfg` Syn defaults start as Syn (at least `syn_rescue_min_n`, 20), then pass the usual Syn checks (`info.syn_rescued`). They must have chl above the chl trigger + 0.4: in RB1904 12May Sample(1) the PE-triggered pile below the chl trigger otherwise became the Syn reference (2,187 false Syn on particle; saturated high-PE cryptos called dim).
   4. **Syn PE gap.** The gap search uses only Syn-named events no larger than Syn + `syn_size_tol`. A bright-crypto component named Syn had put the gap above the real Syn and removed every one of them (AR34B 16Apr c, 22Apr d).
   5. **Guards.** If no mixture can be fitted, v2 returns all 0 instead of crashing (AR28B 03Apr2018A Sample(10) is 100% pile). Both "nothing to classify" exits now set `info.syn_type`, `info.flag` and `info.features`.
 - **Effect.** Median (lowest) agreement over 12 files: AR34B 0.92 (0.78), EN627 0.92 (0.83), RB1904 0.93 (0.86), TN368 0.89 (0.56). Changes 1–3 never trigger after 2019; change 4 moved 1–3 events in 3 of 48 files there.

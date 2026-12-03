@@ -87,7 +87,9 @@ Events with no class. Some carry a flag (below).
 - **Tables:** Syn columns. The live Syn total = class 2 + flag 7.
 - **Preserved PE runs:** the wrapper unassigns a faint group at the PE trigger below the Syn (`pe_syn_trim`) and catch-all Syn with chl:size below `pe_catchall_syn_min_chlSSC`.
 
-### 3 Dim crypto and 4 bright crypto
+### 3 Low-PE crypto and 4 high-PE crypto
+
+Called dim and bright crypto (`Crypto_dim`, `Crypto_bright`) before 2 Dec 2026. Class 3 also takes every red-shifted crypto (spectrum step 1 below) whatever its PE; in the runs checked the red-shifted group is also the low-PE one.
 
 - **PE-euk test:**
   - Pigment present and PE detected: GL2 above the large Euks' PE:chl-vs-chl spillover trend + `peeuk_spill_sd` (3) robust SDs, capped at the residual valley. With fewer than `peeuk_spill_min_n` large Euks, `peeuk_min_GL2` is used instead.
@@ -101,7 +103,7 @@ Events with no class. Some carry a flag (below).
   - GL2-saturated events are crypto-type unless a usable BL2:GL3 says otherwise.
   - Events on the file's crypto spectrum join the crypto group (`crypto_join_*`).
   - Events crypto-type on both spectra are crypto (`crypto_both_spectra`, live and preserved): BL2:GL3 below the median-relative cut and GL2:GL3 below every Syn type. Where the Syn spectrum has a long low tail, the BL2:GL3 low end falls below the file's own cryptos (AR92 preserved C25N02).
-- **Dim/bright split (one method, live and preserved), with at least `min_ref_n` Syn:**
+- **Low-PE/high-PE split (one method, live and preserved), with at least `min_ref_n` Syn:**
   1. **Spectrum:** BL2:GL3 against the Syn in the fixed window `crypto_syn_ref_window` (BL2−GL2 −0.40 to −0.10). Red-shifted (below `crypto_red_dB_ref`, −0.70) = 3. With too few window Syn, the all-Syn reference and `crypto_red_dB` are used.
   2. **PE among the main-spectrum events:** a two-group fit in PE, including GL2-saturated events at their BL2-estimated PE. It needs at least `crypto_split_min_n` events in the fit (GL2-saturated ones included) and is accepted when both groups are populated and compact, at least `crypto_min_sep` apart, and with a density gap (`crypto_pe_gap_max`); the lower group = 3.
   3. **No PE split:** events just above the red cut follow PE toward the nearer group (`crypto_pe_follow`).
@@ -110,8 +112,8 @@ Events with no class. Some carry a flag (below).
 - **With fewer Syn than `min_ref_n`:** 3 below `crypto_min_PE_above_syn` Syn equivalents of PE, else 4.
 - **Catch-all cryptos:** need a crypto-type spectrum (`catchall_crypto_spectrum`), then take 3 or 4 by the same rules, not their neighbours' label.
   - **Margin:** catch-all events with crypto neighbours less than `catchall_crypto_margin` (0.1 log10) above the crypto cut in BL2:GL3 count as crypto-type for both the crypto spectrum and the PE-euk test, if they have PE above the large-Euk spillover trend, pigment, size above Syn + `peeuk_size_above_syn` and chl:size above the detritus cut, and are not pile events. If they then meet the crypto rules they are 3 or 4, not Syn clumps (crypto clouds that straddle the cut). They are marked in `rule_ref` so the final check and the preserved wrapper keep them.
-- **Preserved:** the wrapper keeps crypto-named component events that v2's event test dropped when their PE:chl is `cryptokeep.PEchl_above_euk` above the Euks: dim or bright by v2's per-event PE estimate (`rule_ref.pe_est`, from BL2 where GL2 saturates), and bright if GL2 saturates. It also takes a compact rejected low-PE group as dim crypto (`dimcrypto`).
-- **Tables:** own columns `Crypto_dim` and `Crypto_bright`. Scoring pools 3, 4 and 5 as PE euk (the hand gates have only that group).
+- **Preserved:** the wrapper keeps crypto-named component events that v2's event test dropped when their PE:chl is `cryptokeep.PEchl_above_euk` above the Euks: low-PE or high-PE by v2's per-event PE estimate (`rule_ref.pe_est`, from BL2 where GL2 saturates), and high-PE if GL2 saturates. It also takes a compact rejected low-PE group as low-PE crypto (`lowpe_crypto`, was `dimcrypto`).
+- **Tables:** own columns `Crypto_lowPE` and `Crypto_highPE`. Scoring pools 3, 4 and 5 as PE euk (the hand gates have only that group).
 
 ### 5 Euk with Syn
 

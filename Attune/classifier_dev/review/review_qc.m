@@ -57,7 +57,7 @@ q.syn_PE_floor = finite_or_nan(fieldor(info, 'syn_PE_floor', NaN));
 % population) shows. NaN when the class has too few events for a stable median
 q = add_cluster(q, info, cls == 2, 'syn', 50, true);
 q = add_cluster(q, info, cls == 1, 'euk', 50, false);
-% dim and bright crypto apart: they sit ~1.5 log apart in PE, so a median over both
+% low-PE and high-PE crypto apart: they sit ~1.5 log apart in PE, so a median over both
 % jumps with the dim:bright mix
 q = add_cluster(q, info, cls == 3, 'dcry', 20, false);
 q = add_cluster(q, info, cls == 4, 'bcry', 20, false);

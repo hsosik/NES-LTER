@@ -10,7 +10,7 @@ function [P, T] = analyze_preservation_shift(scheme)
 % Populations (live: v2 on underway files; preserved: scheme on the run used
 % for that group in the discrete table):
 %   Syn 2 (PE run, else CHL), Euk 1 (CHL, else PE), Pro 7 (pro run; live from
-%   Pro-setting underway files only), dim crypto 3 and bright crypto 4 (CHL)
+%   Pro-setting underway files only), low-PE crypto 3 and high-PE crypto 4 (CHL)
 % The preserved hand gates (scheme 'hand') use old codes: Euk 1, Syn 2, Pro 4.
 % Also the live null: the two nearest underway files compared with each other.
 %
@@ -29,7 +29,7 @@ p1 = 1.1962; %Attune_SC2vol SSC-H slope (14 Nov 2026)
 min_n = 50; min_n_crypto = 20;
 % pop, live class, preserved class (disc), preserved class (hand), preserved run order
 pops = {'Syn' 2 2 2 {'PE' 'CHL'}; 'Euk' 1 1 1 {'CHL' 'PE'}; 'Pro' 7 7 4 {'pro'}; ...
-    'crypto_dim' 3 3 NaN {'CHL' 'PE'}; 'crypto_bright' 4 4 NaN {'CHL' 'PE'}};
+    'crypto_lowpe' 3 3 NaN {'CHL' 'PE'}; 'crypto_highpe' 4 4 NaN {'CHL' 'PE'}};
 qv = {'size' 'size_p10' 'size_p25' 'size_p75' 'size_p90' 'size_sd' 'BL3' 'GL2' 'PEchl'};
 
 f = dir(fullfile(od, 'presshift2_*.mat'));

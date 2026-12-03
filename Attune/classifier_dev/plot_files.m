@@ -19,7 +19,7 @@ for i = 1:size(L, 1)
     c = load(fullfile(bp, 'class', regexprep(fn, '\.fcs$', '.mat')), 'class'); old = c.class(:, 1);
     o = old; o(~ismember(o, [0 1 2 3 4 7])) = 0;
     ag = sum(o == new & o ~= 0) / sum(o ~= 0 | new ~= 0);
-    ttl = sprintf('%s   agreement %.3f   old low-PE %d / v2 dim crypto %d, old high-PE %d / v2 bright crypto %d, v2 Euk+Syn %d   trigger %s %g', fn, ag, sum(o == 3), sum(new == 3), ...
+    ttl = sprintf('%s   agreement %.3f   old low-PE %d / v2 low-PE crypto %d, old high-PE %d / v2 high-PE crypto %d, v2 Euk+Syn %d   trigger %s %g', fn, ag, sum(o == 3), sum(new == 3), ...
         sum(o == 4), sum(new == 4), sum(new == 5), h.tr1_par, h.tr1_level);
     plot_class_cytograms(d, h, old, new, info, ttl, fullfile(outdir, 'examples', sprintf('%s%d_%s.png', prefix, i, extractAfter(L{i, 1}, '_'))));
 end

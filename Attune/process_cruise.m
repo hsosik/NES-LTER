@@ -81,7 +81,7 @@ function p = process_cruise(cruise, opt)
 %
 % Class file variables written by classify (volume loads and re-saves the file, keeping them)
 %   class      per event, double (codes, names and table groups in class_scheme.m): 0 unassigned,
-%              1 Euk, 2 Syn, 3 dim crypto, 4 bright crypto, 5 Euk with Syn, 6 Euk with PE
+%              1 Euk, 2 Syn, 3 low-PE crypto, 4 high-PE crypto, 5 Euk with Syn, 6 Euk with PE
 %              channels raised by preservation (own table columns, not in Euk), 7 Pro,
 %              8 Syn on particle, 9 heterotrophic bacteria (SYBR runs), 10 low-chl Euk-like
 %              cells (identity uncertain), 11 Syn clump. In files run without Pro settings, class 7 is

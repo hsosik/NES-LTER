@@ -29,7 +29,7 @@ for o = [3 4]
         mat2str(prctile(F.GL3(lost), [10 50 90]), 2), mat2str(prctile(F.chlSSC(lost), [10 50 90]), 2), mat2str(prctile(F.PEchl(lost), [10 50 90]), 2))
 end
 k4 = new == 4;
-fprintf('\nv2 bright crypto: GL2sat %d BL2sat %d GL3sat %d; GL2 %s BL2 %s GL3 %s\n', sum(k4 & satG2), sum(k4 & satB2), sum(k4 & satG3), ...
+fprintf('\nv2 high-PE crypto: GL2sat %d BL2sat %d GL3sat %d; GL2 %s BL2 %s GL3 %s\n', sum(k4 & satG2), sum(k4 & satB2), sum(k4 & satG3), ...
     mat2str(prctile(F.GL2(k4), [10 50 90]), 2), mat2str(prctile(F.BL2(k4), [10 50 90]), 2), mat2str(prctile(F.GL3(k4), [10 50 90]), 2))
 fprintf('pe_min_GL2 %.2f, peeuk_min_GL2 %.2f, pe_min_PEchl %.2f, syn size %.2f\n', sig.pe_min_GL2, sig.peeuk_min_GL2, sig.pe_min_PEchl, info.syn_ref.size)
 end

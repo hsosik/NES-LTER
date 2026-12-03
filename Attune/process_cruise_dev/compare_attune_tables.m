@@ -36,11 +36,11 @@ N = load(fullfile(outdir, 'AttuneTable.mat')); N = N.AttuneTable;
 [~, io, in] = intersect(O.Filename, N.Filename);
 O = O(io, :); N = N(in, :);
 % tables built after 28 Nov 2026 have no pooled Euk_w_PE columns (classes 3 + 4 are
-% Crypto_dim and Crypto_bright): rebuild the <=20 um ones from those, all sizes, to compare
+% Crypto_lowPE and Crypto_highPE): rebuild the <=20 um ones from those, all sizes, to compare
 for q = {'count' 'biovolume'}
     c = ['Euk_w_PE_leq20um_' q{1}];
-    if ~ismember(c, N.Properties.VariableNames) && all(ismember({['Crypto_dim_' q{1}] ['Crypto_bright_' q{1}]}, N.Properties.VariableNames))
-        N.(c) = N.(['Crypto_dim_' q{1}]) + N.(['Crypto_bright_' q{1}]);
+    if ~ismember(c, N.Properties.VariableNames) && all(ismember({['Crypto_lowPE_' q{1}] ['Crypto_highPE_' q{1}]}, N.Properties.VariableNames))
+        N.(c) = N.(['Crypto_lowPE_' q{1}]) + N.(['Crypto_highPE_' q{1}]);
     end
 end
 fprintf('files: %d in common\n', numel(io))
@@ -59,7 +59,7 @@ end
 disp(R)
 
 vol = N.VolAnalyzed_ml;
-newv = {'Crypto_dim_count' 'Crypto_bright_count' 'Euk_with_Syn_count' 'Syn_on_particle_count' 'Syn_typeA_count' ...
+newv = {'Crypto_lowPE_count' 'Crypto_highPE_count' 'Euk_with_Syn_count' 'Syn_on_particle_count' 'Syn_typeA_count' ...
     'Syn_typeB_count' 'Syn_typeC_count' 'Syn_typeD_count' 'Syn_type_ambiguous_count' 'Syn_type_unusable_count' 'Flag_lowchl_Syn_pigment_count' ...
     'Flag_below_Euk_chl_gap_count' 'Flag_Pro_tail_count'};
 for i = 1:numel(newv)

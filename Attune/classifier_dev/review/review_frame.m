@@ -3,7 +3,7 @@ function nrow = review_frame(fcsdat, fcshdr, cls, info, old, outfile, R)
 % Write one review image for a sample: a grid of cytogram panels drawn straight into
 % pixels (no MATLAB figure), on the fixed axes of review_config. Abundant classes are
 % 2D-histogram density images, as are flagged events (class 0, by flag); rare classes
-% (dim/bright crypto, Euk with Syn, Syn on particle) are drawn as outlined points on top.
+% (low-PE/high-PE crypto, Euk with Syn, Syn on particle) are drawn as outlined points on top.
 %   default: one row, assign_class_v2 classes
 %   R.compare_rows true and old given: three rows, old classes / v2 classes / disagreements
 % Axes, labels and rule lines are not in the image: the viewer draws them over it.

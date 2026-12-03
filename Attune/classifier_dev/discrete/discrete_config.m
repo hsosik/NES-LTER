@@ -25,7 +25,7 @@ cfg.sig.euk_af_min_n = 200;        %... with at least this many cell-like events
 cfg.sig.euk_af_min_size = -1.0;    %... pro and PE runs: among events larger than this (SSC; Pro -1.3 to -1.8, Syn ~ -1.3), all cell-like events if no mode there
 % PE euks bright in PE: above preserved Euk GL2 (95th percentile 0.29); live -1
 cfg.sig.peeuk_min_GL2 = 0.35;
-% crypto dim/bright split as live (27 Nov 2026): without the GL2-saturated events the preserved
+% crypto low-PE/high-PE split as live (27 Nov 2026): without the GL2-saturated events the preserved
 % spectra show the same red (-0.91) and main (-0.61 to -0.64) groups; the per-file PE fit
 % split AR77's main group by PE
 % Autofluorescent non-cell particles: preserved samples have a cloud with PE:chl
@@ -80,7 +80,7 @@ cfg.sig.euk_chl.pile_gate = false;    %per-run Euk chl:size cut (euk_chl_cut, se
 cfg.sig.pro_in_euk_runs = false;      %v2 Pro at the chl edge in runs without Pro settings: off, Pro in CHL runs is assigned here (pro_in_chl_runs)
 cfg.sig.dim_euk_class = false;        %v2 class 10 (small, low chl:size Euk-like cells): off until tested on the preserved hand gates
 cfg.sig.cryptokeep = struct('on', true, 'PEchl_above_euk', 0.5);  %events v2 had as crypto before its event-level PE test keep it with a crypto spectrum, size > Syn + peeuk_size_above_syn and PE:chl this far above the clear Euks (assign_class_discrete; EN649 C21N18)
-cfg.sig.dimcrypto = struct('on', true, 'min_n', 100, 'min_rejected_frac', 0.8, 'size_above_syn', 1.0, 'PEchl_above_euk', 0.5, 'PEchl_below_syn', 0.5, 'chlSSC_below_euk', 0.4, 'max_sd_size', 0.35, 'max_sd_PEchl', 0.35);  %Syn-named components the Syn check rejected that are dim crypto (assign_class_discrete; EN727 C20N02)
+cfg.sig.lowpe_crypto = struct('on', true, 'min_n', 100, 'min_rejected_frac', 0.8, 'size_above_syn', 1.0, 'PEchl_above_euk', 0.5, 'PEchl_below_syn', 0.5, 'chlSSC_below_euk', 0.4, 'max_sd_size', 0.35, 'max_sd_PEchl', 0.35);  %Syn-named components the Syn check rejected that are low-PE crypto (assign_class_discrete; EN727 C20N02)
 cfg.sig.euk_restore_margin = 0.5;  %v2 Pro-like small Euks back to Euk where the Pro-vs-Euk score (lp_lda) is below -this (Euk side, with a margin)
 % Pro runs (assign_class_discrete pro_component_swap): Pro as large as Syn named Euk,
 % dimmer groups (trigger floor, faint smear) named Pro (EN655 C15N09)

@@ -9,7 +9,7 @@ od = fullfile(fileparts(here), 'output', 'discrete');
 P = readtable(fullfile(od, 'preservation_correction_pairs_disc.csv'), 'TextType', 'string');
 P.avg_size = (P.pres_size + P.live_size) / 2;
 R = table;
-for p = ["Syn" "Euk" "crypto_dim" "crypto_bright" "Pro"]
+for p = ["Syn" "Euk" "crypto_lowpe" "crypto_highpe" "Pro"]
     x = P(P.pop == p, :);
     lm = fitlm(x.avg_size, x.d_size, 'RobustOpts', 'on');
     lp = fitlm(x.live_size, x.pres_size, 'RobustOpts', 'on'); %live noise is small (live null), so OLS slope is ~unbiased

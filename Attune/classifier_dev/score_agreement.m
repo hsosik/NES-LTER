@@ -2,7 +2,7 @@ function A = score_agreement(cruisedir, nfiles, outdir)
 % function A = score_agreement(cruisedir, nfiles, outdir)
 % Event-level agreement between the existing class files and assign_class_v2
 % for files spread through a cruise. agreement = events with the same class /
-% events either method calls phytoplankton (3 dim and 4 bright cryptos, 5 Euk
+% events either method calls phytoplankton (3 dim and 4 high-PE cryptos, 5 Euk
 % with Syn kept apart, 6 (Euk with PE channels raised by preservation) apart from Euk; agreement_pe_merged counts 3/4/5 as one and 6 as Euk; v2 class 8 is a disagreement wherever
 % the old class differs).
 % Saves output/agreement_<cruise>.mat

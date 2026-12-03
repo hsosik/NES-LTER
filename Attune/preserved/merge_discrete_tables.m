@@ -37,7 +37,7 @@ function [M, E] = merge_discrete_tables(cruises, outpath, opt)
 %               "pro"             pro_cells_per_ml, _biovolume_concentration, _carbon_concentration,
 %                                 _volume_analyzed_ml, _filename, pro_lower_bound_cells_per_ml,
 %                                 pro_lower_bound_filename
-%               "crypto"          crypto_dim_* and crypto_bright_* (classes 3, 4; ESD <= 20 um)
+%               "crypto"          crypto_lowpe_* and crypto_highpe_* (classes 3, 4; ESD <= 20 um)
 %               "euk_with_syn"    euk_with_syn_* (class 5; ESD <= 20 um)
 %               "euk_pe_shift"    euk_pe_shift_* (class 6: Euks whose PE channels are raised by
 %                                 preservation; all sizes, not in the redeuk columns)
@@ -89,7 +89,7 @@ files = find_tables(cruises, root, opt.Legacy);
 parts = cell(numel(files), 1); notes = cell(numel(files), 1);
 for k = 1:numel(files)
     S = load(files(k), 'T', 'table_metadata');
-    parts{k} = S.T; notes{k} = [files(k); string(S.table_metadata(:))];
+    parts{k} = old_crypto_names(S.T); notes{k} = [files(k); string(S.table_metadata(:))];
     fprintf('merge: %s %d rows (%s)\n', S.T.cruise(1), height(S.T), files(k))
 end
 M = stack(parts);
@@ -210,7 +210,7 @@ if ismember("pro", ex)
     E.pro_lower_bound_cells_per_ml = col(M, 'pro_lower_bound_cells_per_ml', n);
     E.pro_lower_bound_filename = col(M, 'pro_lower_bound_filename', n, strings(n, 1));
 end
-grp = {"crypto", ["crypto_dim" "crypto_bright"]; "euk_with_syn", "euk_with_syn"; "euk_pe_shift", "euk_pe_shift"; "redeuk_all", "euk"};
+grp = {"crypto", ["crypto_lowpe" "crypto_highpe"]; "euk_with_syn", "euk_with_syn"; "euk_pe_shift", "euk_pe_shift"; "redeuk_all", "euk"};
 for g = 1:size(grp, 1)
     if ~ismember(grp{g, 1}, ex), continue, end
     for nm = grp{g, 2}
@@ -340,4 +340,12 @@ for v = string(E.Properties.VariableNames)
         end
     end
 end
+end
+
+
+function T = old_crypto_names(T)
+% DiscreteTables made before 2 Dec 2026 name classes 3 / 4 crypto_dim_* / crypto_bright_*;
+% read them as crypto_lowpe_* / crypto_highpe_* (the rename) until they are rebuilt
+v = T.Properties.VariableNames;
+T.Properties.VariableNames = regexprep(regexprep(v, '^crypto_dim_', 'crypto_lowpe_'), '^crypto_bright_', 'crypto_highpe_');
 end

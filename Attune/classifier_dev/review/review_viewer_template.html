@@ -126,7 +126,7 @@ const METRICS_PH = [
   { key: 'euk', label: 'Euk count (log)', f: q => lg(q.n1), floor: .12 },
   { key: 'syn', label: 'Syn count (log)', f: q => lg(q.n2), floor: .12 },
   { key: 'pro', label: 'Pro count (log)', f: q => lg(q.n7), floor: .15 },
-  { key: 'cry', label: 'crypto dim+bright (log)', f: q => lg(q.n3 + q.n4), floor: .25 },
+  { key: 'cry', label: 'crypto low-PE + high-PE (log)', f: q => lg(q.n3 + q.n4), floor: .25 },
   { key: 'es', label: 'Euk with Syn (log)', f: q => lg(q.n5), floor: .35 },
   { key: 'c6', label: 'Euk, PE shift (log)', f: q => q.n6 === undefined ? NaN : lg(q.n6), floor: .35 }, // class 6 (blank on pages built before it existed)
   { key: 'sp', label: 'Syn on particle (log)', f: q => lg(q.n8), floor: .35 },
@@ -153,12 +153,12 @@ const METRICS_PH = [
   { key: 'synIqr', label: 'Syn cluster size spread (IQR)', f: q => q.syn_size_iqr, floor: .015 },
   { key: 'eukSize', label: 'Euk cluster size', f: q => q.euk_size, floor: .06 },
   { key: 'eukChl', label: 'Euk cluster chl', f: q => q.euk_chl, floor: .07 },
-  { key: 'dcrySize', label: 'dim crypto cluster size', f: q => q.dcry_size, floor: .1 },
-  { key: 'dcryChl', label: 'dim crypto cluster chl', f: q => q.dcry_chl, floor: .12 },
-  { key: 'dcryPE', label: 'dim crypto cluster PE', f: q => q.dcry_pe, floor: .12 },
-  { key: 'bcrySize', label: 'bright crypto cluster size', f: q => q.bcry_size, floor: .1 },
-  { key: 'bcryChl', label: 'bright crypto cluster chl', f: q => q.bcry_chl, floor: .12 },
-  { key: 'bcryPE', label: 'bright crypto cluster PE', f: q => q.bcry_pe, floor: .12 },
+  { key: 'dcrySize', label: 'low-PE crypto cluster size', f: q => q.dcry_size, floor: .1 },
+  { key: 'dcryChl', label: 'low-PE crypto cluster chl', f: q => q.dcry_chl, floor: .12 },
+  { key: 'dcryPE', label: 'low-PE crypto cluster PE', f: q => q.dcry_pe, floor: .12 },
+  { key: 'bcrySize', label: 'high-PE crypto cluster size', f: q => q.bcry_size, floor: .1 },
+  { key: 'bcryChl', label: 'high-PE crypto cluster chl', f: q => q.bcry_chl, floor: .12 },
+  { key: 'bcryPE', label: 'high-PE crypto cluster PE', f: q => q.bcry_pe, floor: .12 },
   { key: 'srPEchl', label: 'Syn ref PE:chl', f: q => q.syn_ref_PEchl, floor: .06 },
   { key: 'srGL', label: 'Syn ref GL2:GL3', f: q => q.syn_ref_GL2GL3, floor: .05 },
   { key: 'srBL3', label: 'Syn ref chl', f: q => q.syn_ref_BL3, floor: .06 },
@@ -466,7 +466,7 @@ function legend() {
   h += '<span style="color:#333">Syn type panel (Syn, Euk with Syn, Syn on particle):</span>' + ['A', 'B', 'C', 'D'].map((t, i) => R.syn_type_cols[i] ? sw(R.syn_type_cols[i], 'type ' + t) : '').join('') + sw(R.syn_untyped_col, 'untyped or ambiguous') + sw([.6, .6, .6], 'other');
   if (R.show_flags) h += R.flag_names.map((t, i) => sw(R.flag_cols[i], 'flag: ' + t)).join(''); // frames built with flag colours only
   if (F.some(f => f.nrow === 3)) h += sw(R.diff_cols[0], 'v2 adds') + sw(R.diff_cols[1], 'v2 drops') + sw(R.diff_cols[2], 'relabelled');
-  h += '<span>lines: <b>- -</b> trigger edge, <span style="color:' + rgb(colOf(1)) + '">··· Euk chl gap, — Euk chl-size line, -·- Euk min size</span>, <span style="color:' + rgb(colOf(5)) + '">- - Euk with Syn cut (below: unassigned, flag 1)</span>, <span style="color:' + rgb(colOf(2)) + '">··· Syn PE floor</span>, <span style="color:' + rgb(colOf(7)) + '">- - Pro wide-pulse cut (pulse-shape panel)</span>, crypto panel (PE vs BL2:GL3): <span style="color:' + rgb(colOf(2)) + '">— Syn reference</span>, <span style="color:' + rgb(colOf(4)) + '">- - crypto cut, ··· crypto low cut (every Syn type; left of it crypto whatever the PE)</span>, <span style="color:' + rgb(colOf(3)) + '">- - red cut (left: dim crypto)</span>' + (R.views.some(v => v.type === 'diag' || v.type === 'vbox') ?
+  h += '<span>lines: <b>- -</b> trigger edge, <span style="color:' + rgb(colOf(1)) + '">··· Euk chl gap, — Euk chl-size line, -·- Euk min size</span>, <span style="color:' + rgb(colOf(5)) + '">- - Euk with Syn cut (below: unassigned, flag 1)</span>, <span style="color:' + rgb(colOf(2)) + '">··· Syn PE floor</span>, <span style="color:' + rgb(colOf(7)) + '">- - Pro wide-pulse cut (pulse-shape panel)</span>, crypto panel (PE vs BL2:GL3): <span style="color:' + rgb(colOf(2)) + '">— Syn reference</span>, <span style="color:' + rgb(colOf(4)) + '">- - crypto cut, ··· crypto low cut (every Syn type; left of it crypto whatever the PE)</span>, <span style="color:' + rgb(colOf(3)) + '">- - red cut (left: low-PE crypto)</span>' + (R.views.some(v => v.type === 'diag' || v.type === 'vbox') ?
     '<br>Syn type panels (PE (BL2) vs PE (GL2); BL2-GL2 vs PE:chl): <b>—</b> in the type colours, each type the file\'s mixture kept, at its BL2-GL2 position: a diagonal BL2 = GL2 + position in the first panel, a vertical line in the second (hover for the value). ' +
     'Files with too few Syn for the mixture (typed by fixed windows): <b>- -</b> black, the fixed edges between types' +
     (R.views.some(v => v.type === 'diag') ? ', and <span style="color:' + rgb(R.syn_type_cols[0]) + '">— the type A boundary (first panel only; type A needs BL2 and GL2 well above their floors, so the boundary moves left for dimmer Syn)</span>' : '') : '') + '</span>';

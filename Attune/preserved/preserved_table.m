@@ -7,7 +7,7 @@ function T = preserved_table(p)
 %   group                                          run used       if missing
 %   Syn (2), Syn on particle (8), Syn clump (11),  PE             CHL
 %     with their Syn types
-%   Euk (1, by size), dim/bright crypto (3/4),     CHL            PE
+%   Euk (1, by size), low-PE/high-PE crypto (3/4),     CHL            PE
 %     Euk with Syn (5) with its Syn types
 %   Pro (7)                                        pro            CHL, only where its Pro count is
 %                                                                 not a lower bound (class_meta.pro.
@@ -69,8 +69,8 @@ for i = 1:numel(keys)
     r = add_group(r, 'syn', S, j, [{'syn'} type_cols('syn') {'syn_on_particle'} type_cols('syn_on_particle') {'syn_clump'} type_cols('syn_clump')], {'syn'});
     % Euks
     j = iCHL; if isempty(j), j = iPE; end
-    r = add_group(r, 'euk', S, j, [{'euk' 'euk_leq2um' 'euk_leq3um' 'euk_leq5um' 'euk_leq10um' 'euk_leq20um' 'crypto_dim' 'crypto_bright' 'euk_with_syn'} type_cols('euk_with_syn') {'euk_pe_shift'}], ...
-        {'euk' 'euk_leq2um' 'euk_leq3um' 'euk_leq5um' 'euk_leq10um' 'euk_leq20um' 'crypto_dim' 'crypto_bright' 'euk_with_syn' 'euk_pe_shift'});
+    r = add_group(r, 'euk', S, j, [{'euk' 'euk_leq2um' 'euk_leq3um' 'euk_leq5um' 'euk_leq10um' 'euk_leq20um' 'crypto_lowpe' 'crypto_highpe' 'euk_with_syn'} type_cols('euk_with_syn') {'euk_pe_shift'}], ...
+        {'euk' 'euk_leq2um' 'euk_leq3um' 'euk_leq5um' 'euk_leq10um' 'euk_leq20um' 'crypto_lowpe' 'crypto_highpe' 'euk_with_syn' 'euk_pe_shift'});
     % Pro
     lbj = [];
     if ~isempty(iPRO), j = iPRO; src = "pro run";
@@ -99,7 +99,7 @@ if exist([p.outpath 'BottleMetadata.mat'], 'file'), T = preserved_join_metadata(
 table_metadata = {"process_cruise preserved table (preserved_table)"; string(datetime('now')); p.classpath; ...
     "cells_per_ml: cells per ml; biovolume_concentration: cubic microns per ml; carbon_concentration: micrograms per litre"; ...
     "counts from events in the time gate (last 80% of acquisition) / class_meta.vol_analyzed_ml"; ...
-    "syn_*: PE run (CHL if none); euk_*, crypto_*, euk_with_syn: CHL run (PE if none); euk = Euk without PE (class 1), all sizes; euk_leqXum: class 1 by ESD; crypto dim/bright = classes 3/4 (<= 20 um); euk_with_syn = class 5 (<= 20 um); euk_pe_shift = class 6, Euks whose PE channels are raised by preservation (all sizes; not in euk)"; ...
+    "syn_*: PE run (CHL if none); euk_*, crypto_*, euk_with_syn: CHL run (PE if none); euk = Euk without PE (class 1), all sizes; euk_leqXum: class 1 by ESD; crypto low-PE/high-PE = classes 3/4 (<= 20 um); euk_with_syn = class 5 (<= 20 um); euk_pe_shift = class 6, Euks whose PE channels are raised by preservation (all sizes; not in euk)"; ...
     "<class>_typeA ... _type_unusable: Syn types (class file syn_type) of syn (2), euk_with_syn (5, <= 20 um), syn_on_particle (8) and syn_clump (11); each set sums to its class"; ...
     "pro_*: pro run, or CHL run where its Pro cluster is complete; otherwise NaN and pro_lower_bound_cells_per_ml from the CHL run"; ...
     "bacteria = heterotrophic bacteria (class 9) in the SYBR run; pro_sybr = Pro (7) in the SYBR run; bacteria_incl_pro = 7 + 9"; ...
@@ -121,7 +121,7 @@ grp.syn_on_particle = cl == 8; grp.syn_clump = cl == 11; %class 11: Syn clumps (
 for e = [2 3 5 10 20]
     grp.(sprintf('euk_leq%dum', e)) = cl == 1 & esd <= e;
 end
-grp.crypto_dim = cl == 3 & ~(esd > 20); grp.crypto_bright = cl == 4 & ~(esd > 20); grp.euk_with_syn = cl == 5 & ~(esd > 20);
+grp.crypto_lowpe = cl == 3 & ~(esd > 20); grp.crypto_highpe = cl == 4 & ~(esd > 20); grp.euk_with_syn = cl == 5 & ~(esd > 20);
 % Syn types of every Syn-bearing class (class_scheme; classes 5, 8 and 11 since classifier review
 % step 5), within the class's own count (Euk with Syn up to 20 um)
 CS = class_scheme();

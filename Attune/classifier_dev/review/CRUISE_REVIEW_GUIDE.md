@@ -176,7 +176,7 @@ the class has too few events (50 for Syn and Euk, 20 for each crypto class).
 | Metric | Min. scale | What it is | When it fires |
 |---|---|---|---|
 | Euk, Syn, Pro, unassigned counts | 0.12 (Pro 0.15) | Events in each class | A real patch or front; or a class taking or losing a population (check the frame) |
-| crypto dim + bright | 0.25 | Dim and bright crypto together | As above; crypto counts are small and noisy |
+| crypto low-PE + high-PE | 0.25 | Low-PE and high-PE crypto together | As above; crypto counts are small and noisy |
 | Euk with Syn, Syn on particle | 0.35 | Coincident Euk + Syn events, and Syn riding on a larger particle | Usually small numbers; worth a look when Syn counts also jump |
 | Euk, PE shift (preserved) | 0.35 | Class 6: Euks whose PE channels are raised by preservation (GL2:GL3 above Syn, "PE" in step with chl; matched live samples show ordinary Euks). Counted as Euk. Blank on pages built before 26 Nov 2026 | Seen only in preserved samples. Check the frame: a tight brown group between the cryptos and the Euks |
 | Syn clump | 0.35 | Class 11: Syn-type PE spectrum and Syn PE:chl, several Syn's worth of PE and chl on the Syn line, much larger than Syn (catch-all events whose neighbours were cryptos). Not in Syn counts. Blank on pages built before 27 Nov 2026 | Check the frame: grey points continuing the Syn line above the Syn cloud, beside the cryptos |
@@ -191,7 +191,7 @@ the class has too few events (50 for Syn and Euk, 20 for each crypto class).
 | ambiguous-type Syn share | 0.05 | Syn-bearing events no kept type claims with posterior 0.8 (per-file mixture) | Dim Syn whose ratio noise spans two types; high in summer |
 | Syn cluster size, chl, PE, size spread (IQR) | 0.03, 0.08, 0.08, 0.015 | Position and size spread of the final Syn class | Syn class taking a different population (e.g. small Euks or PE particles) |
 | Euk cluster size, chl | 0.06, 0.07 | Position of the final Euk class | Euk class shifted, e.g. a bloom of one size, or debris taken in |
-| dim / bright crypto cluster size, chl, PE | 0.1, 0.12, 0.12 | Position of each crypto class | Crypto class shifted or split differently |
+| low-PE / high-PE crypto cluster size, chl, PE | 0.1, 0.12, 0.12 | Position of each crypto class | Crypto class shifted or split differently |
 | Syn ref PE:chl, GL2:GL3, chl, size | 0.06, 0.05, 0.06, 0.06 | The Syn reference cluster the Syn rules are built from | Reference picked from another population; check the Syn type view |
 | Syn PE floor | 0.08 | Lowest PE accepted as Syn, when set statistically (blank when the PE gap sets it) | Noise level or PE trigger changed |
 | Euk chl gap \* | 0.08 | Chl of the gap below the Euk population (blank = no gap found) | Gap moved, or found / missing compared with neighbours |
