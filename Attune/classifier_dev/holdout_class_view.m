@@ -79,7 +79,7 @@ for i = 1:numel(runs)
         ref = discrete_bead_reference(lab, t, cfg);
         if strcmp(r, 'hbac')
             [cls, info] = assign_class_hbac(dat, hdr, ref, cfg);
-            Qh{end + 1} = review_sample_hbac(cls, info, cfg, cvh, fn, t, hdr, Rh); %#ok<AGROW>
+            Qh{end + 1} = review_sample_hbac(cls, info, cfg, cvh, fn, t, hdr, Rh, dat); %#ok<AGROW>
         else
             [cls, info] = assign_class_discrete(dat, hdr, ref, cfg, r);
             Q{end + 1} = review_sample(dat, hdr, cls, info, [], cv, fn, t, double(strcmp(r, 'pro')), R); %#ok<AGROW>

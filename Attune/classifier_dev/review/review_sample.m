@@ -14,4 +14,5 @@ q = review_qc(cls, info, old);
 q.file = fcsname; q.time = t; q.frame = frame; q.nrow = nrow;
 q.pro_measured = pro_measured;
 q.trigger = sprintf('%s %g', fcshdr.tr1_par, fcshdr.tr1_level);
+q = add_flow_qc(q, fcsdat, fcshdr);
 end

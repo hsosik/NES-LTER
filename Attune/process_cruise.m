@@ -496,7 +496,7 @@ parfor (k = 1:n, M)
             try
                 warning('off', 'stats:statrobustfit:IterationLimit')
                 if strcmp(rt{k}, 'hbac')
-                    Qh{k} = review_sample_hbac(cls, info, cfg, revdir_h, names{k}, t(k), fcshdr, Rh);
+                    Qh{k} = review_sample_hbac(cls, info, cfg, revdir_h, names{k}, t(k), fcshdr, Rh, fcsdat);
                 else
                     Q{k} = review_sample(fcsdat, fcshdr, cls, info, [], revdir, names{k}, t(k), pro(k), R);
                 end

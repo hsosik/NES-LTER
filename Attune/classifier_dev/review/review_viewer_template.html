@@ -170,7 +170,20 @@ const METRICS_PH = [
   { key: 'eukgap', label: 'Euk chl gap (blank = none)', f: q => q.euk_chl_gap, floor: .08, gap: 'Euk chl gap' },
   { key: 'pegap', label: 'Syn PE gap (blank = none)', f: q => q.syn_PE_gap, floor: .08, gap: 'Syn PE gap' },
   { key: 'agree', label: 'agreement with old classes', f: q => q.agreement, floor: .03 },
+  { key: 'dropout', label: 'laser-dropout share of Syn', f: q => q.dropout_frac_syn === undefined ? NaN : q.dropout_frac_syn, floor: .03 }, // split blue/green Syn events (class_meta.dropout_frac_syn)
 ];
+// flow QC (flow_qc, as FCSfileinfo QC_flowrates / QC_dataintegrity / QC_flag): SSC pulse
+// area over height, median and std, and event times running backwards. The FCSfileinfo
+// limits (median 1.5, std 2) always make a file unusual; blank on pages built before Dec 2026
+const FLOW = [
+  { key: 'flowMed', label: 'flow QC: SSC A/H median', f: q => q.flow_AH_median === undefined ? NaN : q.flow_AH_median, floor: .05, abs: v => v >= 1.5, absTxt: v => `flow QC failed: SSC A/H median ${fmt(v)} (limit 1.5)` },
+  { key: 'flowSd', label: 'flow QC: SSC A/H std', f: q => q.flow_AH_std === undefined ? NaN : q.flow_AH_std, floor: .1, abs: v => v >= 2, absTxt: v => `flow QC failed: SSC A/H std ${fmt(v)} (limit 2)` },
+  { key: 'flowTime', label: 'flow QC: event times run backwards', f: q => q.flow_time_back === undefined ? NaN : q.flow_time_back, floor: 1, abs: v => v > 0, absTxt: () => 'flow QC failed: event times run backwards (data integrity)' },
+];
+METRICS_PH.push(...FLOW);
+// side-panel row: SSC A/H median / std and the QC verdict
+const flowRow = f => ['flow QC: SSC A/H median / std', f.flow_qc_flag === undefined ? '–' :
+  `${fmt(f.flow_AH_median)} / ${fmt(f.flow_AH_std)} (${f.flow_qc_flag === 1 ? 'good' : f.flow_qc_flag === 0 ? 'failed' + (f.flow_time_back === 1 ? ', times run backwards' : '') : '–'})`];
 const METRICS_HB = [
   { key: 'bact', label: 'bacteria count (log)', f: q => lg(q.n9), floor: .12 },
   { key: 'hnaf', label: 'HNA fraction of bacteria', f: q => q.hna_frac, floor: .05 },
@@ -186,6 +199,7 @@ const METRICS_HB = [
   { key: 'chlx', label: 'bacteria chl spillover offset', f: q => q.chlx_off, floor: .05 },
   { key: 'pex', label: 'bacteria PE spillover offset', f: q => q.pex_off, floor: .05 },
   { key: 'core', label: 'bacteria core events (log)', f: q => lg(q.n_core), floor: .12 },
+  ...FLOW,
 ];
 const METRICS = HB ? METRICS_HB : METRICS_PH;
 const HALF = 10;
@@ -230,7 +244,7 @@ function stats() {
         const z = (v - md) / sc;
         if (Math.abs(z) > zthr) q.why.push({ m, z, minor: !!(m.gap || m.minor), txt: `${m.label} ${fmt(v)} vs ${fmt(md)} nearby (z ${z.toFixed(1)})` });
       }
-      if (m.abs && Number.isFinite(v) && m.abs(v)) q.why.push({ m, z: 9, txt: `${m.label} high: ${fmt(v)}` });
+      if (m.abs && Number.isFinite(v) && m.abs(v)) q.why.push({ m, z: 9, txt: m.absTxt ? m.absTxt(v) : `${m.label} high: ${fmt(v)}` });
     });
   }
   F.forEach(q => q.unusual = q.why.some(counts));
@@ -487,7 +501,7 @@ function side() {
   if (HB) {
     const hr = [['bacteria (HNA fraction)', `${fmt(f.n9)} (${fmt(f.hna_frac)})`], ['HNA / LNA split', `${f.hna_method || '–'}${f.hna_method === 'valley' ? ', dip ' + fmt(f.hna_dip) : ' (nominal)'}`],
       ['cut on tilted SYBR (slope)', `${fmt(f.hna_cut)} (${fmt(f.hna_slope)})`], ['bacteria core events', f.n_core],
-      ['chl spillover offset / SD / cut', `${fmt(f.chlx_off)} / ${fmt(f.chlx_sd)} / ${fmt(f.chlx_cut)}`], ['PE spillover offset / SD / cut', `${fmt(f.pex_off)} / ${fmt(f.pex_sd)} / ${fmt(f.pex_cut)}`]];
+      ['chl spillover offset / SD / cut', `${fmt(f.chlx_off)} / ${fmt(f.chlx_sd)} / ${fmt(f.chlx_cut)}`], ['PE spillover offset / SD / cut', `${fmt(f.pex_off)} / ${fmt(f.pex_sd)} / ${fmt(f.pex_cut)}`], flowRow(f)];
     for (const [k, v] of hr) h += `<tr><td>${k}</td><td>${fmt(v)}</td></tr>`;
     h += '</table>';
     h += `<div class="mut" style="margin-top:8px">viewer made ${D.made}</div>`;
@@ -499,7 +513,7 @@ function side() {
     ['Syn types A / B / C / D', `${fmt(f.syn_type1)} / ${fmt(f.syn_type2)} / ${fmt(f.syn_type3)} / ${fmt(f.syn_type4)}`], ['untyped Syn (share)', `${fmt(f.syn_untyped)} (${fmt(f.syn_untyped_share)})`],
     ['Syn typing', f.syn_mix_method ? `${f.syn_mix_method}, types ${f.syn_mix_keep}` + (f.syn_mix_method === 'mixture' ? `; ambiguous ${fmt(f.syn_ambiguous)} (${fmt(f.syn_ambiguous_share)})` : '') : '–'],
     ['flags: ' + R.flag_names.join(' / '), R.flag_names.map((_, i) => fmt(f['flag' + (i + 1)])).join(' / ')], ['crypto-type events, split', `${fmt(f.crypto_n)}, ${f.crypto_split_accepted ? 'two groups' : 'PE floor'}`],
-    ['mixture components', f.ncomp], ['trigger-edge pile', f.edge_pile_frac, 3]];
+    ['mixture components', f.ncomp], ['trigger-edge pile', f.edge_pile_frac, 3], ['laser-dropout share of Syn', f.dropout_frac_syn, 3], flowRow(f)];
   for (const [k, v, d] of rows) if (!(k.startsWith('agreement') && f.old_n1 === undefined)) h += `<tr><td>${k}</td><td>${fmt(v, d || 2)}</td></tr>`;
   h += '</table><h3>Keys</h3><div class="mut"><kbd>←</kbd><kbd>→</kbd> step, <kbd>Shift</kbd> ×10, <kbd>n</kbd>/<kbd>p</kbd> next/previous unusual, <kbd>Home</kbd>/<kbd>End</kbd>; review status: <kbd>o</kbd> OK, <kbd>x</kbd> problem, <kbd>e</kbd> exclude, <kbd>?</kbd> needs another look (same key again clears), <kbd>m</kbd> note (<kbd>Esc</kbd> to leave it)</div>';
   h += `<div class="mut" style="margin-top:8px">viewer made ${D.made}</div>`;

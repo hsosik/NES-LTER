@@ -66,6 +66,9 @@ for f = {'size' 'BL3' 'PEchl' 'GL2GL3'}
     q.(['syn_ref_' f{1}]) = finite_or_nan(fieldor(sr, f{1}, NaN));
 end
 q.edge_pile_frac = fieldor(info, 'edge_pile_frac', NaN);
+% laser dropout: share of Syn recorded as split blue/green events, (merged pairs +
+% unpaired green, flag 7) / (Syn + flag 7) (class_labels; class_meta.dropout_frac_syn)
+q.dropout_frac_syn = finite_or_nan(fieldor(info, 'dropout_frac_syn', NaN));
 q.ncomp = fieldor(info, 'ncomp', NaN);
 cs = fieldor(info, 'crypto_split', struct('n', 0, 'accepted', false));
 q.crypto_n = fieldor(cs, 'n', 0);

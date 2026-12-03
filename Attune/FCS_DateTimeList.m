@@ -97,7 +97,6 @@ if isempty(name), return, end
 
 [fcsdat, fcshdr] = fca_readfcs(fullfile(fcs_path, name));
 if fcshdr.TotalEvents == 0, return, end
-pn = {fcshdr.par.name};
 r.matdate_start = datenum([fcshdr.date ', ' fcshdr.starttime]);
 r.matdate_stop = datenum([fcshdr.date ', ' fcshdr.stoptime]);
 r.date_processed = datetime(fcshdr.date);
@@ -113,15 +112,11 @@ end
 for i = 1:numel(det), r.(['hv_' det{i}]) = det_hv(fcshdr, det{i}); end
 if r.matdate_start < datenum(2019, 8, 19), r.layout = {'v2019'}; else, r.layout = {'current'}; end
 
-%quality control flags
-ia = find(strcmp(pn, 'SSC-A'), 1); ih = find(strcmp(pn, 'SSC-H'), 1);
-if ~isempty(ia) && ~isempty(ih)
-    t = fcsdat(:, ih) > 200 & fcsdat(:, ia) > 200;
-    q = fcsdat(t, ia) ./ fcsdat(t, ih);
-    r.QC_flowrates = [median(q) std(q)];
-end
-r.QC_dataintegrity = min(diff(fcsdat(:, 1)));
-r.QC_flag = double(r.QC_flowrates(2) < 2 && r.QC_flowrates(1) < 1.5 && r.QC_dataintegrity >= 0);
+%quality control flags (flow_qc, also used by the review pages)
+f = flow_qc(fcsdat, fcshdr);
+r.QC_flowrates = [f.AH_median f.AH_std];
+r.QC_dataintegrity = f.dataintegrity;
+r.QC_flag = f.flag;
 end
 
 
