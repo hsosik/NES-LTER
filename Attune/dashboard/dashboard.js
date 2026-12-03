@@ -42,6 +42,9 @@ function toRows(cols) {
 async function loadExport(e) {
   const base = new URL(e.path.replace(/\/?$/, '/'), ROOT)
   const meta = await fetch(new URL('meta.json', base), { cache: 'no-cache' }).then(r => r.json())
+  // exports made before the crypto renaming (Dec 2026) carry the old class names
+  const rename = s => typeof s === 'string' ? s.replace(/^dim crypto/, 'low-PE crypto').replace(/^bright crypto/, 'high-PE crypto') : s
+  for (const g of [].concat(meta.groups || [], meta.classes || [])) { g.label = rename(g.label); g.name = rename(g.name) }
   const rows = toRows(await readParquet(new URL('samples.parquet', base)))
   for (const r of rows) {
     r.t_mid = (r.t_start + r.t_stop) / 2
