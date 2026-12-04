@@ -11,6 +11,15 @@ A browser page for one cruise at a time, showing:
 
 ## Export (MATLAB)
 
+The export is the `dashboard` step of `process_cruise`, after `metadata` and part of "core". So a full rerun, or the cruise console's "steps that need work", keeps the dashboard current. The console's "dashboard" column shows "stale" when the class files or the underway match table are newer than the export. Review decisions never make it stale, because the page reads them live.
+
+```matlab
+process_cruise("EN727", Steps="dashboard")     % underway
+process_cruise("EN727", Steps="dashboard", Sample="preserved")
+```
+
+Or call the export directly:
+
 ```matlab
 addpath Attune\dashboard
 dashboard_export("EN727")                      % underway + preserved, then rebuild the index

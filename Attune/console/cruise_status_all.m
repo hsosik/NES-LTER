@@ -109,13 +109,18 @@ end
 
 
 function T = overview(S)
-steps = string({S(1).steps.step});
+% step columns from the longest row (rows cached before a step was added lack it: missing)
+[~, i0] = max(arrayfun(@(x) numel(x.steps), S));
+steps = string({S(i0).steps.step});
 states = categorical(strings(0, 1), ["done" "partial" "stale" "todo" "failed" "missing" "unknown" "na"]);
 n = numel(S);
 T = table(string([S.cruise])', string([S.sample])', 'VariableNames', {'cruise' 'sample'});
 for k = 1:numel(steps)
     v = strings(n, 1);
-    for i = 1:n, v(i) = string(S(i).steps(k).state); end
+    for i = 1:n
+        j = find(string({S(i).steps.step}) == steps(k), 1);
+        if isempty(j), v(i) = "missing"; else, v(i) = string(S(i).steps(j).state); end
+    end
     T.(steps(k)) = categorical(v, categories(states));
 end
 T.needs_work = [S.needs_work]';
@@ -130,7 +135,8 @@ function show(T)
 % compact print: one line per cruise and sample type, a short code per step
 code = containers.Map({'done' 'partial' 'stale' 'todo' 'failed' 'missing' 'unknown' 'na'}, ...
     {'ok' 'part' 'STALE' 'todo' 'FAIL' '-' '?' ''});
-steps = T.Properties.VariableNames(3:10);
+vn = T.Properties.VariableNames;
+steps = vn(3:find(strcmp(vn, 'needs_work')) - 1);
 fprintf('\n%-8s %-9s', 'cruise', 'sample');
 for s = steps, fprintf(' %-12s', s{1}); end
 fprintf('\n');
