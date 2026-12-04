@@ -57,6 +57,13 @@ To open a file's class review frame, tap or click a point in the underway series
   - A review page opened from localhost can save decisions through its folder button (Chrome or Edge).
   - But the browser keeps its unsaved decisions separately for localhost and for the Z: copy, because they are different origins.
 
+The underway "overlay" control draws surface temperature or salinity on a right-hand axis. The values come from the cruise's underway match table, `AttuneTable_uw_match.mat` (metadata step). The export uses the first of these columns that has data, and records which one in `meta.json` (`underway_ts_source`):
+- Endeavor: `tsg1_sst` / `tsg1_salinity`, then `tsg2_*`
+- Armstrong and Atlantis: `sbe48t` / `sbe45s`
+- Sharp: `water_temperature_degree_c` / `salinity_psu`
+
+Values are as recorded: TSG dropouts, e.g. salinity near 0, are not removed.
+
 "Drop files marked exclude in review" reads `review_decisions.csv` next to the `dashboard` folder each time a cruise loads. Decisions saved after the export count without re-exporting. The export's own `review_status` column is used only if the page can't read the file.
 
 How the page computes values:

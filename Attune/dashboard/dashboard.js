@@ -219,8 +219,23 @@ function drawUnderway() {
     }
   }
   if (!traces.length) { empty(el, 'tick one or more groups'); return }
+  // optional overlay of surface temperature or salinity on a right-hand axis
+  const ov = $('uwOverlay').value, ovInfo = { temperature: ['temperature (°C)', '#c0392b'], salinity: ['salinity', '#2c7fb8'] }[ov]
+  let y2 = null
+  if (ovInfo) {
+    const pts = rows.filter(r => Number.isFinite(r[ov]))
+    if (pts.length) {
+      traces.push({ type: 'scattergl', mode: xs === 'time' ? 'lines' : 'markers', name: ovInfo[0], yaxis: 'y2',
+        x: pts.map(xv), y: pts.map(r => r[ov]), text: pts.map(r => r.file),
+        line: { color: ovInfo[1], width: 1.5, dash: 'dot' }, marker: { color: ovInfo[1], size: 3 },
+        hovertemplate: '%{y:.2f}<extra>' + ovInfo[0] + '</extra>' })
+      y2 = { overlaying: 'y', side: 'right', showgrid: false, zeroline: false, automargin: true, linecolor: css('--line'), title: { text: ovInfo[0], font: { color: ovInfo[1] } }, tickfont: { color: ovInfo[1] } }
+    }
+  }
   const lay = baseLayout({ yaxis: { type: $('logy').checked ? 'log' : 'linear', title: { text: measureLabel() } },
-    xaxis: { title: { text: { time: 'time (UTC)', lat: 'latitude', lon: 'longitude' }[xs] } }, title: { text: `${S.cruise} underway`, font: { size: 13 } } })
+    xaxis: { title: { text: { time: 'time (UTC)', lat: 'latitude', lon: 'longitude' }[xs] } },
+    title: { text: `${S.cruise} underway` + (ovInfo && !y2 ? ` (no ${ov} for this cruise)` : ''), font: { size: 13 } } })
+  if (y2) { lay.yaxis2 = y2; lay.margin = { ...(lay.margin || {}), r: 70 } }
   Plotly.react(el, traces, lay, cfg)
   if (!el._bound) {
     el.on('plotly_relayout', ev => {

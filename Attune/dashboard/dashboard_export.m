@@ -173,9 +173,10 @@ T.lat = NaN(n, 1); T.lon = NaN(n, 1); T.depth_m = NaN(n, 1);
 T.cast = zeros(n, 1); T.niskin = zeros(n, 1); T.sample_label = strings(n, 1);
 T.repeat = zeros(n, 1); T.sizefrac = strings(n, 1);
 T.station = strings(n, 1); T.temperature = NaN(n, 1); T.salinity = NaN(n, 1);
+ts_src = struct('temperature', '', 'salinity', ''); % underway: match-table columns used
 if sample == "underway"
     T.depth_m(:) = 5; % nominal intake depth
-    T = join_underway_position(T, outp);
+    [T, ts_src] = join_underway_position(T, outp);
 else
     T.cast = double(F.cast); T.niskin = double(F.niskin); T.sample_label = string(F.sample_label);
     T.repeat = double(F.repeat); T.sizefrac = string(F.sizefrac); T.runtype = string(F.runtype);
@@ -221,7 +222,7 @@ meta = struct('format_version', D.format_version, 'cruise', cruise, 'sample', sa
     'exported', char(datetime('now', 'Format', 'yyyy-MM-dd''T''HH:mm:ss')), ...
     'source', outp, 'n_samples', n, 'n_failed', nfail, ...
     'bin_edges_log10_um3', D.edges, 'groups', D.groups_json, 'hist_groups', D.hist_groups, ...
-    'classes', D.classes_json, 'notes', {D.notes});
+    'classes', D.classes_json, 'notes', {D.notes}, 'underway_ts_source', ts_src);
 fid = fopen(fullfile(outdir, 'meta.json'), 'w', 'n', 'UTF-8');
 fwrite(fid, jsonencode(meta, 'PrettyPrint', true), 'char'); fclose(fid);
 end
@@ -297,18 +298,25 @@ if isnumeric(v) || islogical(v), v = double(v(1)); end
 end
 
 %% metadata joins
-function T = join_underway_position(T, outp)
+function [T, src] = join_underway_position(T, outp)
+% position and surface temperature / salinity from the underway match table
+% (metadata step). Column names differ by ship; the first candidate with data is used.
+src = struct('temperature', '', 'salinity', '');
 fn = fullfile(outp, 'AttuneTable_uw_match.mat');
 if ~exist(fn, 'file'), warning('dashboard_export:uw', 'no AttuneTable_uw_match.mat: lat/lon NaN (run the metadata step)'); return, end
 U = load(fn); f = fieldnames(U); U = U.(f{1});
-vn = U.Properties.VariableNames;
-la = find(contains(vn, 'latitude', 'IgnoreCase', true), 1); lo = find(contains(vn, 'longitude', 'IgnoreCase', true), 1);
-for c = ["gps_furuno_latitude" "gps_furuno_longitude"; "lat" "lon"]'
-    if all(ismember(cellstr(c), vn)), la = find(strcmp(vn, c(1))); lo = find(strcmp(vn, c(2))); break, end
-end
-if isempty(la) || isempty(lo), return, end
 [tf, loc] = ismember(T.file, string(U.Filename));
-T.lat(tf) = U{loc(tf), la}; T.lon(tf) = U{loc(tf), lo};
+if ~any(tf), return, end
+vn = U.Properties.VariableNames;
+pick = @(cands) cands(find(ismember(cands, vn) & cellfun(@(c) ismember(c, vn) && isnumeric(U.(c)) && any(isfinite(U.(c))), cands), 1));
+la = pick({'gps_furuno_latitude' 'dec_lat' 'lat' 'latitude'}); lo = pick({'gps_furuno_longitude' 'dec_lon' 'lon' 'longitude'});
+if isempty(la), la = vn(find(contains(vn, 'latitude', 'IgnoreCase', true), 1)); lo = vn(find(contains(vn, 'longitude', 'IgnoreCase', true), 1)); end
+if ~isempty(la) && ~isempty(lo), T.lat(tf) = U.(la{1})(loc(tf)); T.lon(tf) = U.(lo{1})(loc(tf)); end
+% Endeavor tsg1/tsg2, Armstrong / Atlantis sbe48t (hull temperature) / sbe45s, Sharp
+tc = pick({'tsg1_sst' 'tsg2_temperature' 'tsg1_temperature' 'sbe48t' 'sbe45t' 'water_temperature_degree_c'});
+sc = pick({'tsg1_salinity' 'tsg2_salinity' 'sbe45s' 'salinity_psu'});
+if ~isempty(tc), T.temperature(tf) = U.(tc{1})(loc(tf)); src.temperature = tc{1}; end
+if ~isempty(sc), T.salinity(tf) = U.(sc{1})(loc(tf)); src.salinity = sc{1}; end
 end
 
 function T = join_bottles(T, outp)
