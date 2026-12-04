@@ -65,6 +65,7 @@ Pro_near_trigger_fraction = NaN(length(filelist), 1); %class_meta.pro_near_trigg
 ProMeasured = NaN(length(filelist), 1); %class_meta.pro_measured: the setting the file was classified with
 FlagCount = NaN(length(filelist), size(flag_codes, 1));
 Num_particles= NaN(length(filelist), 1); 
+Unassigned_count = NaN(length(filelist), 1); %class 0 (flagged events included): detritus-burst check
 
 for count = 1:length(filelist) %go through each of the files in the FCSfileinfo
     if ~rem(count,10)
@@ -131,6 +132,7 @@ for count = 1:length(filelist) %go through each of the files in the FCSfileinfo
         NewCarbon(count,ii) = nansum(carbon(ind));
     end
     SynPart_count(count) = sum(rename_class==8);
+    Unassigned_count(count) = sum(rename_class==0);
     %syn_type and flag read by name: a bare load does not shadow functions
     %(flag is a colormap function), so read them into a struct
     ev = load(filename, 'syn_type', 'flag', 'class_meta');
@@ -221,6 +223,7 @@ AttuneTable = [AttuneTable array2table(SynTypeSoft, 'VariableNames', {'Syn_typeA
 AttuneTable = [AttuneTable array2table(FlagCount, 'VariableNames', strcat(flag_codes(:,2)', '_count'))];
 
 AttuneTable.Num_particles = Num_particles; 
+AttuneTable.Unassigned_count = Unassigned_count;
 AttuneTable.QC_flag = Attune.FCSfileinfo.QC_flag;
 AttuneTable.QC_flowrates = Attune.FCSfileinfo.QC_flowrates; 
 AttuneTable.QC_dataintegrity = Attune.FCSfileinfo.QC_dataintegrity;
@@ -233,6 +236,11 @@ AttuneTable.Scatter_hv = Scatter_hv;
 
 AttuneTable(rem_ind,:) = []; 
 AttuneTable = sortrows(AttuneTable, 'StartDate');
+% detritus bursts (Dec 2026): unassigned events per ml >= 3x the median of the neighbouring
+% files with the same Pro setting (detritus_burst). The burst's upper tail reaches the small
+% Euks, so their counts can be too high; rows are kept, flag only
+[AttuneTable.Unassigned_burst_ratio, AttuneTable.Detritus_burst] = detritus_burst(AttuneTable.StartDate, ...
+    AttuneTable.Unassigned_count ./ AttuneTable.VolAnalyzed_ml, AttuneTable.Pro_measured);
 
 %notes(2) is where assign_class_function should be saved, sometimes saved
 %as its own variable in class files
@@ -244,7 +252,8 @@ else
         table_metadata = [table_metadata; {notes(1); notes(4); notes(5); ...
             'Crypto_lowPE/Crypto_highPE = classes 3/4; Euk_PE_shift = class 6 (Euks whose PE channels are raised by preservation; not in the Euk columns: Euk total = Euk_without_PE_leq20um + Euk_PE_shift for cells up to 20 um); Euk_with_Syn = class 5; Syn_on_particle = class 8 (not in Syn_count); Euk_like_low_chl = class 10 (low-chl Euk-like cells, identity uncertain; not in the Euk columns); Syn_clump = class 11 (Syn-type PE spectrum and PE:chl, several Syns'' worth of pigment, much larger than Syn; not in Syn_count); Syn type counts by class (Syn, Euk_with_Syn, Syn_on_particle, Syn_clump; type_ambiguous: the per-file mixture gives no type a posterior of 0.8); Syn_typeX_soft = class 2 Syn by summed mixture posteriors, ambiguous events shared out (NaN where the file had too few Syn and fixed windows were used); flags are class 0 events'; ...
             'Pro_count/biovolume/carbon NaN in files run without Pro settings; Pro_lower_bound_count = class 7 (Pro above the chl trigger) plus Pro-like events (flag 4) there, NaN in Pro-setting files; Pro_near_trigger_fraction = share of Pro within 0.1 log of the SSC or chl trigger edge (Pro-setting files)'; ...
-            'Review_exclude = 1: file marked exclude in the class review (review_decisions.csv); rows kept here, left out of the EDI tables'}];
+            'Review_exclude = 1: file marked exclude in the class review (review_decisions.csv); rows kept here, left out of the EDI tables'; ...
+            'Unassigned_count = class 0 events (flagged events included); Unassigned_burst_ratio = unassigned per ml over the median of up to 10 files each side with the same Pro setting within 6 h (NaN with fewer than 4); Detritus_burst = 1 when that ratio is 3 or more: a burst of small detritus-like particles whose upper tail reaches the small Euks, so Euk counts may be too high (detritus_burst)'}];
     end
 end
 

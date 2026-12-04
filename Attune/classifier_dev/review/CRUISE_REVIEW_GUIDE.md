@@ -176,6 +176,7 @@ the class has too few events (50 for Syn and Euk, 20 for each crypto class).
 | Metric | Min. scale | What it is | When it fires |
 |---|---|---|---|
 | Euk, Syn, Pro, unassigned counts | 0.12 (Pro 0.15) | Events in each class | A real patch or front; or a class taking or losing a population (check the frame) |
+| detritus burst | always at 3x | Unassigned count 3 or more times the neighbours' median (`detritus_burst`; `AttuneTable` columns `Unassigned_burst_ratio` and `Detritus_burst`) | A burst of small dim particles whose upper tail reaches the small Euks, so Euk counts may be too high (e.g. EN727 25Jan2025(5) Sample(27)). Usually Euk counts are unaffected; compare the Euk count with the neighbours before excluding |
 | crypto low-PE + high-PE | 0.25 | Low-PE and high-PE crypto together | As above; crypto counts are small and noisy |
 | Euk with Syn, Syn on particle | 0.35 | Coincident Euk + Syn events, and Syn riding on a larger particle | Usually small numbers; worth a look when Syn counts also jump |
 | Euk, PE shift (preserved) | 0.35 | Class 6: Euks whose PE channels are raised by preservation (GL2:GL3 above Syn, "PE" in step with chl; matched live samples show ordinary Euks). Counted as Euk. Blank on pages built before 26 Nov 2026 | Seen only in preserved samples. Check the frame: a tight brown group between the cryptos and the Euks |

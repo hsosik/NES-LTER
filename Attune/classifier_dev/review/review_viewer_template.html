@@ -132,7 +132,9 @@ const METRICS_PH = [
   { key: 'sp', label: 'Syn on particle (log)', f: q => lg(q.n8), floor: .35 },
   { key: 'c10', label: 'low-chl Euk-like (log)', f: q => q.n10 === undefined ? NaN : lg(q.n10), floor: .35 }, // class 10 (blank on pages built before it existed)
   { key: 'c11', label: 'Syn clump (log)', f: q => q.n11 === undefined ? NaN : lg(q.n11), floor: .35 }, // class 11 (blank on pages built before it existed)
-  { key: 'un', label: 'unassigned (log)', f: q => lg(q.n0), floor: .12 },
+  // burst: unassigned >= 3x the neighbours' median is a detritus burst (detritus_burst.m, AttuneTable
+  // Detritus_burst): its upper tail reaches the small Euks, so their counts can be too high
+  { key: 'un', label: 'unassigned (log)', f: q => lg(q.n0), floor: .12, burst: 3 },
   { key: 'flag1', label: 'flag: Syn-pigment particle (log)', f: q => lg(q.flag1), floor: .3 },
   { key: 'flag2', label: 'flag: below Euk chl gap (log)', f: q => lg(q.flag2), floor: .3, minor: true }, // follows the Euk chl gap on/off
   { key: 'flag3', label: 'flag: chl-edge noise pile (log)', f: q => lg(q.flag3), floor: .35, minor: true }, // trigger-noise pile at the chl edge (pre-2019); on EN727 set only in files without a Euk chl gap
@@ -244,6 +246,7 @@ function stats() {
         const z = (v - md) / sc;
         if (Math.abs(z) > zthr) q.why.push({ m, z, minor: !!(m.gap || m.minor), txt: `${m.label} ${fmt(v)} vs ${fmt(md)} nearby (z ${z.toFixed(1)})` });
       }
+      if (m.burst && Number.isFinite(v) && 10 ** (v - md) >= m.burst) q.why.push({ m, z: 9, txt: `detritus burst: unassigned ${(10 ** (v - md)).toFixed(1)}x nearby (small Euk counts may be too high)` });
       if (m.abs && Number.isFinite(v) && m.abs(v)) q.why.push({ m, z: 9, txt: m.absTxt ? m.absTxt(v) : `${m.label} high: ${fmt(v)}` });
     });
   }
