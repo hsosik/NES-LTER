@@ -18,6 +18,9 @@ function S = cruise_status(cruise, opt)
 %   table        AttuneTable / DiscreteTable newer than classify and volume;
 %                underway: class review decisions newer: apply_review_excludes
 %   metadata     underway match / BottleMetadata
+%   dashboard    dashboard\samples.parquet (results dashboard export) newer than the
+%                class files (class_log) and, underway, the match table. Review
+%                decisions don't make it stale: the dashboard page reads them live.
 % each with fields step, state, reason, date (of the output), detail.
 % States: done, partial, stale, missing, failed, todo (needs a person: a review),
 %         unknown (made before step records), na (not used for this sample type)
@@ -54,7 +57,7 @@ S.links = struct('outpath', string(op), 'bead_review', string(fullfile(op, 'bead
 a = dir(fullfile(base, 'bead_calibrated_archive_*'));
 S.archive = string({a([a.isdir]).name})';
 
-names = ["files" "beads" "bead_review" "classify" "class_review" "volume" "table" "metadata"];
+names = ["files" "beads" "bead_review" "classify" "class_review" "volume" "table" "metadata" "dashboard"];
 st = struct('step', cellstr(names), 'state', 'missing', 'reason', '', 'date', NaT, 'detail', '');
 
 % step records
@@ -314,6 +317,22 @@ else
     st(k).reason = ['no ' iif(pres, 'BottleMetadata.mat', 'AttuneTable_uw_match.mat')];
 end
 st(k) = ledger_fail(st(k), last, 'metadata');
+
+% ---- dashboard (results dashboard export)
+k = 9;
+df = fullfile(op, 'dashboard', 'samples.parquet');
+if isfile(df)
+    st(k).date = fdate(df);
+    R = {};
+    if ~isnat(cdate) && st(k).date < cdate - minutes(1), R{end+1} = 'older than the class files'; end
+    if ~pres && ~isnat(st(8).date) && st(k).date < st(8).date - minutes(1), R{end+1} = 'older than the underway match (positions, T/S)'; end
+    if isempty(R), st(k) = set1(st(k), 'done', ''); else, st(k) = set1(st(k), 'stale', strjoin(R, '; ')); end
+elseif isfile(lf) || ~isempty(cdir)
+    st(k).reason = 'not exported';
+else
+    st(k).reason = 'not classified';
+end
+st(k) = ledger_fail(st(k), last, 'dashboard');
 
 for k = 1:numel(st), st(k).reason = strip(regexprep(st(k).reason, '^; |; $', '')); end
 S.steps = st;

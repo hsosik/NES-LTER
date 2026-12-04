@@ -45,8 +45,14 @@ function p = process_cruise(cruise, opt)
 %             1 for files marked exclude in the class review, left out of the EDI tables.
 %             After a review: apply_review_excludes(cruise) updates the tables built already)
 %   metadata  match_Attune_underway_LTER -> bead_calibrated\AttuneTable_uw_match.mat
+%   dashboard dashboard\dashboard_export -> bead_calibrated\dashboard\ (samples.parquet,
+%             sizehist.parquet, meta.json for the results dashboard) and the central
+%             cruise_data\dashboard\cruises.json. Rereads only class files changed since the
+%             last export (Force: all). Reads the class files, FCSfileinfo, the class review
+%             decisions and, for underway, AttuneTable_uw_match.mat (positions, temperature,
+%             salinity), so it runs after metadata. Skipped with OutPath (test runs).
 %   voldists  get_cruise_voldists_fromEDItable2, Plot_Voldists_function (optional)
-% "core" = files beads classify volume table metadata; "all" adds voldists. (The movie step was removed on
+% "core" = files beads classify volume table metadata dashboard; "all" adds voldists. (The movie step was removed on
 % 28 Nov 2026: the classification review pages replace the cytogram movies.)
 %
 % Options (Name=Value, all optional)
@@ -61,13 +67,13 @@ function p = process_cruise(cruise, opt)
 %             same-day lab beads, discrete_bead_reference; per-event time_gate mask),
 %             volume (preserved_volume: same calibration, beads from class_meta.ref),
 %             table (preserved_table: per-Niskin DiscreteTable.mat, each group from one
-%             run type; joined with BottleMetadata by the metadata step).
+%             run type; joined with BottleMetadata by the metadata step), dashboard.
 %   Files     classify only these: a number n (n files spread through the cruise) or a
 %             list of FCS names (default: all sample files)
 %   NewOnly   true: classify only files without a class file (default false)
 %   Force     true: rebuild what steps would otherwise extend or protect: a fresh
-%             FCSfileinfo, a bead table replacing one not made from FCB beads
-%             (default false)
+%             FCSfileinfo, a bead table replacing one not made from FCB beads, a dashboard
+%             export reread from every class file (default false)
 %   OutPath   output folder instead of <cruise>\bead_calibrated\ (testing). Steps after
 %             files read FCSfileinfo.mat and beadstat.mat from here, so copy them in first.
 %   Parallel  true/false: parfor over files in classify (default: true when a pool can start)
@@ -145,7 +151,7 @@ do = @(name) any(steps == name);
 
 here = fileparts(mfilename('fullpath'));
 addpath(here, fullfile(here, 'preserved'), fullfile(here, 'classifier_dev'), fullfile(here, 'classifier_dev', 'pt_transfer'), ...
-    fullfile(here, 'classifier_dev', 'review'), fullfile(here, 'classifier_dev', 'discrete'))
+    fullfile(here, 'classifier_dev', 'review'), fullfile(here, 'classifier_dev', 'discrete'), fullfile(here, 'dashboard'))
 
 %% settings
 s = attune_cruise_settings(cruise, opts.root);
@@ -289,6 +295,19 @@ elseif do("metadata")
     match_Attune_underway_LTER([p.outpath 'AttuneTable.mat'], p.uw_fullname);
 end
 if do("metadata"), record_step(p, cur, t0, true, struct()); end
+
+%% results dashboard export (reads the class files; after metadata for underway positions and T/S)
+if do("dashboard") && ~isempty(opts.outpath)
+    fprintf('dashboard: skipped (OutPath test run; dashboard_export writes to the cruise folders)\n')
+elseif do("dashboard")
+    cur = "dashboard"; t0 = datetime('now');
+    dargs = {'Sample', p.sample, 'Force', opts.force};
+    if ~isempty(opts.root), dargs = [dargs {'Root', string(opts.root)}]; end
+    if ~isempty(opts.parallel), dargs = [dargs {'Parallel', logical(opts.parallel)}]; end
+    di = dashboard_export(p.cruise, dargs{:});
+    if isempty(di), di = struct('n_files', 0, 'n_read', 0, 'n_failed', 0); end
+    record_step(p, cur, t0, true, struct('n_files', di(1).n_files, 'n_read', di(1).n_read, 'n_failed', di(1).n_failed));
+end
 
 %% volume distributions
 if do("voldists")
@@ -672,10 +691,10 @@ end
 
 function steps = step_list(req)
 % step labels in run order; "core" and "all" expand
-order = ["files" "beads" "classify" "volume" "table" "metadata" "voldists"];
+order = ["files" "beads" "classify" "volume" "table" "metadata" "dashboard" "voldists"];
 req = lower(strtrim(req(:)'));
 if any(req == "all"), req = [req order]; end
-if any(req == "core"), req = [req order(1:6)]; end
+if any(req == "core"), req = [req order(1:7)]; end
 req = req(~ismember(req, ["core" "all"]));
 bad = setdiff(req, order);
 if ~isempty(bad)

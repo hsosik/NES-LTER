@@ -5,7 +5,7 @@ function fig = cruise_console(opt)
 % (cruise_console_page.html) runs inside a MATLAB uihtml component; status comes
 % from the cruise_status_all cache. In the window:
 %   - overview grid: one row per cruise and sample type, a coloured state per step
-%     (files, beads, bead review, classify, class review, volume, table, metadata);
+%     (files, beads, bead review, classify, class review, volume, table, metadata, dashboard);
 %     hover a cell for the reason; filters for sample type and state; rows with a
 %     queued or running run are marked
 %   - details of the selected cruise: per step state, reason, output date and the

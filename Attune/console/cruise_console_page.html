@@ -149,12 +149,12 @@ button.primary:hover { filter: brightness(1.08); background: var(--partial); }
 <script src="status.js" onerror="void 0"></script>
 <script>
 'use strict';
-const STEPS = ['files', 'beads', 'bead_review', 'classify', 'class_review', 'volume', 'table', 'metadata'];
-const HEAD = { files: 'files', beads: 'beads', bead_review: 'bead review', classify: 'classify', class_review: 'class review', volume: 'volume', table: 'table', metadata: 'metadata' };
+const STEPS = ['files', 'beads', 'bead_review', 'classify', 'class_review', 'volume', 'table', 'metadata', 'dashboard'];
+const HEAD = { files: 'files', beads: 'beads', bead_review: 'bead review', classify: 'classify', class_review: 'class review', volume: 'volume', table: 'table', metadata: 'metadata', dashboard: 'dashboard' };
 const LABEL = { done: 'done', partial: 'partial', stale: 'stale', todo: 'to review', failed: 'failed', missing: '–', unknown: '?', na: '' };
 const MEAN = { done: 'output current', partial: 'some files not done', stale: 'an input changed after it', todo: 'a review needs a person', failed: 'last run failed', missing: 'not there', unknown: 'made before step records', na: 'no FCS files of this sample type' };
 let D = null, comp = null, sel = null, rows = [];
-const CORE = ['files', 'beads', 'classify', 'volume', 'table', 'metadata'];
+const CORE = ['files', 'beads', 'classify', 'volume', 'table', 'metadata', 'dashboard'];
 const EXTRA = ['voldists']; // underway only
 const checked = new Set(); // rows ticked for a run (MATLAB mode)
 const form = { steps: new Set(), NewOnly: false, Force: false, Review: true, Parallel: '', Files: '' };
