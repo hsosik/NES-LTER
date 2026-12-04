@@ -231,6 +231,9 @@ function drawUnderway() {
     })
     el.on('plotly_hover', ev => { S.hoverFile = ev.points[0].text })
     el.on('plotly_unhover', () => { S.hoverFile = null })
+    // a tap or click shows the file's links in a line under the plot: a floating menu over
+    // the plot would sit under the finger on a tablet and catch the next drag-to-zoom
+    el.on('plotly_click', ev => { const p = ev.points && ev.points[0]; if (p && p.text) pickFile(p.text) })
     el.addEventListener('contextmenu', ev => {
       if (!S.hoverFile) return
       ev.preventDefault()
@@ -241,40 +244,59 @@ function drawUnderway() {
   drawUnderwayMap()
 }
 
-// ---------- right-click: open a file's class review frame ----------
+// ---------- tap, click or right-click a point: links to a file's class review frame ----------
 const nasDrive = () => ($('nasDrive').value.trim().toUpperCase().match(/^[A-Z]$/) || ['Z'])[0]
 const reviewChecked = {} // folder -> Promise<boolean>: does the cruise have a review page?
-function reviewMenu(file, x, y) {
-  closeMenu()
+function reviewTarget(file) {
   const e = S.exports.find(e => e.cruise === S.cruise && e.sample === 'underway')
-  if (!e) return
+  if (!e) return null
   const rel = `${e.folder}/bead_calibrated/review/index.html`
   const hash = '#f=' + encodeURIComponent(file)
-  const httpUrl = new URL(rel, ROOT).href + hash
-  const fileUrl = `file:///${nasDrive()}:/Attune/cruise_data/${rel}${hash}`
+  reviewChecked[e.folder] ??= fetch(new URL(rel, ROOT), { method: 'HEAD', cache: 'no-cache' }).then(r => r.ok, () => false)
+  return { httpUrl: new URL(rel, ROOT).href + hash, fileUrl: `file:///${nasDrive()}:/Attune/cruise_data/${rel}${hash}`, ok: reviewChecked[e.folder] }
+}
+async function copyLink(url, msg, done) {
+  msg.hidden = false
+  try { await navigator.clipboard.writeText(url); msg.textContent = 'copied: paste into the address bar'; if (done) setTimeout(done, 1500) }
+  catch { msg.textContent = url; msg.style.userSelect = 'all' } // no clipboard access: show it to copy by hand
+}
+function pickFile(file) {
+  const bar = $('uwPick'), t = reviewTarget(file)
+  if (!t) return
+  bar.innerHTML = '<span class="muted">selected</span> <a target="_blank" rel="noopener"></a> <button>Copy ' + nasDrive() + ': link</button> <button title="clear">✕</button> <span class="msg" hidden></span>'
+  const [a, copy, clear] = bar.querySelectorAll('a, button'), msg = bar.querySelector('.msg')
+  a.textContent = file; a.href = t.httpUrl; a.title = 'open this file in the class review page'
+  copy.onclick = () => copyLink(t.fileUrl, msg)
+  clear.onclick = () => { bar.hidden = true }
+  bar.hidden = false
+  t.ok.then(ok => { if (!ok) { a.removeAttribute('href'); a.classList.add('off'); a.title = 'no review page for this cruise' } })
+}
+function reviewMenu(file, x, y) { // right-click
+  closeMenu()
+  const t = reviewTarget(file)
+  if (!t) return
   const m = document.createElement('div')
   m.id = 'ctxmenu'
-  m.innerHTML = '<div class="hd"></div><button data-a="open" disabled>Open class view (checking…)</button><button data-a="copy">Copy ' + nasDrive() + ': link</button><div class="msg" hidden></div>'
-  m.querySelector('.hd').textContent = file
+  m.innerHTML = '<a class="hd" target="_blank" rel="noopener"></a><a class="item" data-a="open" target="_blank" rel="noopener">Open class view</a>' +
+    '<button class="item" data-a="copy">Copy ' + nasDrive() + ': link</button><div class="msg" hidden></div>'
+  const hd = m.querySelector('.hd'), open = m.querySelector('[data-a=open]'), msg = m.querySelector('.msg')
+  hd.textContent = file
+  hd.href = open.href = t.httpUrl
+  hd.title = 'open this file in the class review page'
+  for (const a of [hd, open]) a.addEventListener('click', () => setTimeout(closeMenu, 0))
   document.body.appendChild(m)
   const r = m.getBoundingClientRect()
-  m.style.left = Math.min(x, innerWidth - r.width - 4) + 'px'
-  m.style.top = Math.min(y, innerHeight - r.height - 4) + 'px'
-  const open = m.querySelector('[data-a=open]'), msg = m.querySelector('.msg')
-  reviewChecked[e.folder] ??= fetch(new URL(rel, ROOT), { method: 'HEAD', cache: 'no-cache' }).then(r => r.ok, () => false)
-  reviewChecked[e.folder].then(ok => {
-    open.disabled = !ok
-    open.textContent = ok ? 'Open class view' : 'Open class view (no review page for this cruise)'
+  m.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 4)) + 'px'
+  m.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 4)) + 'px'
+  t.ok.then(ok => {
+    if (ok) return
+    for (const a of [hd, open]) { a.removeAttribute('href'); a.classList.add('off') }
+    open.textContent = 'no review page for this cruise'
   })
-  open.onclick = () => { window.open(httpUrl, '_blank'); closeMenu() }
-  m.querySelector('[data-a=copy]').onclick = async () => {
-    msg.hidden = false
-    try { await navigator.clipboard.writeText(fileUrl); msg.textContent = 'copied: paste into the address bar'; setTimeout(closeMenu, 1500) }
-    catch { msg.textContent = fileUrl; msg.style.userSelect = 'all' } // no clipboard access: show it to copy by hand
-  }
+  m.querySelector('[data-a=copy]').onclick = () => copyLink(t.fileUrl, msg, closeMenu)
 }
 function closeMenu() { const m = $('ctxmenu'); if (m) m.remove() }
-document.addEventListener('mousedown', ev => { if (!ev.target.closest('#ctxmenu')) closeMenu() })
+document.addEventListener('pointerdown', ev => { if (!ev.target.closest('#ctxmenu')) closeMenu() })
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape') closeMenu() })
 addEventListener('scroll', closeMenu, true)
 function drawUnderwayMap() {
@@ -318,7 +340,7 @@ function drawDiscrete() {
       line: { width: 0.5, color: css('--line') }, colorbar: { title: { text: (logc ? 'log10 ' : '') + measureLabel(), side: 'right' }, thickness: 12 } },
     hovertemplate: '%{text}<extra></extra>' }],
     baseLayout({ title: { text: `${s.label}: section (${choice === 'best' ? 'run per group' : choice + ' runs'})`, font: { size: 13 } },
-      yaxis: { autorange: 'reversed', title: { text: 'depth (m)' } }, xaxis: { title: { text: { time: 'time sampled', lat: 'latitude', lon: 'longitude', cast: 'cast' }[xs] } } }), cfg)
+      yaxis: { autorange: 'reversed', title: { text: 'depth (m)' } }, xaxis: { autorange: xs === 'lat' ? 'reversed' : true, title: { text: { time: 'time sampled', lat: 'latitude', lon: 'longitude', cast: 'cast' }[xs] } } }), cfg)
   // stations
   const casts = [...new Map(B.map(b => [b.cast, b])).values()].filter(b => Number.isFinite(b.lat))
   Plotly.react(map, [{ type: 'scattergeo', mode: 'markers+text', lat: casts.map(b => b.lat), lon: casts.map(b => b.lon),
@@ -502,7 +524,7 @@ function redraw() {
 }
 function setStatus(t) { $('status').textContent = t }
 async function selectCruise(c) {
-  S.cruise = c; S.uw = S.pr = null; S.uwRange = null
+  S.cruise = c; S.uw = S.pr = null; S.uwRange = null; $('uwPick').hidden = true
   setStatus('loading ' + c + '…')
   const ex = S.exports.filter(e => e.cruise === c)
   const [uw, pr] = await Promise.all(['underway', 'preserved'].map(s => { const e = ex.find(x => x.sample === s); return e ? loadExport(e) : null }))

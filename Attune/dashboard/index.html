@@ -53,7 +53,7 @@
   <section id="ctl-discrete" class="tabctl" hidden>
     <h2>Discrete</h2>
     <label>run type <select id="dRun" class="runsel"></select></label>
-    <label>x axis <select id="dX"><option value="time">time sampled</option><option value="lat">latitude</option><option value="lon">longitude</option><option value="cast">cast</option></select></label>
+    <label>x axis <select id="dX"><option value="lat" selected>latitude</option><option value="time">time sampled</option><option value="lon">longitude</option><option value="cast">cast</option></select></label>
     <label>section colour <select id="dColorGroup"></select></label>
   </section>
   <section id="ctl-compare" class="tabctl" hidden>
@@ -90,8 +90,9 @@
 <main>
   <section id="tab-underway" class="tab">
     <div id="uwSeries" class="plot tall"></div>
+    <div id="uwPick" class="pick" hidden></div>
     <div id="uwMap" class="plot"></div>
-    <p class="note">Zoom the series to show that stretch on the map (double-click to reset). Right-click a point to open that file in the class review page.</p>
+    <p class="note">Zoom the series to show that stretch on the map (double-click to reset). Tap or click a point for a link to that file in the class review page (right-click: menu).</p>
   </section>
   <section id="tab-discrete" class="tab" hidden>
     <div class="grid2">
