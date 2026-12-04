@@ -62,7 +62,7 @@ The underway "overlay" control draws surface temperature or salinity on a right-
 - Armstrong and Atlantis: `sbe48t` / `sbe45s`
 - Sharp: `water_temperature_degree_c` / `salinity_psu`
 
-Values are as recorded: TSG dropouts, e.g. salinity near 0, are not removed.
+The exported values are as recorded. The page leaves salinity below 20 (`SAL_MIN` in `dashboard.js`) off the overlay as TSG dropouts, e.g. 0.1 on AR104, and the legend says how many it hid. Temperature is drawn as is.
 
 "Drop files marked exclude in review" reads `review_decisions.csv` next to the `dashboard` folder each time a cruise loads. Decisions saved after the export count without re-exporting. The export's own `review_status` column is used only if the page can't read the file.
 

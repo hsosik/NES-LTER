@@ -9,6 +9,7 @@ const INDEX = new URL(new URLSearchParams(location.search).get('index') || 'crui
 const ROOT = new URL('../', INDEX)
 const RUNS = ['CHL', 'PE', 'pro', 'hbac']
 const DEFAULT_GROUPS = ['c1', 'c2', 'c7']
+const SAL_MIN = 20   // underway salinity below this is a TSG dropout and is left off the overlay
 
 const S = { exports: [], cruise: null, uw: null, pr: null, groups: [], tab: 'underway', hist: {}, uwRange: null }
 
@@ -223,9 +224,13 @@ function drawUnderway() {
   const ov = $('uwOverlay').value, ovInfo = { temperature: ['temperature (°C)', '#c0392b'], salinity: ['salinity', '#2c7fb8'] }[ov]
   let y2 = null
   if (ovInfo) {
-    const pts = rows.filter(r => Number.isFinite(r[ov]))
+    // TSG salinity dropouts (e.g. 0.1 on AR104) would squash the axis; shelf water is far above 20
+    const fin = rows.filter(r => Number.isFinite(r[ov]))
+    const pts = ov === 'salinity' ? fin.filter(r => r[ov] >= SAL_MIN) : fin
+    const nHid = fin.length - pts.length
     if (pts.length) {
-      traces.push({ type: 'scattergl', mode: xs === 'time' ? 'lines' : 'markers', name: ovInfo[0], yaxis: 'y2',
+      traces.push({ type: 'scattergl', mode: xs === 'time' ? 'lines' : 'markers', yaxis: 'y2',
+        name: ovInfo[0] + (nHid ? ` (${nHid} below ${SAL_MIN} hidden)` : ''),
         x: pts.map(xv), y: pts.map(r => r[ov]), text: pts.map(r => r.file),
         line: { color: ovInfo[1], width: 1.5, dash: 'dot' }, marker: { color: ovInfo[1], size: 3 },
         hovertemplate: '%{y:.2f}<extra>' + ovInfo[0] + '</extra>' })
