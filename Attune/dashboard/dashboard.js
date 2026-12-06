@@ -267,53 +267,81 @@ function drawUnderway() {
 // ---------- tap, click or right-click a point: links to a file's class review frame ----------
 const nasDrive = () => ($('nasDrive').value.trim().toUpperCase().match(/^[A-Z]$/) || ['Z'])[0]
 const reviewChecked = {} // folder -> Promise<boolean>: does the cruise have a review page?
-function reviewTarget(file) {
-  const e = S.exports.find(e => e.cruise === S.cruise && e.sample === 'underway')
+// it: { file, sample ('underway' default or 'preserved'), runtype (preserved SYBR runs, 'hbac',
+// have their own page in review\hbac), role (label shown before the file name, optional) }
+function reviewTarget(it) {
+  if (typeof it === 'string') it = { file: it }
+  const sample = it.sample || 'underway'
+  const e = S.exports.find(e => e.cruise === S.cruise && e.sample === sample)
   if (!e) return null
-  const rel = `${e.folder}/bead_calibrated/review/index.html`
-  const hash = '#f=' + encodeURIComponent(file)
-  reviewChecked[e.folder] ??= fetch(new URL(rel, ROOT), { method: 'HEAD', cache: 'no-cache' }).then(r => r.ok, () => false)
-  return { httpUrl: new URL(rel, ROOT).href + hash, fileUrl: `file:///${nasDrive()}:/Attune/cruise_data/${rel}${hash}`, ok: reviewChecked[e.folder] }
+  const rel = `${e.folder}/${sample === 'preserved' ? 'preserved/' : ''}bead_calibrated/review/${sample === 'preserved' && it.runtype === 'hbac' ? 'hbac/' : ''}index.html`
+  const hash = '#f=' + encodeURIComponent(it.file)
+  reviewChecked[rel] ??= fetch(new URL(rel, ROOT), { method: 'HEAD', cache: 'no-cache' }).then(r => r.ok, () => false)
+  return { httpUrl: new URL(rel, ROOT).href + hash, fileUrl: `file:///${nasDrive()}:/Attune/cruise_data/${rel}${hash}`, ok: reviewChecked[rel] }
 }
 async function copyLink(url, msg, done) {
   msg.hidden = false
   try { await navigator.clipboard.writeText(url); msg.textContent = 'copied: paste into the address bar'; if (done) setTimeout(done, 1500) }
   catch { msg.textContent = url; msg.style.userSelect = 'all' } // no clipboard access: show it to copy by hand
 }
-function pickFile(file) {
-  const bar = $('uwPick'), t = reviewTarget(file)
-  if (!t) return
-  bar.innerHTML = '<span class="muted">selected</span> <a target="_blank" rel="noopener"></a> <button>Copy ' + nasDrive() + ': link</button> <button title="clear">✕</button> <span class="msg" hidden></span>'
-  const [a, copy, clear] = bar.querySelectorAll('a, button'), msg = bar.querySelector('.msg')
-  a.textContent = file; a.href = t.httpUrl; a.title = 'open this file in the class review page'
-  copy.onclick = () => copyLink(t.fileUrl, msg)
-  clear.onclick = () => { bar.hidden = true }
+// the links line under a plot: one or more files (a comparison point has a file per axis)
+function pickFiles(barId, items) {
+  const bar = $(barId), its = items.map(it => typeof it === 'string' ? { file: it } : it).filter(it => it.file)
+  if (!its.length) return
+  bar.innerHTML = ''
+  const msg = document.createElement('span'); msg.className = 'msg'; msg.hidden = true
+  its.forEach((it, i) => {
+    const t = reviewTarget(it); if (!t) return
+    const row = document.createElement('span'); row.className = 'pickrow'
+    row.innerHTML = `<span class="muted">${it.role || (i ? '' : 'selected')}</span> <a target="_blank" rel="noopener"></a> <button>Copy ${nasDrive()}: link</button>`
+    const a = row.querySelector('a'); a.textContent = it.file; a.href = t.httpUrl; a.title = 'open this file in the class review page'
+    row.querySelector('button').onclick = () => copyLink(t.fileUrl, msg)
+    t.ok.then(ok => { if (!ok) { a.removeAttribute('href'); a.classList.add('off'); a.title = 'no review page for this cruise' } })
+    if (!it.extra) bar.appendChild(row)
+    else {
+      let det = bar.querySelector('details')
+      if (!det) { det = document.createElement('details'); det.innerHTML = '<summary></summary>'; bar.appendChild(det) }
+      det.appendChild(row)
+      det.querySelector('summary').textContent = `${det.querySelectorAll('.pickrow').length} more underway files in the window`
+    }
+  })
+  const clear = document.createElement('button'); clear.title = 'clear'; clear.textContent = '✕'; clear.onclick = () => { bar.hidden = true }
+  bar.append(clear, msg)
   bar.hidden = false
-  t.ok.then(ok => { if (!ok) { a.removeAttribute('href'); a.classList.add('off'); a.title = 'no review page for this cruise' } })
 }
-function reviewMenu(file, x, y) { // right-click
+const pickFile = file => pickFiles('uwPick', [{ file, sample: 'underway' }])
+function reviewMenu(items, x, y) { // right-click
   closeMenu()
-  const t = reviewTarget(file)
-  if (!t) return
+  const all = [].concat(items).map(it => typeof it === 'string' ? { file: it } : it).filter(it => it.file && reviewTarget(it))
+  const its = all.filter(it => !it.extra), nmore = all.length - its.length
+  if (!its.length) return
   const m = document.createElement('div')
   m.id = 'ctxmenu'
-  m.innerHTML = '<a class="hd" target="_blank" rel="noopener"></a><a class="item" data-a="open" target="_blank" rel="noopener">Open class view</a>' +
-    '<button class="item" data-a="copy">Copy ' + nasDrive() + ': link</button><div class="msg" hidden></div>'
-  const hd = m.querySelector('.hd'), open = m.querySelector('[data-a=open]'), msg = m.querySelector('.msg')
-  hd.textContent = file
-  hd.href = open.href = t.httpUrl
-  hd.title = 'open this file in the class review page'
-  for (const a of [hd, open]) a.addEventListener('click', () => setTimeout(closeMenu, 0))
+  const msg = document.createElement('div'); msg.className = 'msg'; msg.hidden = true
+  its.forEach((it, i) => {
+    const t = reviewTarget(it), g = document.createElement('div')
+    if (i) g.className = 'sep'
+    g.innerHTML = '<a class="hd" target="_blank" rel="noopener"></a><a class="item" data-a="open" target="_blank" rel="noopener">Open class view</a>' +
+      '<button class="item" data-a="copy">Copy ' + nasDrive() + ': link</button>'
+    const hd = g.querySelector('.hd'), open = g.querySelector('[data-a=open]')
+    hd.textContent = (it.role ? it.role + ': ' : '') + it.file
+    hd.href = open.href = t.httpUrl
+    hd.title = 'open this file in the class review page'
+    for (const a of [hd, open]) a.addEventListener('click', () => setTimeout(closeMenu, 0))
+    t.ok.then(ok => {
+      if (ok) return
+      for (const a of [hd, open]) { a.removeAttribute('href'); a.classList.add('off') }
+      open.textContent = 'no review page for this cruise'
+    })
+    g.querySelector('[data-a=copy]').onclick = () => copyLink(t.fileUrl, msg, closeMenu)
+    m.appendChild(g)
+  })
+  if (nmore) { const n = document.createElement('div'); n.className = 'msg sep'; n.textContent = `${nmore} more underway files: tap or click the point to list them`; m.appendChild(n) }
+  m.appendChild(msg)
   document.body.appendChild(m)
   const r = m.getBoundingClientRect()
   m.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 4)) + 'px'
   m.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 4)) + 'px'
-  t.ok.then(ok => {
-    if (ok) return
-    for (const a of [hd, open]) { a.removeAttribute('href'); a.classList.add('off') }
-    open.textContent = 'no review page for this cruise'
-  })
-  m.querySelector('[data-a=copy]').onclick = () => copyLink(t.fileUrl, msg, closeMenu)
 }
 function closeMenu() { const m = $('ctxmenu'); if (m) m.remove() }
 document.addEventListener('pointerdown', ev => { if (!ev.target.closest('#ctxmenu')) closeMenu() })
@@ -388,6 +416,7 @@ function fillColorGroup(ser) {
 }
 
 // ---------- compare ----------
+const revItem = (r, role, sample) => ({ file: r.file, sample, runtype: r.runtype, role })
 function comparePairs(s) {
   const mode = $('cmpMode').value, pairs = []
   if (mode === 'uwbottle') {
@@ -401,7 +430,10 @@ function comparePairs(s) {
       if (!m.length) continue
       let xlb = false
       if (hasPro(s)) { const good = m.filter(u => !u.lb); if (good.length) m = good; else xlb = true }
-      pairs.push({ label: b.label, info: `${fmt(b.depth)} m, ${m.length} uw files, ${r.runtype}`, x: pooled(m, s.gids), y: value(r, s.gids), xlb, ylb: r.lb })
+      pairs.push({ label: b.label, info: `${fmt(b.depth)} m, ${m.length} uw files, ${r.runtype}`, x: pooled(m, s.gids), y: value(r, s.gids), xlb, ylb: r.lb,
+        files: [revItem(r, 'y: bottle ' + r.runtype, 'preserved'),
+          ...[...m].sort((p, q) => Math.abs(p.t_mid - b.date) - Math.abs(q.t_mid - b.date))
+            .map((u, i) => ({ ...revItem(u, i ? 'x: underway' : 'x: nearest underway', 'underway'), extra: i > 0 }))] })
     }
     return { pairs, xl: 'underway (files within window, pooled)', yl: 'preserved bottle' }
   }
@@ -410,7 +442,8 @@ function comparePairs(s) {
     if (!S.pr) return { pairs, xl: a, yl: bb, msg: 'no preserved export' }
     for (const b of bottles()) {
       const ra = b.runs[a], rb = b.runs[bb]; if (!ra || !rb) continue
-      pairs.push({ label: b.label, info: `${fmt(b.depth)} m`, x: value(ra, s.gids), y: value(rb, s.gids), xlb: ra.lb, ylb: rb.lb })
+      pairs.push({ label: b.label, info: `${fmt(b.depth)} m`, x: value(ra, s.gids), y: value(rb, s.gids), xlb: ra.lb, ylb: rb.lb,
+        files: [revItem(ra, 'x: ' + a, 'preserved'), revItem(rb, 'y: ' + bb, 'preserved')] })
     }
     return { pairs, xl: a + ' run', yl: bb + ' run' }
   }
@@ -421,7 +454,8 @@ function comparePairs(s) {
   for (const r of uw.filter(r => r.pro_measured === 1)) {
     let best = null, d = Infinity
     for (const q of np) { const dd = Math.abs(q.t_mid - r.t_mid); if (dd < d) { d = dd; best = q } }
-    if (best && d <= W) pairs.push({ label: fmtDate(r.t_mid), info: `${Math.round(d / 60000)} min apart`, x: value(best, s.gids), y: value(r, s.gids), xlb: best.lb, ylb: r.lb })
+    if (best && d <= W) pairs.push({ label: fmtDate(r.t_mid), info: `${Math.round(d / 60000)} min apart`, x: value(best, s.gids), y: value(r, s.gids), xlb: best.lb, ylb: r.lb,
+      files: [revItem(best, 'x: non-Pro', 'underway'), revItem(r, 'y: Pro', 'underway')] })
   }
   return { pairs, xl: 'non-Pro-setting file', yl: 'Pro-setting file' }
 }
@@ -432,6 +466,8 @@ function drawCompare() {
   const logs = $('logy').checked, tr = [], hist = [], summary = [], all = []
   let xl = '', yl = '', msg = ''
   const res = ser.map(s => ({ s, ...comparePairs(s) }))
+  S.cmpFiles = res.map(x => x.pairs.map(p => p.files || [])) // trace -> point -> review links
+  $('cPick').hidden = true
   for (const { s, pairs, xl: a, yl: b, msg: m } of res) {
     xl = a; yl = b; msg = m || msg
     const mark = p => $('markLB').checked && hasPro(s) && (p.xlb || p.ylb)
@@ -449,6 +485,15 @@ function drawCompare() {
   tr.push({ type: 'scatter', mode: 'lines', x: [lo, hi], y: [lo, hi], line: { color: css('--muted'), dash: 'dot', width: 1 }, name: '1:1', hoverinfo: 'skip' })
   const ax = t => ({ type: logs ? 'log' : 'linear', title: { text: `${t} (${measureLabel()})` } })
   Plotly.react(sc, tr, baseLayout({ xaxis: ax(xl), yaxis: ax(yl), title: { text: $('cmpMode').selectedOptions[0].text, font: { size: 13 } } }), cfg)
+  if (!sc._bound) {
+    // tap or click a point: its files' review links under the plot; right-click: the same in a menu
+    const at = ev => { const p = ev.points && ev.points[0]; return p ? (S.cmpFiles[p.curveNumber] || [])[p.pointNumber] : null }
+    sc.on('plotly_click', ev => { const f = at(ev); if (f && f.length) pickFiles('cPick', f) })
+    sc.on('plotly_hover', ev => { S.cmpHover = at(ev) })
+    sc.on('plotly_unhover', () => { S.cmpHover = null })
+    sc.addEventListener('contextmenu', ev => { if (!S.cmpHover || !S.cmpHover.length) return; ev.preventDefault(); reviewMenu(S.cmpHover, ev.clientX, ev.clientY) })
+    sc._bound = true
+  }
   Plotly.react(rh, hist, baseLayout({ barmode: 'overlay', xaxis: { title: { text: 'log10(y / x)' }, zeroline: true }, yaxis: { title: { text: 'pairs' } },
     shapes: [{ type: 'line', x0: 0, x1: 0, yref: 'paper', y0: 0, y1: 1, line: { color: css('--muted'), dash: 'dot' } }],
     title: { text: 'ratio (lower bounds left out)', font: { size: 13 } } }), cfg)
@@ -478,7 +523,11 @@ async function drawSize() {
     rows = rows.filter(r => r.runtype === $('sRun').value)
     rows.sort($('sX').value === 'time' ? (a, b) => a.date_sampled - b.date_sampled : (a, b) => a.cast - b.cast || a.depth_m - b.depth_m)
   }
-  if (!rows.length) { empty(el, 'no samples'); Plotly.purge(mean); return }
+  // Pro in files without Pro settings (and preserved CHL runs flagged pro.lower_bound) is only
+  // the part above the chl trigger: its size distribution is cut off, so leave those files out
+  const isPro = g === 'c7' || g.startsWith('c7_'), nLB = isPro ? rows.filter(r => r.lb).length : 0
+  if (nLB) rows = rows.filter(r => !r.lb)
+  if (!rows.length) { empty(el, nLB ? `only Pro lower bounds here (${nLB} files${preserved ? "" : " without Pro settings"}): no full Pro size distributions` : 'no samples'); Plotly.purge(mean); return }
   const norm = $('sNorm').value
   const cols = rows.map(r => {
     const a = M.get(r.id) || new Float64Array(nb), tot = a.reduce((p, q) => p + q, 0)
@@ -499,7 +548,7 @@ async function drawSize() {
     colorbar: { title: { text: norm === 'frac' ? 'fraction' : 'log10 cells ml⁻¹ dec⁻¹', side: 'right' }, thickness: 12 },
     hovertemplate: 'volume 10^%{y:.2f} µm³<br>%{z:.3g}<extra>%{x}</extra>' }]
   if ($('sMedian').checked) tr.push({ type: 'scatter', mode: 'lines', x, y: med, name: 'median', line: { color: '#ffffff', width: 1.2 }, hovertemplate: 'median 10^%{y:.2f} µm³<extra></extra>' })
-  Plotly.react(el, tr, baseLayout({ title: { text: `${S.cruise} ${which}${preserved ? ' ' + $('sRun').value + ' runs' : ''}: ${label} cell volume`, font: { size: 13 } },
+  Plotly.react(el, tr, baseLayout({ title: { text: `${S.cruise} ${which}${preserved ? ' ' + $('sRun').value + ' runs' : ''}: ${label} cell volume` + (nLB ? ` (${nLB} Pro lower-bound files left out)` : ''), font: { size: 13 } },
     yaxis: { title: { text: 'cell volume (µm³)' }, tickvals: tickv, ticktext: tickv.map(k => k === 0 ? '1' : '10' + sup(k)) },
     xaxis: preserved && $('sX').value === 'sample' ? { type: 'category', tickangle: -60, tickfont: { size: 9 } } : {}, showlegend: false }), cfg)
   // mean distribution over the samples shown
@@ -544,7 +593,7 @@ function redraw() {
 }
 function setStatus(t) { $('status').textContent = t }
 async function selectCruise(c) {
-  S.cruise = c; S.uw = S.pr = null; S.uwRange = null; $('uwPick').hidden = true
+  S.cruise = c; S.uw = S.pr = null; S.uwRange = null; $('uwPick').hidden = true; $('cPick').hidden = true
   setStatus('loading ' + c + '…')
   const ex = S.exports.filter(e => e.cruise === c)
   const [uw, pr] = await Promise.all(['underway', 'preserved'].map(s => { const e = ex.find(x => x.sample === s); return e ? loadExport(e) : null }))
