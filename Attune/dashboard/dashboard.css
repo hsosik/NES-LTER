@@ -67,3 +67,9 @@ footer { padding: 8px 16px; font-size: 12px; border-top: 1px solid var(--line); 
 .pick a.off { color: var(--muted); pointer-events: none; }
 .pick .msg { color: var(--muted); word-break: break-all; }
 .pick[hidden] { display: none; }
+.pick .pickrow { display: inline-flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.pick .pickrow + .pickrow { padding-left: 10px; border-left: 1px solid var(--line); }
+#ctxmenu .sep { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
+.pick details { flex-basis: 100%; }
+.pick details summary { cursor: pointer; color: var(--muted); }
+.pick details .pickrow { display: flex; margin: 3px 0 0 12px; padding-left: 0; border-left: 0; }

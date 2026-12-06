@@ -59,6 +59,9 @@ Then go to http://localhost:8770/dashboard/ (`#EN727` selects a cruise).
 The page loads Plotly 2.35.2 and hyparquet 1.32.0 from jsdelivr, so it needs internet access.
 
 To open a file's class review frame, tap or click a point in the underway series. The file name appears under the plot as a link to its review frame, which opens in a new tab, with a "Copy Z: link" button beside it. The line sits under the plot, not over it, so a tap doesn't block the next drag-to-zoom on a tablet. Right-click a point for the same links in a menu. The links are greyed out for a cruise with no review page.
+- On the "Compare runs" page, a tap or right-click on a point links to the review frames of the files behind it, one per axis.
+  - Preserved runs open in the preserved review page, and SYBR runs in its `review\hbac` page.
+  - For underway vs bottles, the line shows the bottle run and the underway file nearest in time. The other underway files in the window are folded below them.
 - The links open the cruise's review page (`<cruise>\bead_calibrated\review\index.html#f=<file>`) from the same server.
 - **Copy Z: link** copies the `file:///Z:/...` address of the same frame to paste into the address bar. Chrome and Edge won't open `file:` links from a `localhost` page.
   - Set the drive letter of `\\sosiknas1\Lab_data` in the "NAS drive" box. The browser remembers it in localStorage under `nas_drive`, separate from the cruise console's `nas_drive.m` setting.
@@ -87,3 +90,5 @@ How the page computes values:
 - Pro lower bounds are drawn hollow:
   - underway files without Pro settings
   - preserved CHL runs with `pro.lower_bound`
+
+  The size distributions leave those files out of Pro, because only the part above the chl trigger is there. The title says how many files were left out.
