@@ -541,6 +541,8 @@ const ST = {
 const COLS = ['file', 'status', 'note', 'reviewer', 'saved', 'build'];
 const DEC_NAME = D.decisions_name || 'review_decisions.csv', DEC_PATH = D.decisions_path || DEC_NAME, BUILD = D.build || D.made;
 const LSK = 'attune-review:' + DEC_PATH, LSR = 'attune-review:reviewer';
+// folder picker id for this decisions file (letters, digits, - and _, at most 32)
+const PICK_ID = 'rv-' + [...String(DEC_PATH).toLowerCase()].reduce((a, c) => (Math.imul(a, 31) + c.charCodeAt(0)) >>> 0, 7).toString(36);
 const DEC = {};
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // NAS drive: the letter this computer maps \\sosiknas1\Lab_data to (default Z; kept in this
@@ -605,7 +607,34 @@ async function readDisk() {
   try { const fh = await dir.getFileHandle(DEC_NAME); return parseCSV(await (await fh.getFile()).text()); }
   catch (e) { if (e.name === 'NotFoundError') return []; throw e; }
 }
+// Is h this page's decisions folder? Every cruise's folder is called bead_calibrated, so the
+// name says nothing: look for this page's class files (class\<file>.mat), else (no class
+// folder, e.g. held-out class views) for decisions about this page's files, else the name.
+// Returns '' when it fits, else why not.
+async function folderProblem(h) {
+  const tries = [...new Set([0, 1, 2, Math.floor(N / 2), N - 1].filter(i => i >= 0 && i < N))].map(i => F[i].file.replace(/\.fcs$/i, '') + '.mat');
+  let cd = null;
+  try { cd = await h.getDirectoryHandle('class'); } catch (e) { if (e.name !== 'NotFoundError' && e.name !== 'TypeMismatchError') throw e; }
+  if (cd) {
+    for (const f of tries) { try { await cd.getFileHandle(f); return ''; } catch (e) { } }
+    return `its class folder has none of this cruise's class files (looked for ${tries[0]})`;
+  }
+  try {
+    const rows = parseCSV(await (await (await h.getFileHandle(DEC_NAME)).getFile()).text()).filter(r => r.file);
+    const mine = new Set(F.map(f => f.file));
+    if (rows.length && !rows.some(r => mine.has(r.file))) return `its ${DEC_NAME} has decisions only for other files (e.g. ${rows[0].file})`;
+    if (rows.length) return '';
+  } catch (e) { if (e.name !== 'NotFoundError') throw e; }
+  return D.decisions_dir_name && h.name !== D.decisions_dir_name ? `it is not called "${D.decisions_dir_name}"` : '';
+}
 async function attach(h) {
+  const why = await folderProblem(h);
+  if (why) {
+    console.warn('[review-save] wrong folder:', h.name, why);
+    if (h === known) { known = null; await idbPut(DEC_PATH, null); }
+    dir = null; saveErr = `the folder "${h.name}" is not this cruise's: ${why}. Nothing was saved there. Choose ${NP(D.decisions_dir || DEC_PATH)}`;
+    return showSave();
+  }
   dir = h; saveErr = '';
   mergeIn(await readDisk());
   await save();
@@ -622,12 +651,18 @@ async function connect(pick) {
       if (await known.requestPermission({ mode: 'readwrite' }) === 'granted') { step = 'saving'; return await attach(known); }
       saveErr = 'permission to write to the folder was not given'; return showSave();
     }
-    const opt = { id: 'attune-review', mode: 'readwrite' };
+    // The picker remembers its last folder per id, so each decisions file gets its own id: it
+    // reopens where this cruise was saved before, never in another cruise's folder. It cannot
+    // be sent to a path, so the first time the folder path goes on the clipboard to paste
+    const opt = { id: PICK_ID, mode: 'readwrite' };
     if (known) opt.startIn = known;
+    else if (D.decisions_dir) {
+      try { await navigator.clipboard.writeText(NP(D.decisions_dir)); saveErr = ''; showSave(true); } catch (e) { }
+    }
     const h = await window.showDirectoryPicker(opt);
     console.log('[review-save] folder chosen:', h.name);
-    if (D.decisions_dir_name && h.name !== D.decisions_dir_name &&
-      !confirm(`You chose the folder "${h.name}", but this cruise's review decisions belong in\n${NP(D.decisions_dir)}\n\nSave ${DEC_NAME} in "${h.name}" anyway?`)) return showSave();
+    step = 'checking the folder';
+    if (await folderProblem(h)) return await attach(h); // says why and saves nothing
     known = h; await idbPut(DEC_PATH, h);
     step = 'reading and writing ' + DEC_NAME;
     await attach(h);
@@ -664,9 +699,10 @@ function download() {
   a.href = URL.createObjectURL(new Blob([toCSV()], { type: 'text/csv' })); a.download = DEC_NAME; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
-function showSave() {
+function showSave(pasting) {
   let h;
-  if (dir && saveErr) h = `<span class="err">Could not save to <code>${esc(dir.name)}\\${esc(DEC_NAME)}</code>: ${esc(saveErr)}</span> <button data-a="retry">retry</button>`;
+  if (pasting) h = `<b>The folder path is on the clipboard:</b> paste it into the folder picker's address bar (Ctrl+V, Enter), then <b>Select folder</b>: <code>${esc(NP(D.decisions_dir))}</code>`;
+  else if (dir && saveErr) h = `<span class="err">Could not save to <code>${esc(dir.name)}\\${esc(DEC_NAME)}</code>: ${esc(saveErr)}</span> <button data-a="retry">retry</button>`;
   else if (dir) h = `<span style="color:#2e8b57">✓</span> ${saving || dirty ? 'saving…' : esc(saveMsg || 'connected')}: <code>${esc(dir.name)}\\${esc(DEC_NAME)}</code>`;
   else if (!canWrite()) h = `This browser can't save files (use Chrome or Edge): decisions are kept in this browser only. <button data-a="dl">Download CSV</button> and put it at <code>${esc(NP(DEC_PATH))}</code>`;
   // Chrome refuses folder access to pages opened from a network path (file://server/...):

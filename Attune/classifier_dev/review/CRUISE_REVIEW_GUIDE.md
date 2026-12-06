@@ -59,11 +59,13 @@ Saving the first time:
 
 1. Mark a file. The page then asks for a folder, or you can click **Choose folder** on
    the save line.
-2. Pick the cruise's `bead_calibrated` folder, the one above `review`.
+2. Pick the cruise's `bead_calibrated` folder, the one above `review`. The page can't open the picker at that folder, so it puts the folder's path on the clipboard. Paste it into the picker's address bar (Ctrl+V, Enter), then click **Select folder**.
 3. Allow editing when Chrome asks.
 
 Decisions save to `bead_calibrated\review_decisions.csv` as you work. Next time,
-**Reconnect** restores saving with one click.
+**Reconnect** restores saving with one click, and **change folder** opens the picker at this cruise's folder.
+
+Every cruise's folder is called `bead_calibrated`, so the page checks what is inside instead of the name. It looks for this cruise's class files in `class\`. A folder from another cruise is refused: nothing is saved there, and the save line says which folder to choose.
 
 If saving fails:
 - The red text on the save line gives the reason.
