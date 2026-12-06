@@ -257,7 +257,9 @@ FCB-equivalent peaks. It shows:
 - QC flags.
 
 It opens and saves the same way as the class review. Decisions go to
-`bead_calibrated\bead_review_decisions.csv`.
+`bead_calibrated\bead_review_decisions.csv`. The folder check reads the cruise from the
+bead review page in the chosen folder, `bead_review\bead_review_data.js`, instead of
+looking for class files.
 
 Unlike class review decisions, **bead exclusions are applied**. `load_beadstat` skips
 bead runs or tests marked exclude, so the classify and volume steps no longer use them.
