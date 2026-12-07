@@ -247,6 +247,7 @@ cfg.sig.pro_slice_size_tol = 0.25;  %a Pro candidate failing only the chl:scatte
 cfg.seed = 1;                %random seed for the GMM fits (assign_class_v2, assign_class_discrete)
 cfg.gmm_K = 3:9;
 cfg.gmm_max_fit = 10000;
+cfg.gmm_cache_dir = '';       %development runs only: folder for cached main mixture fits (assign_class_v2; README 'Fit cache'); empty = no cache (process_cruise)
 cfg.outlier_p = 0.999;
 % catch-all: unassigned events with cell-like PE or chl take the majority class of
 % this many nearest assigned neighbours (standardized size, chl, PE, BL2, GL3)

@@ -184,14 +184,37 @@ best = []; bestbic = Inf;
 opts = statset('MaxIter', 500);
 warning('off', 'stats:gmdistribution:FailedToConvergeReps')
 warning('off', 'stats:gmdistribution:FailedToConverge')
-for K = cfg.gmm_K
-    if nfit < 20 * K, break, end
-    try
-        g = fitgmdist(Xfit, K, 'RegularizationValue', 1e-3, 'Replicates', 2, 'Options', opts);
-    catch
-        continue
+% optional fit cache for development runs (Dec 2026): with cfg.gmm_cache_dir set, the
+% selected mixture and the generator state after the fit are stored under a hash of
+% the fit sample, the generator state before the fit and the fit settings, and
+% reloaded on a match, so test runs skip the fit when only rules after it change.
+% The state is restored because later steps draw from it (catch-all subsample).
+% Empty (the default, and process_cruise): no cache
+cache_file = '';
+if isfield(cfg, 'gmm_cache_dir') && ~isempty(cfg.gmm_cache_dir)
+    cache_file = fullfile(cfg.gmm_cache_dir, ['gmm_' gmm_cache_key(Xfit, rng, cfg.gmm_K, nfit) '.mat']);
+end
+if ~isempty(cache_file) && exist(cache_file, 'file') == 2
+    cached = load(cache_file, 'best', 'bestbic', 'rng_after');
+    best = cached.best; bestbic = cached.bestbic;
+    rng(cached.rng_after)
+else
+    for K = cfg.gmm_K
+        if nfit < 20 * K, break, end
+        try
+            g = fitgmdist(Xfit, K, 'RegularizationValue', 1e-3, 'Replicates', 2, 'Options', opts);
+        catch
+            continue
+        end
+        if g.BIC < bestbic, best = g; bestbic = g.BIC; end
     end
-    if g.BIC < bestbic, best = g; bestbic = g.BIC; end
+    if ~isempty(cache_file)
+        rng_after = rng;
+        if ~exist(cfg.gmm_cache_dir, 'dir'), mkdir(cfg.gmm_cache_dir); end
+        tmp = [tempname(cfg.gmm_cache_dir) '.mat']; %write then rename: parallel workers never read a part-written file
+        save(tmp, 'best', 'bestbic', 'rng_after');
+        movefile(tmp, cache_file, 'f');
+    end
 end
 if isempty(best) %no mixture could be fitted (too few events): nothing assigned
     info.ncomp = 0; info.comp = table;
@@ -1509,6 +1532,23 @@ info.flag_names = {'Syn-pigment particle, low chl (degraded Syn/Euk, grazer, det
 info.syn_type_names = sig.syn_type_names; info.syn_type_edges = sig.syn_type_edges;
 info.syn_typeA_min_above_floor = sig.syn_typeA_min_above_floor; info.syn_typeA_dim_slope = sig.syn_typeA_dim_slope;
 info.features = F;
+end
+
+function key = gmm_cache_key(Xfit, st, K, nfit)
+% SHA-256 of everything the main mixture fit depends on: the fit sample (its values
+% and size), the generator state it starts from, the K range, the fit settings
+% (regularization, replicates, iterations: keep in step with the fitgmdist call)
+% and the MATLAB release. A new setting in that call must be added here
+md = java.security.MessageDigest.getInstance('SHA-256');
+md.update(typecast(double(size(Xfit)), 'int8'));
+md.update(typecast(double(Xfit(:)), 'int8'));
+md.update(int8(st.Type));
+md.update(typecast(double(st.Seed), 'int8'));
+md.update(typecast(double(st.State(:)), 'int8'));
+md.update(typecast(double([K(:); nfit; 1e-3; 2; 500]), 'int8'));
+md.update(int8(version)); %ASCII
+h = typecast(md.digest(), 'uint8');
+key = lower(reshape(dec2hex(h, 2)', 1, []));
 end
 
 function G = subset_ref(G, m)

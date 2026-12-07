@@ -15,6 +15,21 @@ This README is the development log, in the order the work was done: earlier sect
 
 Run from this folder, e.g. `extract_cluster_centers(16, {}, 'output/cluster_centers.mat')` then `analyze_normalization`.
 
+## Fit cache for test runs (Dec 2026)
+
+The main mixture fit in `assign_class_v2` (`fitgmdist`, K = `cfg.gmm_K` by BIC on up to `cfg.gmm_max_fit` events) is about 90% of the time per file. Development runs that call `assign_class_v2` or `assign_class_discrete` on the same files again (hold-out scores, rule variants) can skip it:
+
+```matlab
+cfg = classifier_config();            % or discrete_config()
+cfg.gmm_cache_dir = fullfile(tempdir, 'gmm_cache'); % any local folder; created if missing
+```
+
+With `cfg.gmm_cache_dir` set, the selected mixture and the random-generator state after the fit are saved as `gmm_<hash>.mat` and reloaded when the same fit comes up again. The state is restored because later steps draw from the generator (the catch-all neighbour subsample). Empty (the default, and what `process_cruise` uses) means no cache, so production runs are unchanged.
+
+The key (`gmm_cache_key`) is a SHA-256 of the fit sample itself (`Xfit`, after the trigger-pile cap and wide-pulse exclusion), the generator state before the fit, `cfg.gmm_K`, the sample size, the `fitgmdist` settings (regularization 1e-3, 2 replicates, 500 iterations) and the MATLAB release. A change to the features, the fit sample, `cfg.seed` or `cfg.gmm_max_fit` changes `Xfit` or the state, so it misses the cache rather than reusing a wrong fit. Rules after the fit (naming, Pro tests, catch-all, ...) can change freely. Not covered by the key: a change to the `fitgmdist` call or to how K is chosen; then add the new setting to `gmm_cache_key` or delete the folder. When in doubt, delete the folder. Parallel workers can share one folder (each file is written under a temporary name, then renamed).
+
+Check (`verify_gmm_cache`, kept outside the repo; 14 live L2 files, 12 preserved 2b runs: CHL, pro, PE): classes, `syn_type` and flags identical with the cache off, cold and warm (the whole `info` struct too). Total time for the 26 files: off 331 s, cold 333 s, warm 14 s (0.2-1.5 s per file; preserved runs keep `assign_class_discrete`'s own small fit).
+
 ## Test 1 (Nov 2026): can normalization put all cruises on one scale?
 
 Data: 648 files from 39 cruises (2019–2026), 332 bead runs. Labels are the existing class files.
