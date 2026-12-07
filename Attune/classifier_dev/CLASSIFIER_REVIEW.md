@@ -479,3 +479,26 @@ Every change is unassigned -> 8. In preserved CHL runs class 8 rises from 31,408
 - Preserved: 30 hand-gated low-PE cryptos -> unassigned (loss), 36 unassigned -> Euk (hand EukOnly, gain). 177 of the 481 are EN720 C07N06 Pro -> 0, a large-Pro method flip neutral against the hand gates (Pro stability shelved).
 
 Committed with all three on. Classifier tags 2026-12-07b (v2 and discrete).
+
+## Shelved: Pro seed sensitivity (7 Dec 2026)
+
+**Trigger.** The step 23 preserved hold-out flipped EN720 C07N06 Pro from 177 to 0 (large_pro method). That led to a seed sensitivity test of the main mixture fit (fitgmdist, K 3-9 by BIC, 10k subsample) across the live hold-outs.
+
+**What flips.** Pro is the class that changes with the seed. Large Pro (the event-level route) is stable: 427 changes in a perturbation test of its pool, and only 1 of 102 files with more than 50 changes. The component-level Pro naming is not stable. It tests each candidate component against the Syn components (`pro_max_sd_BL3` 0.4 compactness, size and chl:size limits), and seed flips come from three mechanisms:
+- the Syn reference is contaminated when a Syn component takes in other events;
+- the compactness test sits on a knife edge: AR38 C14N03 seed 1 had BL3 SDs 0.43 / 0.54 against 0.39 / 0.35 for other seeds;
+- Pro merges with the background: AR95 Pro(16) seed 4.
+
+Flips go with a high unassigned fraction (Spearman 0.64 across files) and with few Syn. They are not clearly a nearshore or detritus effect. No existing QC flag catches them.
+
+**Tried and rejected** (scratch only, not committed):
+- **Event-based Syn reference** (Syn events in place of Syn components for the Pro limits):
+  - live: AE2426 08Nov Pro(7) lost all 3,775 Pro;
+  - preserved: -623 hand-Pro matches (TN368 C62N13, AR61B C09N20, EN688 C03N19), plus false Pro in EN649 C21N05 and EN627 C26N03 / C03N03.
+- **Capped component reference:**
+  - live: no change;
+  - preserved: the same -623.
+- **Conclusion:** the Pro limits are calibrated with the large Syn components included. Changing the reference would need retuning the limits.
+- **Event-level Pro recovery** (extending or re-coring a named Pro group with edge-dependent chl limits), large-Pro changes and a new QC flag for Pro mixed with noise: not pursued.
+
+**If reopened:** retune the Pro limits against the event-based Syn reference on the preserved hand-Pro runs, or soften the compactness test (a margin or a second look near 0.4) rather than replacing the reference. The useful test is the seed sensitivity run (8 seeds, parfor) on the live hold-outs. Each seed refits the mixture (the fit cache keys on the generator state), but repeat runs of the same seeds after a Pro rule change reuse the cache.
