@@ -101,6 +101,9 @@ cfg.sig.crypto_join_max_sd = 0.06; %... robust SD capped at this (log10) ...
 cfg.sig.crypto_join_min_PE = 0.5;  %... and PE above this (log10 Syn, ~3 Syn; Euk with Syn hold about one)
 cfg.sig.crypto_pe_gap_max = 0.5;   %(real splits 0.09-0.37: EN668 C001N01, MV428N03, AR92 C25N02, EN706 11Aug2023(8) Euk(3); one unbroken line 0.66-0.91: AR77 13Oct2023(4) Sample(2), EN727 25Jan2025(4) Sample(9), AR61B C18N05) 'gmm2d' PE split: accepted only if the density between the centres falls to this fraction of the lower peak (pe_gap_ratio; Inf = no test) ...
 cfg.sig.crypto_pe_gap_bw = 0.1;    %... kernel bandwidth (log10 PE)
+cfg.sig.crypto_split_small = struct('on', true, 'min_n', 8, 'min_sep', 5, 'max_gap', 0.2); %a group below crypto_min_group_n still splits when it has min_n events, separation >= min_sep and gap ratio <= max_gap (AR77 13Oct2023(8) Sample(1): 10 / 194, sep 7.7, gap 0.06)
+cfg.sig.crypto_split_sat_margin = 0.1; %with GL2-saturated events in the fit, no split when the low centre is within this (log10 Syn PE) of the saturation PE: the pile-up under the GL2 ceiling, not a group (AR61B 11Nov2021(7) Sample(39): low centre 0.90, ceiling 0.95); Inf = off
+cfg.sig.crypto_min_PE_syn_prc = 1;  %crypto PE floor: unsaturated crypto-type events with PE below this percentile of the file's Syn PE are not crypto (they go on to Euk or unassigned); 0 = off
 cfg.sig.crypto_red_dB = -0.77;    %BL2:GL3 cut relative to the file's Syn (without crypto_syn_ref_min_n window Syn) (red group -0.85 to -1.0, main group -0.55 to -0.67)
 cfg.sig.crypto_min_sep = 3;        %PE split (and crypto_pe_follow): group centres this many pooled robust SDs apart
 cfg.sig.crypto_min_PE_above_syn = 1; %without an accepted per-file split, crypto-type events with PE < this above Syn (log10, ~10 Syn) are dim (3), brighter are bright (4); EN727 dim groups ~0.25-0.75, bright 1.2-2.2

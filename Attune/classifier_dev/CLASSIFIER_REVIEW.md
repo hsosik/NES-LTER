@@ -461,3 +461,21 @@ Settings tested (PE:chl tolerance, chl above Syn, margin below the Syn chl-size 
 | Preserved CHL (176 runs) | **A** | **11,104** | 172 | hand gates: 11,038 none, 57 Syn, 9 Euk |
 
 Every change is unassigned -> 8. In preserved CHL runs class 8 rises from 31,408 to 42,512 (35%) and more than doubles in 23 runs. EN655 C03N13 (52 -> 229): the new events sit at size -0.23 (Syn -1.31, existing class 8 +0.05), GL2 -0.14 (Syn -0.20), PE:chl +0.15 (Syn +0.02), chl near the trigger floor, on the Syn spectrum line; they continue the existing class 8 toward Syn's size, apart from Euk with Syn, class 6 and the clumps. The hand gates have no Syn-on-particle gate. Setting A committed. Classifier tags 2026-12-07a (v2 and discrete).
+
+## Step 23 results (7 Dec 2026)
+
+**Crypto PE floor, small-group PE split and saturation guard** (assign_class_v2 crypto section; live and preserved).
+
+- **Floor** (`crypto_min_PE_syn_prc` 1): unsaturated crypto-type events with PE below the file's 1st-percentile Syn PE leave crypto. AR77 13Oct2023(8) Sample(1) had dim events with less than one Syn's PE in the crypto group.
+- **Small split** (`crypto_split_small`: min_n 8, min_sep 5, max_gap 0.2): with the floor, AR77 Sample(1) has a clear low-PE group of 10 beside 194 (sep 7.7, gap 0.06), rejected before only by `crypto_min_group_n` 15.
+- **Saturation guard** (`crypto_split_sat_margin` 0.1): the small-split rule also passed AR61B 11Nov2021(7) Sample(39), where the low centre (0.90) sat at the GL2 ceiling (0.95) and 178 bright cryptos went low-PE. With saturated events in the fit, a split whose low centre is within the margin of the saturation PE is rejected.
+
+| Hold-out | Events changed, floor + small | + guard | Guard alone | Crypto (3+4) | Low-PE crypto (3) |
+|---|---|---|---|---|---|
+| Live (360 files) | 1,113 | **935** | 0 | 44,515 -> 43,909 | 9,094 -> 8,997 (9,175 without guard) |
+| Preserved (255 runs) | 481 | **481** | 0 | 18,062 -> 17,839 | 6,455 -> 6,357 |
+
+- Live: the guard removes the AR61B-type false splits (4 -> 3 with old class unassigned: 144 -> 10; with old class 4: 59 -> 16). Floor effects: about 240 high-PE crypto -> unassigned (old unassigned), about 160 crypto -> Euk (old crypto), 128 unassigned -> Euk (old Euk).
+- Preserved: 30 hand-gated low-PE cryptos -> unassigned (loss), 36 unassigned -> Euk (hand EukOnly, gain). 177 of the 481 are EN720 C07N06 Pro -> 0, a large-Pro method flip neutral against the hand gates (Pro stability shelved).
+
+Committed with all three on. Classifier tags 2026-12-07b (v2 and discrete).

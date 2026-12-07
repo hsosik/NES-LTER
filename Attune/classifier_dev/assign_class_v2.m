@@ -836,6 +836,15 @@ if any(pe3)
                 info.crypto_join = struct('n', sum(jn), 'median', mg, 'sd', sg);
             end
         end
+        % crypto PE floor (crypto_min_PE_syn_prc, Dec 2026): a crypto has at least the PE
+        % of the file's dimmest Syn (this percentile of Syn PE)
+        info.crypto_PE_floor = NaN; info.n_crypto_below_floor = 0;
+        if isfield(sig, 'crypto_min_PE_syn_prc') && sig.crypto_min_PE_syn_prc > 0
+            info.crypto_PE_floor = prctile(PEs(sy), sig.crypto_min_PE_syn_prc);
+            dimc = pe3 & crypto & ~satG2 & PEs < info.crypto_PE_floor;
+            crypto(dimc) = false; joined(dimc) = false; info.n_crypto_below_floor = sum(dimc);
+            info.trace.cr_floor = dimc;
+        end
     else
         crypto = F.GL2GL3 < sig.peeuk_max_GL2GL3 | satG2;
         dB = nan(n, 1); PEs = F.GL2 - syn_PEchl - syn_BL3;
@@ -926,15 +935,37 @@ if any(pe3)
                     if nm(j) >= 5, cen(j) = median(xj); sdc(j) = max(1.4826 * mad(xj, 1), 0.01); else, cen(j) = gc.mu(o(j)); sdc(j) = Inf; end
                 end
                 sep = abs(cen(2) - cen(1)) / sqrt((sdc(1)^2 + sdc(2)^2) / 2);
-                ok2 = min(nm) >= sig.crypto_min_group_n && all(sdc <= sig.crypto_max_sd_PE) && sep >= sig.crypto_min_sep;
+                gapr = pe_gap_ratio(x, cen, sig.crypto_pe_gap_bw);
+                % a smaller group passes when the split is clear (crypto_split_small, Dec 2026):
+                % at least small.min_n events, separation >= small.min_sep, gap density <=
+                % small.max_gap. AR77 13Oct2023(8) Sample(1) with the PE floor: 10 / 194,
+                % sep 7.7, gap 0.06, rejected only for crypto_min_group_n 15
+                nok = min(nm) >= sig.crypto_min_group_n;
+                if ~nok && isfield(sig, 'crypto_split_small') && sig.crypto_split_small.on
+                    q = sig.crypto_split_small;
+                    nok = min(nm) >= q.min_n && sep >= q.min_sep && gapr <= q.max_gap;
+                    info.crypto_split.small = nok;
+                end
+                ok2 = nok && all(sdc <= sig.crypto_max_sd_PE) && sep >= sig.crypto_min_sep;
                 % ... and the PE density dips between the centres (crypto_pe_gap_max, Nov
                 % 2026): lowest density between them over the lower of the two peak
                 % densities. Two wide groups fitted to one unbroken line pass the
                 % separation test without a gap (AR77 13Oct2023(4) Sample(2), saturated
                 % events in the fit: sep 3.01, SDs 0.39 / 0.34)
-                gapr = pe_gap_ratio(x, cen, sig.crypto_pe_gap_bw);
                 info.crypto_split.pe_gap = gapr;
                 ok2 = ok2 && gapr <= sig.crypto_pe_gap_max;
+                % ... and the lower group is not the pile-up under the GL2 ceiling
+                % (crypto_split_sat_margin, Dec 2026): unsaturated events crowd just below
+                % GL2 saturation while saturated ones take a BL2-based PE above it, so one
+                % bright population near the ceiling fits as two groups. AR61B
+                % 11Nov2021(7) Sample(39): main cryptos 8-9 Syn, low centre 0.90 with the
+                % ceiling at 0.95, sep 3.3, gap 0.48; 178 went low-PE beside 8 red ones at 1.4 Syn
+                info.crypto_split.sat_PE = NaN;
+                if isfield(sig, 'crypto_split_sat_margin') && isfinite(sig.crypto_split_sat_margin) && any(fitset & satG2)
+                    info.crypto_split.sat_PE = min(F.GL2(satG2)) - median(F.GL2(sy));
+                    info.crypto_split.sat_reject = ok2 && cen(1) >= info.crypto_split.sat_PE - sig.crypto_split_sat_margin;
+                    ok2 = ok2 && ~info.crypto_split.sat_reject;
+                end
                 info.crypto_split.method = "gmm2d"; info.crypto_split.pe_split = ok2; info.crypto_split.accepted = ok2;
                 info.crypto_split.pe_sep = sep; info.crypto_split.pe_centres = cen; info.crypto_split.pe_sd = sdc; info.crypto_split.pe_n = nm;
                 if ok2
