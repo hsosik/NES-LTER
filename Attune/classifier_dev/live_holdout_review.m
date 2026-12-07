@@ -1,5 +1,5 @@
-﻿function live_holdout_review(sets, outdir, refresh)
-% function live_holdout_review(sets, outdir, refresh)
+function live_holdout_review(sets, outdir, refresh, gmm_cache)
+% function live_holdout_review(sets, outdir, refresh, gmm_cache)
 % Static review viewer for the live held-out check, as the discrete one
 % (discrete/holdout_review): every scored file outside the pass range
 % (failures_<set>.csv from live_holdout_score) plus a seeded ~10% of the passing
@@ -18,6 +18,10 @@
 % outdir  - default output/live_holdout
 % refresh - true: remake the frames of the files already in the two pages with the
 %           current classifier, keeping ids, pages and A/B order (default false)
+% gmm_cache - optional: folder for the assign_class_v2 fit cache (cfg.gmm_cache_dir),
+%           or true for the default folder (gmm_cache_folder); omitted or empty: no
+%           cache. Same classes either way; re-runs skip the main mixture fit
+%           (README 'Fit cache for test runs')
 %
 % Nov 2026, classifier redesign (held-out check, live samples)
 
@@ -26,6 +30,8 @@ addpath(here, fileparts(here))
 if nargin < 1 || isempty(sets), sets = {'L1' 'L2'}; end
 if nargin < 2 || isempty(outdir), outdir = fullfile(here, 'output', 'live_holdout'); end
 if nargin < 3, refresh = false; end
+if nargin < 4, gmm_cache = []; end
+gc = gmm_cache_folder(gmm_cache);
 rdir = {fullfile(outdir, 'review') fullfile(outdir, 'review_peeuk')};
 ptitle = {'Live held-out review' 'Live held-out review: PE euk only'};
 prev = cell(1, 2); made0 = '';
@@ -79,7 +85,7 @@ for i = 1:height(sel)
     cd0 = char(L.cruisedir(j)); fn = char(L.file(j));
     try
         P = cruise_paths(cd0);
-        cfg = classifier_config(); cfg.cruise = extractAfter(cd0, '_');
+        cfg = classifier_config(); cfg.cruise = extractAfter(cd0, '_'); cfg.gmm_cache_dir = gc;
         cfg.gl1_is_od2_scatter = strcmpi(attune_config(cfg.cruise).OD2, 'GL1');
         [dat, hdr] = fca_readfcs(fullfile(P.basepath, 'FCS', fn));
         ref = bead_reference(load_beadstat(P.bead_dir), L.time(j), cfg);

@@ -1,5 +1,5 @@
-function H = live_holdout_score(sets, outdir, sigover)
-% function H = live_holdout_score(sets, outdir, sigover)
+function H = live_holdout_score(sets, outdir, sigover, gmm_cache)
+% function H = live_holdout_score(sets, outdir, sigover, gmm_cache)
 % Score assign_class_v2 on the live held-out lists (live_holdout_lists) against
 % the old classes (archived, via cruise_paths). One row per file: counts per class
 % (old/v2), agreement as in score_agreement (agreement_pe_merged: PE euk 3/4/5 as
@@ -17,6 +17,10 @@ function H = live_holdout_score(sets, outdir, sigover)
 % outdir - default output/live_holdout
 % sigover - optional struct of cfg.sig fields to override (e.g. struct('euk_chl_in_v2', true)),
 %          for comparing classifier settings on the same lists
+% gmm_cache - optional: folder for the assign_class_v2 fit cache (cfg.gmm_cache_dir),
+%           or true for the default folder (gmm_cache_folder); omitted or empty: no
+%           cache. Same classes either way; re-runs skip the main mixture fit
+%           (README 'Fit cache for test runs')
 % Saves outdir/score_<set>.mat (H) and outdir/failures_<set>.csv (file, cruisedir,
 % class, old, v2, ratio) for live_holdout_review.
 %
@@ -27,6 +31,8 @@ addpath(here, fileparts(here))
 if nargin < 1 || isempty(sets), sets = {'T' 'L1' 'L2'}; end
 if nargin < 2 || isempty(outdir), outdir = fullfile(here, 'output', 'live_holdout'); end
 if nargin < 3, sigover = struct(); end
+if nargin < 4, gmm_cache = []; end
+gc = gmm_cache_folder(gmm_cache);
 L = readtable(fullfile(outdir, 'holdout_lists.csv'), 'TextType', 'string');
 [~, commit] = system(['git -C "' here '" rev-parse --short HEAD']); commit = strtrim(commit);
 S = table;
@@ -34,7 +40,7 @@ for s = 1:numel(sets)
     Ls = L(L.set == sets{s}, :);
     rows = cell(height(Ls), 1);
     parfor i = 1:height(Ls)
-        rows{i} = score_one(Ls(i, :), sigover);
+        rows{i} = score_one(Ls(i, :), sigover, gc);
     end
     H = vertcat(rows{:});
     H.commit = repmat(string(commit), height(H), 1);
@@ -62,11 +68,11 @@ disp(S)
 writetable(S, fullfile(outdir, 'summary.csv'));
 end
 
-function r = score_one(Li, sigover)
+function r = score_one(Li, sigover, gc)
 root = '\\sosiknas1\lab_data\Attune\cruise_data\';
 cd0 = char(Li.cruisedir); fn = char(Li.file);
 P = cruise_paths(cd0, Root=root);
-cfg = classifier_config(); cfg.cruise = extractAfter(cd0, '_');
+cfg = classifier_config(); cfg.cruise = extractAfter(cd0, '_'); cfg.gmm_cache_dir = gc;
 cfg.gl1_is_od2_scatter = strcmpi(attune_config(cfg.cruise).OD2, 'GL1');
 for f = fieldnames(sigover)', cfg.sig.(f{1}) = sigover.(f{1}); end
 [dat, hdr] = fca_readfcs(fullfile(P.basepath, 'FCS', fn));

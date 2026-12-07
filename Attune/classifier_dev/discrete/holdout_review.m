@@ -1,5 +1,5 @@
-function holdout_review(sets, outdir, refresh)
-% function holdout_review(sets, outdir, refresh)
+function holdout_review(sets, outdir, refresh, gmm_cache)
+% function holdout_review(sets, outdir, refresh, gmm_cache)
 % Build the static review viewer for the held-out check (step 4,
 % holdout_review_design.md in the shared notes). For every scored held-out run
 % outside the pass range (failures_<set>.csv from holdout_report), plus a seeded
@@ -15,6 +15,10 @@ function holdout_review(sets, outdir, refresh)
 %           the current classifier and hand classes, keeping each run's id and A/B order
 %           so saved verdicts still apply (old frames copied to frames_<old build date>);
 %           the run list is not redrawn from the current failures (default false)
+% gmm_cache - optional: folder for the assign_class_v2 fit cache (cfg.gmm_cache_dir),
+%           or true for the default folder (gmm_cache_folder); omitted or empty: no
+%           cache. Same classes either way; re-runs skip the main mixture fit
+%           (README 'Fit cache for test runs')
 %
 % Nov 2026, discrete-sample classifier development
 
@@ -24,6 +28,8 @@ od = fullfile(fileparts(here), 'output', 'discrete');
 if nargin < 1 || isempty(sets), sets = {'2a' '2a_prime' '2b'}; end
 if nargin < 2 || isempty(outdir), outdir = fullfile(od, 'holdout', 'review'); end
 if nargin < 3, refresh = false; end
+if nargin < 4, gmm_cache = []; end
+gc = gmm_cache_folder(gmm_cache);
 prev = [];
 if refresh
     js = fileread(fullfile(outdir, 'review_data.js'));
@@ -88,7 +94,7 @@ for i = 1:height(sel)
     G = Gc.(key); gi = find(strcmp(G.fcslist, fn), 1);
     try
         [dat, hdr] = fca_readfcs(fullfile(root, cdir, 'preserved', 'FCS', fn));
-        cfg = discrete_config(); cfg.cruise = cr; cfg.gl1_is_od2_scatter = true;
+        cfg = discrete_config(); cfg.cruise = cr; cfg.gl1_is_od2_scatter = true; cfg.gmm_cache_dir = gc;
         ref = discrete_bead_reference(lab, datenum([hdr.date ' ' hdr.starttime]), cfg);
         if r == "hbac", [auto, info] = assign_class_hbac(dat, hdr, ref, cfg);
         else, [auto, info] = assign_class_discrete(dat, hdr, ref, cfg, char(r)); end

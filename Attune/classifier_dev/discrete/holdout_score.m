@@ -1,5 +1,5 @@
-function H = holdout_score(setname, rtonly)
-% function H = holdout_score(setname, rtonly)
+function H = holdout_score(setname, rtonly, gmm_cache)
+% function H = holdout_score(setname, rtonly, gmm_cache)
 % Score one set of the held-out check (holdout_draw) with the frozen classifier
 % (tag v2-holdout-test): assign_class_discrete for phytoplankton runs (CHL, PE, pro),
 % assign_class_hbac for SYBR runs, against the hand gates, inside the hand gates'
@@ -11,6 +11,10 @@ function H = holdout_score(setname, rtonly)
 %           'tuning' (the tuning score sample, re-scored with the same metric code)
 % rtonly  - optional run type ('CHL', 'PE', 'pro', 'hbac'): score only those runs,
 %           saved as score_<setname>_<rtonly>.mat
+% gmm_cache - optional: folder for the assign_class_v2 fit cache (cfg.gmm_cache_dir),
+%           or true for the default folder (gmm_cache_folder); omitted or empty: no
+%           cache. Same classes either way; re-runs skip the main mixture fit
+%           (README 'Fit cache for test runs')
 % Saves output/discrete/holdout/score_<setname>.mat (H: one row per run)
 %
 % Nov 2026, discrete-sample classifier development
@@ -27,6 +31,8 @@ else
     L = L(L.set == setname, :);
 end
 if nargin > 1 && ~isempty(rtonly), L = L(L.runtype == rtonly, :); else, rtonly = ''; end
+if nargin < 3, gmm_cache = []; end
+gc = gmm_cache_folder(gmm_cache);
 H = table; Gc = struct();
 for i = 1:height(L)
     cdir = char(L.cruisedir(i)); fn = char(L.file(i)); r = L.runtype(i);
@@ -47,7 +53,7 @@ for i = 1:height(L)
     catch err
         fprintf('%s: read failed (%s)\n', fn, err.message); continue
     end
-    cfg = discrete_config(); cfg.cruise = cr; cfg.gl1_is_od2_scatter = true;
+    cfg = discrete_config(); cfg.cruise = cr; cfg.gl1_is_od2_scatter = true; cfg.gmm_cache_dir = gc;
     ref = discrete_bead_reference(lab, datenum([hdr.date ' ' hdr.starttime]), cfg);
     if isempty(ref), fprintf('%s: no same-day lab beads\n', fn); continue, end
     hand = double(G.class{gi}(:));

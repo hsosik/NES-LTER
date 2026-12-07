@@ -1,5 +1,5 @@
-function holdout_class_view(kind, outdir, nmax)
-% function holdout_class_view(kind, outdir, nmax)
+function holdout_class_view(kind, outdir, nmax, gmm_cache)
+% function holdout_class_view(kind, outdir, nmax, gmm_cache)
 % Class view pages for the held-out A/B reviews: the same runs, in the same order,
 % shown with the cruise review's panels, classes, Syn types and per-file QC
 % (review_sample, review_viewer), classified with the current classifier. Each A/B
@@ -16,6 +16,10 @@ function holdout_class_view(kind, outdir, nmax)
 %                     (agreement); outdir default output/live_holdout
 % Run after the A/B page is built or refreshed, and again whenever the classes change.
 % nmax (optional): only the first nmax runs of each page (a quick check).
+% gmm_cache - optional: folder for the assign_class_v2 fit cache (cfg.gmm_cache_dir),
+%           or true for the default folder (gmm_cache_folder); omitted or empty: no
+%           cache. Same classes either way; re-runs skip the main mixture fit
+%           (README 'Fit cache for test runs')
 % The A/B pages' index.html is rewritten from the current template, so their
 % class-view links show without rebuilding their frames.
 % Decisions made on a class view save to class_view_decisions.csv in its folder,
@@ -27,12 +31,14 @@ here = fileparts(mfilename('fullpath'));
 addpath(here, fileparts(here), fullfile(here, 'review'), fullfile(here, 'discrete'))
 if nargin < 1 || isempty(kind), kind = 'preserved'; end
 if nargin < 3 || isempty(nmax), nmax = Inf; end
+if nargin < 4, gmm_cache = []; end
+gc = gmm_cache_folder(gmm_cache);
 [~, commit] = system(['git -C "' here '" rev-parse --short HEAD']);
 build = [char(datetime('now', 'Format', 'yyyy-MM-dd HH:mm')) ' (' strtrim(commit) ')'];
 switch lower(kind)
     case 'preserved'
         if nargin < 2 || isempty(outdir), outdir = fullfile(here, 'output', 'discrete', 'holdout', 'review'); end
-        preserved_view(here, outdir, build, nmax);
+        preserved_view(here, outdir, build, nmax, gc);
         ab_index(fullfile(here, 'discrete', 'holdout_review_template.html'), outdir);
     case 'live'
         if nargin < 2 || isempty(outdir), outdir = fullfile(here, 'output', 'live_holdout'); end
@@ -40,7 +46,7 @@ switch lower(kind)
         for p = 1:numel(pages)
             pd = fullfile(outdir, pages{p});
             if exist(fullfile(pd, 'review_data.js'), 'file')
-                live_view(outdir, pd, build, nmax);
+                live_view(outdir, pd, build, nmax, gc);
                 ab_index(fullfile(here, 'live_holdout_review_template.html'), pd);
             end
         end
@@ -50,7 +56,7 @@ end
 end
 
 
-function preserved_view(here, outdir, build, nmax)
+function preserved_view(here, outdir, build, nmax, gc)
 od = fullfile(here, 'output', 'discrete');
 root = '\\sosiknas1\lab_data\Attune\cruise_data\';
 runs = ab_runs(outdir); runs = runs(1:min(end, nmax));
@@ -75,7 +81,7 @@ for i = 1:numel(runs)
     try
         [dat, hdr] = fca_readfcs(fullfile(root, cdir, 'preserved', 'FCS', fn));
         t = datenum([hdr.date ' ' hdr.starttime]);
-        cfg = discrete_config(); cfg.cruise = cr; cfg.gl1_is_od2_scatter = true;
+        cfg = discrete_config(); cfg.cruise = cr; cfg.gl1_is_od2_scatter = true; cfg.gmm_cache_dir = gc;
         ref = discrete_bead_reference(lab, t, cfg);
         if strcmp(r, 'hbac')
             [cls, info] = assign_class_hbac(dat, hdr, ref, cfg);
@@ -97,7 +103,7 @@ fprintf('class view: %d runs, %s\n', numel(Q) + numel(Qh), fullfile(cv, 'index.h
 end
 
 
-function live_view(outdir, pd, build, nmax)
+function live_view(outdir, pd, build, nmax, gc)
 runs = ab_runs(pd); runs = runs(1:min(end, nmax));
 L = readtable(fullfile(outdir, 'holdout_lists.csv'), 'TextType', 'string');
 cv = fullfile(pd, 'class_view'); mk(cv);
@@ -112,7 +118,7 @@ for i = 1:numel(runs)
     cd0 = char(L.cruisedir(j));
     try
         P = cruise_paths(cd0);
-        cfg = classifier_config(); cfg.cruise = extractAfter(cd0, '_');
+        cfg = classifier_config(); cfg.cruise = extractAfter(cd0, '_'); cfg.gmm_cache_dir = gc;
         cfg.gl1_is_od2_scatter = strcmpi(attune_config(cfg.cruise).OD2, 'GL1');
         [dat, hdr] = fca_readfcs(fullfile(P.basepath, 'FCS', fn));
         ref = bead_reference(load_beadstat(P.bead_dir), L.time(j), cfg);

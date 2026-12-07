@@ -195,8 +195,8 @@ if isfield(cfg, 'gmm_cache_dir') && ~isempty(cfg.gmm_cache_dir)
     cache_file = fullfile(cfg.gmm_cache_dir, ['gmm_' gmm_cache_key(Xfit, rng, cfg.gmm_K, nfit) '.mat']);
 end
 if ~isempty(cache_file) && exist(cache_file, 'file') == 2
-    cached = load(cache_file, 'best', 'bestbic', 'rng_after');
-    best = cached.best; bestbic = cached.bestbic;
+    cached = load(cache_file, 'best', 'rng_after');
+    best = cached.best;
     rng(cached.rng_after)
 else
     for K = cfg.gmm_K
@@ -212,7 +212,7 @@ else
         rng_after = rng;
         if ~exist(cfg.gmm_cache_dir, 'dir'), mkdir(cfg.gmm_cache_dir); end
         tmp = [tempname(cfg.gmm_cache_dir) '.mat']; %write then rename: parallel workers never read a part-written file
-        save(tmp, 'best', 'bestbic', 'rng_after');
+        save(tmp, 'best', 'rng_after');
         movefile(tmp, cache_file, 'f');
     end
 end
