@@ -29,7 +29,8 @@ function M = class_rules(F, G, sig)
 %     PE-euk test with a non-crypto spectrum, or the Syn-reject route (Syn-like PE
 %     spectrum, PE:chl above the Euks' and below Syn - peeuk_PEchl_below_syn)
 %  6  Euk, PE raised by preservation: has_chl; PE detected; chl:size above detritus; no
-%     smaller than Syn - euk_min_size_below_syn (the population test stays where it is)
+%     smaller than Syn - euk_min_size_below_syn (the population test stays where it is;
+%     preserved runs also take class 5 above every Syn spectrum, euksyn_pe_shift)
 %  7  Pro: pigment present or chl at the trigger edge; no PE (GL2 at or below the file's
 %     Pro ceiling, or PE not detected); chl pulse not wide; not detritus (Pro's own cut,
 %     detritus_max_chlSSC_pro, and relative to the Pro cluster)

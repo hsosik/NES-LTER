@@ -1305,6 +1305,33 @@ if isfinite(info.euksyn_syn_mode)
         class(clump) = sig.catchall_syn_clump_class; info.n_euksyn_clump = sum(clump);
     end
 end
+% Euk with Syn whose PE spectrum lies above every Syn in the run (preserved runs only,
+% euksyn_pe_shift): Euks whose PE channels preservation raised (class 6), event by event,
+% where the class-6 cluster test (one compact population) did not take them. GL2:GL3
+% above the run's Syn 99th percentile and at least euksyn_pe_shift_min_dG above the Syn
+% median, GL2 unsaturated. Where GL3 is near its floor the ratio is taken with GL3 raised
+% to the usable level (a lower bound: GL3 there reads at or above the true value; EN617
+% preserved(2) C35N02, half of class 5). Dec 2026 survey: live class 5 sits inside the
+% Syn 1-99% GL2:GL3 range (94%; 1% above the 99th percentile); preserved class 5 50%
+% above, median +0.15 relative to Syn. AR38 cast 5: the class-5 group at 7 and 12 m
+% (hand HighP) matched the 29 m run's class-6 cluster in spectrum, PE, chl and size; the
+% cluster test failed at the surface because dimmer class-5 events, later moved to Euk,
+% widened its spread. Nearest underway files (AR99 C02N16, EN617 C35N02) have Euks of
+% that size and chl ~0.5-0.9 lower in GL2:GL3 and no events above the Syn spectrum
+info.n_euksyn_pe_shift = 0;
+if sig.euksyn_pe_shift
+    sr = class == 2 & gl3ok & ~satG2 & isfinite(F.GL2GL3);
+    if sum(sr) >= sig.min_ref_n
+        g99 = max(prctile(F.GL2GL3(sr), 99), median(F.GL2GL3(sr)) + sig.euksyn_pe_shift_min_dG);
+        gq = F.GL2 - max(F.GL3, finfo.floor.GL3 + sig.ratio_min_above_floor);
+        sh = class == 5 & ~satG2 & gq > g99;
+        if any(sh)
+            Ms = class_rules(F(sh, :), subset_ref(info.rule_ref, sh), sig);
+            mv = false(n, 1); mv(sh) = Ms(:, 7);
+            class(mv) = sig.peeuk_cluster.class; info.n_euksyn_pe_shift = sum(mv);
+        end
+    end
+end
 % Pro in runs without Pro settings (Nov 2026): their chl trigger cuts the Pro cluster,
 % and the part above it was left unassigned, by the Euk chl gap (flag 2: AE2426
 % 08Nov alternating Euk runs, ~30% of the neighbouring Pro runs' Pro lie above the Euk

@@ -109,6 +109,8 @@ cfg.sig.euksyn_low_chl_class = 0;   %class for Euk-with-Syn events below that: 0
 cfg.sig.euksyn_min_syn_PE_prc = 1;   %Euk with Syn (5) needs GL2 at least this percentile of the file's Syn GL2 (one Syn's PE); below -> Euk (1). 0 = off
 cfg.sig.euksyn_need_pe = false;        %Euk with Syn (5) needs has_pe (else Euk): preserved only (discrete_config); live has_pe is a fixed PE:chl cut that bright Euks with one Syn's PE fail
 cfg.sig.euksyn_max_PE_above_syn = 0.6; %Euk with Syn (5) with PE (GL2, BL2-estimated where GL2 saturates) more than this above the main Syn cluster's GL2 mode (log10, ~4 Syn) ...
+cfg.sig.euksyn_pe_shift = false;      %Euk with Syn (5) with GL2:GL3 above the file's Syn 99th percentile (and euksyn_pe_shift_min_dG above the median) -> class 6 (PE raised by preservation): preserved only (discrete_config); live class 5 sits inside the Syn spectral range
+cfg.sig.euksyn_pe_shift_min_dG = 0.15; %... at least this above the Syn median GL2:GL3 (log10)
 cfg.sig.euksyn_clump_PEchl_tol = 0.3;  %... and PE:chl from that PE within this of the Syn's, meeting the class-11 rules: Syn clump (MVCO MV418N01: saturated class 5 at ~12 Syn)
 cfg.sig.euksyn_min_core_sd = 3;      %... and at least the main Syn GL2 mode minus this many robust SDs of the Syn near it (a dim Syn group pulls the percentile down); 0 = percentile only
 cfg.sig.euksyn_min_PEchl_above_euk = 1; %Syn-check rejects re-checked as Euks carry Syn PE if PE:chl is this far above the file's Euks (log10)

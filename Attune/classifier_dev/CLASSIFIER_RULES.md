@@ -38,7 +38,7 @@ References are per file: the Syn reference (centre of the checked Syn), the Euks
 6. **Event-level checks:** Syn check, Euk checks, Pro checks, PE euks and their split into 3/4/5, class 6, Syn on particle.
 7. **Catch-all:** unassigned cell-like events take the majority class of their nearest assigned neighbours (`catchall_k` = 10) in [size, chl, PE, BL2, GL3]. It only proposes; the event keeps the class only if it meets that class's rules. It never adds Pro.
 8. **Post-steps:**
-   - Euk-with-Syn PE floor;
+   - Euk-with-Syn PE floor, detected PE (preserved), Syn clumps, PE shift to class 6 (preserved);
    - Pro in files run without Pro settings;
    - class 10;
    - the per-file Euk chl:size cut (`euk_chl_cut`).
@@ -141,6 +141,7 @@ Euks whose PE-channel signal is raised by preservation. The live sample nearest 
   - GL2:GL3 clearly above the file's Syn.
 
   Catch-all events join only inside that cluster's window. In preserved runs the wrapper also sets class 6 where a rejected group's PE spectrum is not crypto-type.
+- **Event by event (preserved runs only, `euksyn_pe_shift`):** after the Euk-with-Syn post-steps, class 5 with GL2:GL3 above the run's Syn 99th percentile and at least `euksyn_pe_shift_min_dG` (0.15) above the Syn median, GL2 unsaturated, and meeting the class-6 rules. Where GL3 is near its floor the ratio uses GL3 raised to the usable level (a lower bound). Live class 5 sits inside the Syn spectral range, so live files skip this.
 - **Rules:** pigment present; PE detected; chl:size above the detritus cut; no smaller than Syn − `euk_min_size_below_syn`.
 - **Tables:** own column `Euk_PE_shift`, not in Euk (Euk total = Euk + Euk_PE_shift). Scoring counts it as Euk.
 
@@ -253,3 +254,4 @@ The first that applies, in this order: 1, 2, 3, 5, 4. Split-Syn parts (6–9) al
 - **Syn defaults** and Syn-type positions shifted for preservation.
 - **Wrapper's Syn size:** v2's Syn reference (`info.rule_ref.syn_size`); its steps that use the run's Syn need `wrapper_min_syn_n` (20) Syn.
 - **Euk with Syn needs detected PE** (`euksyn_need_pe`).
+- **Euk with Syn above every Syn spectrum is class 6** (`euksyn_pe_shift`).
