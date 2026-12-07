@@ -284,6 +284,7 @@ async function copyLink(url, msg, done) {
   try { await navigator.clipboard.writeText(url); msg.textContent = 'copied: paste into the address bar'; if (done) setTimeout(done, 1500) }
   catch { msg.textContent = url; msg.style.userSelect = 'all' } // no clipboard access: show it to copy by hand
 }
+const one = (n, label) => n === 1 ? label.replace(/\b(runs|files)\b/, w => w.slice(0, -1)) : label // "1 other run"
 // the links line under a plot: one or more files (a comparison point has a file per axis)
 function pickFiles(barId, items) {
   const bar = $(barId), its = items.map(it => typeof it === 'string' ? { file: it } : it).filter(it => it.file)
@@ -302,7 +303,8 @@ function pickFiles(barId, items) {
       let det = bar.querySelector('details')
       if (!det) { det = document.createElement('details'); det.innerHTML = '<summary></summary>'; bar.appendChild(det) }
       det.appendChild(row)
-      det.querySelector('summary').textContent = `${det.querySelectorAll('.pickrow').length} more underway files in the window`
+      const n = det.querySelectorAll('.pickrow').length
+      det.querySelector('summary').textContent = `${n} ${one(n, typeof it.extra === 'string' ? it.extra : 'more files')}`
     }
   })
   const clear = document.createElement('button'); clear.title = 'clear'; clear.textContent = '✕'; clear.onclick = () => { bar.hidden = true }
@@ -313,7 +315,7 @@ const pickFile = file => pickFiles('uwPick', [{ file, sample: 'underway' }])
 function reviewMenu(items, x, y) { // right-click
   closeMenu()
   const all = [].concat(items).map(it => typeof it === 'string' ? { file: it } : it).filter(it => it.file && reviewTarget(it))
-  const its = all.filter(it => !it.extra), nmore = all.length - its.length
+  const its = all.filter(it => !it.extra), nmore = all.length - its.length, moreLabel = (all.find(it => typeof it.extra === 'string') || {}).extra || 'more files'
   if (!its.length) return
   const m = document.createElement('div')
   m.id = 'ctxmenu'
@@ -336,7 +338,7 @@ function reviewMenu(items, x, y) { // right-click
     g.querySelector('[data-a=copy]').onclick = () => copyLink(t.fileUrl, msg, closeMenu)
     m.appendChild(g)
   })
-  if (nmore) { const n = document.createElement('div'); n.className = 'msg sep'; n.textContent = `${nmore} more underway files: tap or click the point to list them`; m.appendChild(n) }
+  if (nmore) { const n = document.createElement('div'); n.className = 'msg sep'; n.textContent = `${nmore} ${one(nmore, moreLabel)}: tap or click the point to list them`; m.appendChild(n) }
   m.appendChild(msg)
   document.body.appendChild(m)
   const r = m.getBoundingClientRect()
@@ -382,13 +384,19 @@ function drawDiscrete() {
   const pts = B.map(b => { const r = runFor(b, s.gids, choice); return { b, r, v: r ? value(r, s.gids) : NaN } }).filter(p => p.r)
   const xv = p => xs === 'time' ? utc(p.b.date) : xs === 'lat' ? p.b.lat : xs === 'lon' ? p.b.lon : p.b.cast
   const lbs = p => hasPro(s) && p.r.lb && $('markLB').checked
+  // review links of a point: the run plotted, then the bottle's other runs (folded)
+  const links = p => [revItem(p.r, p.b.label + ' ' + p.r.runtype, 'preserved'),
+    ...Object.values(p.b.runs).filter(r => r !== p.r).map(r => ({ ...revItem(r, p.b.label + ' ' + r.runtype, 'preserved'), extra: 'other runs of this bottle' }))]
+  $('dPick').hidden = true
   Plotly.react(sec, [{ type: 'scatter', mode: 'markers', x: pts.map(xv), y: pts.map(p => p.b.depth),
     text: pts.map(p => `${p.b.label} ${fmt(p.b.depth)} m<br>${p.r.runtype}: ${fmt(p.v)} ${measureLabel()}${lbs(p) ? ' (lower bound)' : ''}`),
     marker: { size: 10, symbol: pts.map(p => lbs(p) ? 'circle-open' : 'circle'), color: pts.map(p => logc ? log10(p.v) : p.v), colorscale: 'Viridis', showscale: true,
       line: { width: 0.5, color: css('--line') }, colorbar: { title: { text: (logc ? 'log10 ' : '') + measureLabel(), side: 'right' }, thickness: 12 } },
-    hovertemplate: '%{text}<extra></extra>' }],
+    customdata: pts.map((p, i) => i), hovertemplate: '%{text}<extra></extra>' }],
     baseLayout({ title: { text: `${s.label}: section (${choice === 'best' ? 'run per group' : choice + ' runs'})`, font: { size: 13 } },
       yaxis: { autorange: 'reversed', title: { text: 'depth (m)' } }, xaxis: { autorange: xs === 'lat' ? 'reversed' : true, title: { text: { time: 'time sampled', lat: 'latitude', lon: 'longitude', cast: 'cast' }[xs] } } }), cfg)
+  S.discLinks = { sec: [pts.map(links)] }
+  bindLinks(sec, 'dPick', () => S.discLinks.sec)
   // stations
   const casts = [...new Map(B.map(b => [b.cast, b])).values()].filter(b => Number.isFinite(b.lat))
   Plotly.react(map, [{ type: 'scattergeo', mode: 'markers+text', lat: casts.map(b => b.lat), lon: casts.map(b => b.lon),
@@ -401,6 +409,7 @@ function drawDiscrete() {
   for (const p of pts) { if (!byCast.has(p.b.cast)) byCast.set(p.b.cast, []); byCast.get(p.b.cast).push(p) }
   const tr = [...byCast.entries()].map(([c, ps]) => {
     ps.sort((a, b) => a.b.depth - b.b.depth)
+    ps.links = ps.map(links)
     return { type: 'scatter', mode: 'lines+markers', name: 'C' + c + (ps[0].b.station ? ' ' + ps[0].b.station : ''), x: ps.map(p => p.v), y: ps.map(p => p.b.depth),
       marker: { size: 6, symbol: ps.map(p => lbs(p) ? 'circle-open' : 'circle') },
       text: ps.map(p => `${p.b.label} ${p.r.runtype}`), hovertemplate: '%{text}<br>%{x:.3s} at %{y:.0f} m<extra></extra>' }
@@ -408,6 +417,20 @@ function drawDiscrete() {
   Plotly.react(prof, tr, baseLayout({ title: { text: `${s.label}: profiles by cast (click legend to hide)`, font: { size: 13 } },
     yaxis: { autorange: 'reversed', title: { text: 'depth (m)' } }, xaxis: { type: logc ? 'log' : 'linear', title: { text: measureLabel() } },
     legend: { orientation: 'v', x: 1.02, y: 1 } }), cfg)
+  S.discLinks.prof = [...byCast.values()].map(ps => ps.links)
+  bindLinks(prof, 'dPick', () => S.discLinks.prof)
+}
+// tap or click a point: its files' review links in the line barId; right-click: the same in a
+// menu. get() returns the links per trace and point (read when the event comes, after redraws)
+function bindLinks(el, barId, get) {
+  if (el._linksBound) return
+  const at = ev => { const p = ev.points && ev.points[0]; return p ? ((get() || [])[p.curveNumber] || [])[p.pointNumber] : null }
+  let hover = null
+  el.on('plotly_click', ev => { const f = at(ev); if (f && f.length) pickFiles(barId, f) })
+  el.on('plotly_hover', ev => { hover = at(ev) })
+  el.on('plotly_unhover', () => { hover = null })
+  el.addEventListener('contextmenu', ev => { if (!hover || !hover.length) return; ev.preventDefault(); reviewMenu(hover, ev.clientX, ev.clientY) })
+  el._linksBound = true
 }
 function fillColorGroup(ser) {
   const sel = $('dColorGroup'), cur = sel.value
@@ -433,7 +456,7 @@ function comparePairs(s) {
       pairs.push({ label: b.label, info: `${fmt(b.depth)} m, ${m.length} uw files, ${r.runtype}`, x: pooled(m, s.gids), y: value(r, s.gids), xlb, ylb: r.lb,
         files: [revItem(r, 'y: bottle ' + r.runtype, 'preserved'),
           ...[...m].sort((p, q) => Math.abs(p.t_mid - b.date) - Math.abs(q.t_mid - b.date))
-            .map((u, i) => ({ ...revItem(u, i ? 'x: underway' : 'x: nearest underway', 'underway'), extra: i > 0 }))] })
+            .map((u, i) => ({ ...revItem(u, i ? 'x: underway' : 'x: nearest underway', 'underway'), extra: i > 0 && 'more underway files in the window' }))] })
     }
     return { pairs, xl: 'underway (files within window, pooled)', yl: 'preserved bottle' }
   }
@@ -593,7 +616,7 @@ function redraw() {
 }
 function setStatus(t) { $('status').textContent = t }
 async function selectCruise(c) {
-  S.cruise = c; S.uw = S.pr = null; S.uwRange = null; $('uwPick').hidden = true; $('cPick').hidden = true
+  S.cruise = c; S.uw = S.pr = null; S.uwRange = null; $('uwPick').hidden = true; $('cPick').hidden = true; $('dPick').hidden = true
   setStatus('loading ' + c + '…')
   const ex = S.exports.filter(e => e.cruise === c)
   const [uw, pr] = await Promise.all(['underway', 'preserved'].map(s => { const e = ex.find(x => x.sample === s); return e ? loadExport(e) : null }))
