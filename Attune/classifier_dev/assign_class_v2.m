@@ -1042,6 +1042,18 @@ if any(class == 2)
     % passed as Syn on particle (TN368 15N24(1) PE: 160, all hand none). No class 8 there
     if isfield(edge, 'BL3'), synpart_rule = synpart_rule & F.BL3 > edge.BL3; else, synpart_rule(:) = false; end
     synpart = ismember(class, [0 2]) & synpart_rule;
+    % wider Syn on particle for events left unassigned at the end (synpart_wide, Dec 2026):
+    % 1 to several Syns' pigment on a large detritus-like particle. AR77 12Oct2023(9)
+    % Sample(24): 160 unassigned events with Syn's spectrum, ~2.2 log larger than Syn,
+    % chl +0.5 and PE +0.3 above Syn (median), chl:SSC -0.16 (Syn 1.07, clumps 0.46)
+    synpart_wide = false(n, 1);
+    if isfield(sig, 'synpart_wide') && sig.synpart_wide.on && isfield(edge, 'BL3')
+        w = sig.synpart_wide;
+        synpart_wide = has_pe & abs(F.PEchl - syn_PEchl) < w.PEchl_tol & ...
+            (~gl3ok | (F.GL2GL3 > syn_range(1) - sig.synpart_GL2GL3_tol & F.GL2GL3 < syn_range(2) + sig.synpart_GL2GL3_tol)) & ...
+            F.BL3 > syn_BL3 - sig.synpart_BL3_below & F.BL3 < syn_BL3 + w.BL3_above & F.size > synpart_cut & ...
+            F.BL3 < bt(1) + bt(2) * F.size - w.below_trend & F.BL3 > edge.BL3 & F.chlSSC < sig.detritus_max_chlSSC;
+    end
     class(synpart) = 8;
     info.trace.synpart_main = synpart; %(trace only)
     % larger than the core Syn, below the Syn chl trend, but not a Syn on a particle
@@ -1082,6 +1094,7 @@ sw.PEchl_lo = min(sw.PEchl_lo, syn_PEchl - (sw.PEchl - sw.PEchl_lo)); sw.PEchl_h
 G.syn_check = sw; G.syn_PE_floor = syn_PE_floor; G.syn_det_rel = syn_det_rel; G.gl3ok = gl3ok;
 G.synpart_cut = Inf; G.below_trend = false(n, 1); G.synpart_ok = false(n, 1);
 if exist('synpart_cut', 'var'), G.synpart_cut = synpart_cut; G.below_trend = below_trend; G.synpart_ok = synpart_rule; end
+if exist('synpart_wide', 'var'), G.synpart_ok = G.synpart_ok | synpart_wide; end
 if sig.euksyn_low_chl_class == 8 && isfield(info.trace, 'euksyn_lowchl'), G.synpart_ok = G.synpart_ok | info.trace.euksyn_lowchl; end
 G.euk_prolike = euk_prolike; G.euk_below_gap = euk_below_gap;
 if exist('euk_cut', 'var'), G.euk_cut = euk_cut; else, G.euk_cut = sig.detritus_max_chlSSC; end
@@ -1247,6 +1260,11 @@ if any(left) && sum(refset) >= sig.min_ref_n
     info.catchall_classes = arrayfun(@(x) sum(left & class == x), [1 2 3 4 5 7 8]);
 end
 info.trace.catchall = left;
+info.n_synpart_wide = 0;
+if exist('synpart_wide', 'var') && any(synpart_wide)
+    sw8 = class == 0 & synpart_wide & G.valid & ~G.pile_ev;
+    class(sw8) = 8; info.n_synpart_wide = sum(sw8); info.trace.synpart_wide = sw8;
+end
 % Euk with Syn carries a whole Syn, so its PE (GL2) is at least one Syn's: below the
 % euksyn_min_syn_PE_prc percentile of this file's Syn PE it is a Euk with faint PE,
 % not Euk with Syn (Nov 2026: AR92, half the Euk with Syn sat below 99% of the file's

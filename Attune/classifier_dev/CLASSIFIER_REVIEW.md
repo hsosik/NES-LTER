@@ -447,3 +447,17 @@ The hand gates put preservation-shifted Euks in PE-euk gates:
 - **EN617 C35N02 (13.6 m), three underway files:** preserved Euks of that size and chl sit at GL2:GL3 +0.17 relative to Syn against -0.37 underway, PE about 1.3 log higher; the moved events (+0.24) are the top of that shifted population, and no underway event there is above the Syn spectrum. A third of the underway events there are Euk with Syn (Syn spectrum) against 12% class 5 preserved, so some moved events may be Euks carrying Syn whose spectrum the Euk's own raised signal pulled up; crypto in neither case.
 
 Classifier tag (assign_class_discrete) 2026-12-06b; live files unchanged.
+
+## Step 22 results (7 Dec 2026)
+
+**Wider Syn on particle for events left unassigned** (`synpart_wide`, new; assign_class_v2 after the catch-all; live and preserved). AR77 12Oct2023(9) Sample(24) had about 160 unassigned events with Syn's spectrum and PE:chl, about 2.2 log larger than Syn, chl +0.5 and PE +0.3 above Syn (median) and chl:size -0.16 (Syn 1.07, clumps 0.46): one to several Syns' pigment on a large detritus-like particle, outside the Syn-on-particle chl window. A first version applied the wider window to all events and moved about 24k (about 9.8k Syn and 5-6k clumps to class 8); rejected. The committed version takes only events still unassigned after the catch-all, with chl:size below the detritus cut.
+
+Settings tested (PE:chl tolerance, chl above Syn, margin below the Syn chl-size trend): A [0.5 1.0 0.15] and B [0.7 1.5 0]. Sample(24): A 54, B 28 more; no other class changes.
+
+| Hold-out | Setting | Events to class 8 | Files | Reference of the moved events |
+|---|---|---|---|---|
+| Live (360 files) | **A** | **3,633** | 336 | old classes: 3,585 unassigned, 35 high-PE crypto, 10 Syn, 3 low-PE crypto |
+| Live | B | 6,247 | 345 | old: 6,104 unassigned, 74 high-PE crypto, 38 low-PE crypto, 31 Syn |
+| Preserved CHL (176 runs) | **A** | **11,104** | 172 | hand gates: 11,038 none, 57 Syn, 9 Euk |
+
+Every change is unassigned -> 8. In preserved CHL runs class 8 rises from 31,408 to 42,512 (35%) and more than doubles in 23 runs. EN655 C03N13 (52 -> 229): the new events sit at size -0.23 (Syn -1.31, existing class 8 +0.05), GL2 -0.14 (Syn -0.20), PE:chl +0.15 (Syn +0.02), chl near the trigger floor, on the Syn spectrum line; they continue the existing class 8 toward Syn's size, apart from Euk with Syn, class 6 and the clumps. The hand gates have no Syn-on-particle gate. Setting A committed. Classifier tags 2026-12-07a (v2 and discrete).

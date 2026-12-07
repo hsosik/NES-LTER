@@ -142,6 +142,9 @@ cfg.sig.synpart_min_size_above = 0.4; %scatter more than ~2.5x the file's Syn ..
 cfg.sig.synpart_size_sd = 3.5;     %... and beyond the file's Syn size spread (robust SDs), so the
 cfg.sig.synpart_below_trend = 0.3;  %... and chl this far below the core Syn chl-vs-size trend extended to its size (large Syn follow the trend)
                                    %    large end of a broad summer Syn cluster stays Syn; no upper limit
+cfg.sig.synpart_wide = struct('on', true, 'PEchl_tol', 0.5, 'BL3_above', 1.0, 'below_trend', 0.15); %wider Syn on particle for events still unassigned after the catch-all
+    %(chl:SSC below detritus_max_chlSSC): PE:chl within PEchl_tol of Syn, chl up to Syn + BL3_above, below_trend under the Syn chl-vs-size trend
+    %(step 22, Dec 2026; live hold-out +3,633 class 8 in 336 of 360 files, 99% unassigned in the old classes; preserved CHL +11,104 in 172 of 176, 99.4% outside every hand gate)
 cfg.sig.euk_chlSSC_tol = 0.7;      %Euk events no more than this below the file's Euk chl:size
 cfg.sig.euk_min_size_below_syn = 0.5; %Euks no smaller than ~3x less scatter than the file's Syn
 cfg.sig.euk_rescue_size_above_syn = 0.5; %events in detritus-named components return to Euk if in the Euk chl:size band, no PE, and this much larger than Syn

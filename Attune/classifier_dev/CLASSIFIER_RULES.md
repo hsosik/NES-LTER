@@ -180,7 +180,8 @@ About one Syn's pigment on a much larger particle: an aggregate, detritus, or a 
   - No upper size limit; exempt from the chl:size detritus cut.
   - None in runs without a chl trigger edge (preserved PE runs), where one Syn's chl cannot be shown to be measured.
 
-  Events larger than Syn and below the trend that fail these are unassigned.
+  Events larger than Syn and below the trend that fail these are unassigned, except:
+- **Wider route** (`synpart_wide`, step 22): an event still unassigned after the catch-all is Syn on particle if its chl:size is below `detritus_max_chlSSC`, its PE:chl is within `synpart_wide.PEchl_tol` (0.5) of Syn's, its spectrum matches Syn's, its chl is from `synpart_BL3_below` under to `synpart_wide.BL3_above` (1.0) over the file's Syn and above the chl trigger edge, it is larger than the Syn on particle size cut, and it is `synpart_wide.below_trend` (0.15) below the Syn chl-size trend. It takes only unassigned events, so no other class changes.
 - **Type:** the Syn type.
 - **Tables:** count only (`SynPart_count` in the live AttuneTable); not in Syn abundance, size or carbon; not in the EDI tables.
 
