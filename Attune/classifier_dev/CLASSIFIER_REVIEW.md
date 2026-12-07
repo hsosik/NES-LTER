@@ -518,3 +518,14 @@ Tested against step 23 on the hold-outs ("net" = change in events agreeing with 
 | Floor off | 483 | -151 | +35 | 984 | -303 | +62 |
 
 Lowering the floor brings back the separate dim events along with the cut tail; the gap rule keeps the floor where they are separate. Gap ratios: EN627 C03N03 0.62 and AR99 C02N16 0.54 (floor not applied; low-PE crypto 68 -> 88 and 211 -> 220), AR77 13Oct2023(8) Sample(1) 0.32 (floor applied, 7 removed, split 10 / 194 as in step 23). AR99 sits close to the threshold. EN720 C07N06's 177 Pro (step 23) are unchanged. One file per hold-out run failed on a fit-cache write collision between parallel runs (EN655 C11N14 preserved, EN727 25Jan2025(2) Sample(8) live). Classifier tags 2026-12-07c (v2 and discrete).
+
+**Re-scored with the official hand convention (7 Dec 2026).** The step 23 and 24 scoring scripts gave the LowP gates priority over the Euk gate. Official scoring counts an event in both the Euk gate and a PE-euk gate as Euk. This matters because `LowP_Euk_plus` is a broad gate: 136 of the 255 preserved hold-out runs use it, and 50,588 of its 56,768 events are also in the Euk gate. Re-scored on all 255 runs (net change in events agreeing with the hand gates, 3, 4 and 5 pooled as PE euk):
+
+| | Step 23 vs before | Step 24 vs before | Hand LowP as class 3, step 23 | Hand LowP as class 3, step 24 |
+|---|---|---|---|---|
+| LowP over Euk (scripts above) | +151 | +154 | -35 | -1 |
+| Official (Euk over PE-euk) | +172 | +159 | -27 | 0 |
+
+Under the official convention step 24 still undoes the step 23 loss of hand LowP-only cryptos (-27 -> 0). It is 13 events below step 23 in net agreement, from dim-tail events that the hand gates put in both the Euk gate and `LowP_Euk_plus` and that step 24 keeps as crypto; the hand gates are ambiguous for those. Step 24 kept.
+
+EN720 C08N09 (preserved CHL): 327 `LowP_Euk_plus` events (325 also in the Euk gate) that v2 does not call crypto are Euks by spectrum (BL2:GL3 -0.75 relative to Syn, as v2 Euks; v2 cryptos -1.19; PE:chl -2.22, v2 Euks -2.30), larger and brighter than the file's other Euks. v2 calls 271 Euk and leaves 56, the largest, unassigned. No disagreement under the official convention.
