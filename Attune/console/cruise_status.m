@@ -250,7 +250,11 @@ mf = fullfile(op, 'mergeTable.mat');
 if isfile(mf)
     st(k).date = fdate(mf);
     o = load(mf, 'mergeT'); M = o.mergeT;
-    hasv = string(M.filename(isfinite(M.SSC_hv)));
+    if ismember('SSC_hv', M.Properties.VariableNames)
+        hasv = string(M.filename(isfinite(M.SSC_hv)));
+    else % empty table from a volume step with nothing classified (filename, filetime only)
+        hasv = strings(0, 1);
+    end
     if height(L)
         good = string(L.error) == "" | ismissing(string(L.error));
         f = string(L.file(good));
@@ -327,7 +331,7 @@ if isfile(df)
     if ~isnat(cdate) && st(k).date < cdate - minutes(1), R{end+1} = 'older than the class files'; end
     if ~pres && ~isnat(st(8).date) && st(k).date < st(8).date - minutes(1), R{end+1} = 'older than the underway match (positions, T/S)'; end
     if isempty(R), st(k) = set1(st(k), 'done', ''); else, st(k) = set1(st(k), 'stale', strjoin(R, '; ')); end
-elseif isfile(lf) || ~isempty(cdir)
+elseif ~isempty(cdir)
     st(k).reason = 'not exported';
 else
     st(k).reason = 'not classified';

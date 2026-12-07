@@ -59,6 +59,7 @@ Then go to http://localhost:8770/dashboard/ (`#EN727` selects a cruise).
 The page loads Plotly 2.35.2 and hyparquet 1.32.0 from jsdelivr, so it needs internet access.
 
 To open a file's class review frame, tap or click a point in the underway series. The file name appears under the plot as a link to its review frame, which opens in a new tab, with a "Copy Z: link" button beside it. The line sits under the plot, not over it, so a tap doesn't block the next drag-to-zoom on a tablet. Right-click a point for the same links in a menu. The links are greyed out for a cruise with no review page.
+- On the "Discrete" page, a tap or right-click on a point in the section or profile plots links to the run plotted. The bottle's other runs are folded below it, and SYBR runs open in `review\hbac`.
 - On the "Compare runs" page, a tap or right-click on a point links to the review frames of the files behind it, one per axis.
   - Preserved runs open in the preserved review page, and SYBR runs in its `review\hbac` page.
   - For underway vs bottles, the line shows the bottle run and the underway file nearest in time. The other underway files in the window are folded below them.
