@@ -502,3 +502,19 @@ Flips go with a high unassigned fraction (Spearman 0.64 across files) and with f
 - **Event-level Pro recovery** (extending or re-coring a named Pro group with edge-dependent chl limits), large-Pro changes and a new QC flag for Pro mixed with noise: not pursued.
 
 **If reopened:** retune the Pro limits against the event-based Syn reference on the preserved hand-Pro runs, or soften the compactness test (a margin or a second look near 0.4) rather than replacing the reference. The useful test is the seed sensitivity run (8 seeds, parfor) on the live hold-outs. Each seed refits the mixture (the fit cache keys on the generator state), but repeat runs of the same seeds after a Pro rule change reuse the cache.
+
+## Step 24 results (7 Dec 2026)
+
+**Crypto PE floor only where there is a PE gap** (`crypto_floor_gap_max` 0.5; assign_class_v2 crypto section, live and preserved). Step 23's floor (Syn 1st-percentile PE) cost 30 hand LowP cryptos in preserved runs, 26 of them in EN627 C03N03 (17) and AR99 C02N16 (9). There the Syn PE spread is narrow, the floor falls inside the low-PE cloud and cuts its dim tail, which continues the cloud without a gap. The floor now applies only when the PE density between the below-floor events and the rest of the unsaturated crypto group dips to `crypto_floor_gap_max` of the lower peak (`pe_gap_ratio`, bandwidth `crypto_pe_gap_bw`). One decision per file.
+
+Tested against step 23 on the hold-outs ("net" = change in events agreeing with the reference: hand gates for preserved runs, with 3, 4 and 5 pooled as PE euk; old classes for live runs):
+
+| Setting | Preserved changed | Preserved net | Hand LowP as class 3 | Live changed | Live net | Old low-PE crypto as class 3 |
+|---|---|---|---|---|---|---|
+| Floor lowered 0.1 log10 | 82 | -25 | +17 | 181 | -33 | -13 |
+| Floor lowered 0.2 | 119 | -34 | +29 | 344 | -30 | +27 |
+| **Gap rule 0.5** | **93** | **+3** | **+34** | **269** | **+20** | **+66** |
+| Gap rule 0.3 | 181 | -62 | +37 | 344 | +1 | +65 |
+| Floor off | 483 | -151 | +35 | 984 | -303 | +62 |
+
+Lowering the floor brings back the separate dim events along with the cut tail; the gap rule keeps the floor where they are separate. Gap ratios: EN627 C03N03 0.62 and AR99 C02N16 0.54 (floor not applied; low-PE crypto 68 -> 88 and 211 -> 220), AR77 13Oct2023(8) Sample(1) 0.32 (floor applied, 7 removed, split 10 / 194 as in step 23). AR99 sits close to the threshold. EN720 C07N06's 177 Pro (step 23) are unchanged. One file per hold-out run failed on a fit-cache write collision between parallel runs (EN655 C11N14 preserved, EN727 25Jan2025(2) Sample(8) live). Classifier tags 2026-12-07c (v2 and discrete).

@@ -842,6 +842,17 @@ if any(pe3)
         if isfield(sig, 'crypto_min_PE_syn_prc') && sig.crypto_min_PE_syn_prc > 0
             info.crypto_PE_floor = prctile(PEs(sy), sig.crypto_min_PE_syn_prc);
             dimc = pe3 & crypto & ~satG2 & PEs < info.crypto_PE_floor;
+            % ... only where the PE density dips between the below-floor events and the rest of
+            % the unsaturated crypto group (crypto_floor_gap_max, Dec 2026): a continuous cloud
+            % keeps its dim tail. Preserved EN627 C03N03 and AR99 C02N16 (Syn PE spread narrow,
+            % floor inside the low-PE cloud) lost 26 hand LowP cryptos without this
+            info.crypto_floor_gap = NaN;
+            if isfield(sig, 'crypto_floor_gap_max') && isfinite(sig.crypto_floor_gap_max) && any(dimc)
+                xc = PEs(pe3 & crypto & ~satG2); xc = xc(isfinite(xc)); bl = xc < info.crypto_PE_floor;
+                info.crypto_floor_gap = 0;
+                if any(~bl), info.crypto_floor_gap = pe_gap_ratio(xc, [median(xc(bl)) median(xc(~bl))], sig.crypto_pe_gap_bw); end
+                if info.crypto_floor_gap > sig.crypto_floor_gap_max, dimc(:) = false; end
+            end
             crypto(dimc) = false; joined(dimc) = false; info.n_crypto_below_floor = sum(dimc);
             info.trace.cr_floor = dimc;
         end
