@@ -781,7 +781,16 @@ if any(pe3)
         % bright Euks
         both = false(n, 1);
         if sig.crypto_both_spectra, both = okB & dB < dB_cut & gl3ok & dG < dG_low; end
-        crypto = (okB & dB < dB_low) | (~okB & ~satG2 & gl3ok & dG < dG_low) | satcr | (loose & PEs > sig.crypto_min_PE_above_syn) | both;
+        % the high-PE route also needs GL2:GL3 no more than crypto_loose_max_dG (0.1) above
+        % the Syn median where GL3 is usable (Dec 2026): with two Syn pigment types the
+        % median-relative dB_cut falls between them, and Euks holding many type-2 Syns' PE
+        % passed it. AR92 preserved(2) C21N19: 32 events at BL2:GL3 -0.42 and GL2:GL3 +0.18
+        % relative to Syn (the run's cryptos ~ -0.5 in GL2:GL3), hand Euk 17, none 13,
+        % HighP 2 (29 removed at 0.1). A cut at 0 also took 113 live events, mostly real
+        % cryptos just above the Syn median; at 0.1, 3
+        hiPE = loose & PEs > sig.crypto_min_PE_above_syn;
+        if isfinite(sig.crypto_loose_max_dG), hiPE = hiPE & ~(gl3ok & ~satG2 & dG >= sig.crypto_loose_max_dG); end
+        crypto = (okB & dB < dB_low) | (~okB & ~satG2 & gl3ok & dG < dG_low) | satcr | hiPE | both;
         % events on the file's crypto spectrum join it (crypto_join_group, Nov 2026):
         % with a crypto group already there (crypto_min_group_n with a usable BL2:GL3),
         % a PE euk within crypto_join_sd robust SDs of its median BL2:GL3 (and below

@@ -421,3 +421,16 @@ At 0.3, live old classes: 6,516 unassigned, 1,251 Syn, 274 + 465 crypto; preserv
 **Shallow Euk chl gap up to 0.45 of the peak** (`euk_gap_frac_shallow` 0.3 -> 0.45; the size test is unchanged). EN727 25Jan2025(5) Sample(27) had no Euk chl gap: the trough between the trigger pile (BL3 -0.28) and the Euk peak (1.02) is at 0.58 with density 0.40 of the peak, filled by a noise burst about twice that in Sample(28). The size test passed easily (Euks below 0.69 smaller in median than those above). 841 small, dim Euks ran out of the Pro-like noise cloud (flag 4, 9,938 events; run without Pro settings) up to the Euk minimum size, with high chl:size; only 25 fit the class-10 box. In files like 24Jan2025(14) Sample(14) (trough 0.11 of the peak, no gap) the Euks' lower edge is set by the chl:size cut and empty space: the noise there lies left of the Euk size limit or at low chl:size.
 
 Hold-outs (0.3 vs 0.45): live 363 files (T, L1, L2, R, plus EN727 Samples (14), (27), (28)): only Sample(27) changes, gap found at 0.58, 854 Euks removed (median size 0.3 below Syn; old classes 665 unassigned, 189 Euk, between the old fixed BL3 cut 0.5 and the gap). Preserved 345 runs: no change.
+
+## Step 20 results (6 Dec 2026)
+
+**High-PE crypto route needs GL2:GL3 near or below Syn** (`crypto_loose_max_dG` 0.1, new; assign_class_v2 crypto spectrum). Events with more than 10 Syns' PE keep the median-relative BL2:GL3 cut, so unsaturated high-PE cryptos within the Syn spectral spread stay crypto. Where the file's Syn are two pigment types, that cut falls between them, and Euks holding many type-2 Syns' PE passed it. AR92 preserved(2) C21N19: 32 class-4 events at BL2:GL3 -0.42 and GL2:GL3 +0.18 relative to Syn, where the run's cryptos sit at about -0.5 in GL2:GL3; hand Euk 17, none 13, HighP 2. Now the high-PE route also needs GL2:GL3 no more than 0.1 above the Syn median, where GL3 is usable and GL2 unsaturated. C21N19: 29 of the 32 leave crypto (16 Euk with Syn, 9 unassigned, 4 Syn clump).
+
+Hold-outs (rule off vs on):
+
+| Cut | Live events (net vs old classes) | Preserved events (net vs hand gates) | Preserved crypto lost (in hand HighP/LowP gates) |
+|---|---|---|---|
+| 0 | 113 (-3) | 152 (+9) | 89 (22) |
+| **0.1** | **3 (0)** | **135 (+11)** | **80 (20)** |
+
+At 0 the live changes were mostly real cryptos just above the Syn median (83 crypto -> Euk with Syn, 44 old-class PE euk). At 0.1, preserved: 59 crypto -> Euk with Syn (hand none 38, Euk 14, PE euk 7), 17 -> unassigned, 4 -> Syn clump; 46 unassigned -> Euk and 4 -> Syn where the run's references moved (EN706 C09N13, EN688 C10N21). The 20 hand-gated cryptos still lost sit above the Syn median + 0.1; preservation can raise a crypto's GL2:GL3, so they may be real. Classifier tag 2026-12-06a.
