@@ -476,13 +476,13 @@ Every change is unassigned -> 8. In preserved CHL runs class 8 rises from 31,408
 | Preserved (255 runs) | 481 | **481** | 0 | 18,062 -> 17,839 | 6,455 -> 6,357 |
 
 - Live: the guard removes the AR61B-type false splits (4 -> 3 with old class unassigned: 144 -> 10; with old class 4: 59 -> 16). Floor effects: about 240 high-PE crypto -> unassigned (old unassigned), about 160 crypto -> Euk (old crypto), 128 unassigned -> Euk (old Euk).
-- Preserved: 30 hand-gated low-PE cryptos -> unassigned (loss), 36 unassigned -> Euk (hand EukOnly, gain). 177 of the 481 are EN720 C07N06 Pro -> 0, a large-Pro method flip neutral against the hand gates (Pro stability shelved).
+- Preserved: 30 hand-gated low-PE cryptos -> unassigned (loss), 36 unassigned -> Euk (hand EukOnly, gain). 177 of the 481 are EN720 C07N06 Pro -> unassigned (90 hand Pro, 87 not), a large-Pro method flip about neutral against the hand gates (Pro stability shelved).
 
 Committed with all three on. Classifier tags 2026-12-07b (v2 and discrete).
 
 ## Shelved: Pro seed sensitivity (7 Dec 2026)
 
-**Trigger.** The step 23 preserved hold-out flipped EN720 C07N06 Pro from 177 to 0 (large_pro method). That led to a seed sensitivity test of the main mixture fit (fitgmdist, K 3-9 by BIC, 10k subsample) across the live hold-outs.
+**Trigger.** In the step 23 preserved hold-out, 177 Pro events in EN720 C07N06 (about 25k Pro) went to unassigned: the large-Pro step switched from its fixed boundary (551 events) to the group fit (366), set off indirectly in the floor run (the floor itself removes no Pro events). 90 of the 177 are hand Pro and 87 are not, so agreement with the hand gates is about unchanged; they sit on the small, dim edge of the Pro cloud. That led to a seed sensitivity test of the main mixture fit (fitgmdist, K 3-9 by BIC, 10k subsample) across the live hold-outs.
 
 **What flips.** Pro is the class that changes with the seed. Large Pro (the event-level route) is stable: 427 changes in a perturbation test of its pool, and only 1 of 102 files with more than 50 changes. The component-level Pro naming is not stable. It tests each candidate component against the Syn components (`pro_max_sd_BL3` 0.4 compactness, size and chl:size limits), and seed flips come from three mechanisms:
 - the Syn reference is contaminated when a Syn component takes in other events;
