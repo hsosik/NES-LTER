@@ -194,10 +194,18 @@ cache_file = '';
 if isfield(cfg, 'gmm_cache_dir') && ~isempty(cfg.gmm_cache_dir)
     cache_file = fullfile(cfg.gmm_cache_dir, ['gmm_' gmm_cache_key(Xfit, rng, cfg.gmm_K, nfit) '.mat']);
 end
+% a cache file that cannot be read (another process replacing it, a part-written or
+% damaged file) is a miss: the fit runs as without the cache
+hit = false;
 if ~isempty(cache_file) && exist(cache_file, 'file') == 2
-    cached = load(cache_file, 'best', 'rng_after');
-    best = cached.best;
-    rng(cached.rng_after)
+    try
+        cached = load(cache_file, 'best', 'rng_after');
+        best = cached.best; rng_after = cached.rng_after; hit = true;
+    catch
+    end
+end
+if hit
+    rng(rng_after)
 else
     for K = cfg.gmm_K
         if nfit < 20 * K, break, end
@@ -212,8 +220,15 @@ else
         rng_after = rng;
         if ~exist(cfg.gmm_cache_dir, 'dir'), mkdir(cfg.gmm_cache_dir); end
         tmp = [tempname(cfg.gmm_cache_dir) '.mat']; %write then rename: parallel workers never read a part-written file
-        save(tmp, 'best', 'rng_after');
-        movefile(tmp, cache_file, 'f');
+        % a failed write is skipped, not an error: on Windows the rename fails while
+        % another process (a parallel run with the same fit) has the cache file open
+        % (Dec 2026: one file lost in each of two parallel hold-out runs)
+        try
+            save(tmp, 'best', 'rng_after');
+            movefile(tmp, cache_file, 'f');
+        catch
+            if exist(tmp, 'file') == 2, delete(tmp); end
+        end
     end
 end
 if isempty(best) %no mixture could be fitted (too few events): nothing assigned
