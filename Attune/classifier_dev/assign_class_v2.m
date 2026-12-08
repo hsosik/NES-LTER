@@ -916,6 +916,13 @@ if any(pe3)
             end
         end
         dBr = dB - info.crypto_ref_offset;   %BL2:GL3 relative to the reference Syn
+        % per-file red/main cut (crypto_red_valley, classifier step 26, Dec 2026): the fixed cut
+        % can fall inside a group. EN617 preserved: red group at -0.71, not -0.88 (C05N06 pro: a
+        % dip at -0.59 between it and the main group, the cut splitting the red group in half;
+        % C02N01: one group, median -0.706). Where the unsaturated crypto spectrum has a dip,
+        % the cut moves to it; where it has none and the group is compact and centred near
+        % the cut, the group goes whole by its median (see crypto_red_split)
+        [rcut, info.crypto_red_valley, info.crypto_red_valley_gap] = crypto_red_split(dBr(us), rcut, sig);
         info.crypto_red_cut = rcut;
         red = us & dBr < rcut;
         class(red) = 3;
@@ -1788,4 +1795,38 @@ fd = ksdensity(x, g, 'Bandwidth', bw);
 p1 = max(fd(g <= cen(1) + bw)); p2 = max(fd(g >= cen(2) - bw));
 v = min(fd(g >= cen(1) & g <= cen(2)));
 r = v / min(p1, p2);
+end
+
+function [rcut, valley, gap] = crypto_red_split(x, rcut, sig)
+% Per-file red/main crypto cut (classifier step 26). x: BL2:GL3 of the unsaturated crypto with
+% a usable spectrum, relative to the reference Syn; rcut: the fixed cut. Kernel density
+% (bandwidth V.bw) on a fixed grid; each local minimum inside V.window is scored by its
+% density over the lower of the highest densities on its two sides. The deepest one is the
+% dip (gap). With at least V.min_n events on each side and gap <= V.max_gap the cut moves
+% to it. Otherwise, if the spectrum has no dip deeper than V.nodip, its robust SD is at most
+% V.max_sd and its median is within V.near of the fixed cut, the group is one population
+% straddling the cut: all red (rcut = Inf) if its median is below the cut, else all main
+% (rcut = -Inf). valley: the cut used (NaN = fixed). 346 preserved hold-out runs: 20 changed,
+% 289 events, +65 events agreeing with the hand PE-euk gates (dip cut +5, one group to red
+% +47, one group to main +13); TN368 C02N12 (dip ratio 0.305, a small main group) keeps the
+% fixed cut
+valley = NaN; gap = NaN;
+if ~isfield(sig, 'crypto_red_valley') || ~sig.crypto_red_valley.on, return, end
+V = sig.crypto_red_valley; x = x(isfinite(x));
+if numel(x) < 2 * V.min_n, return, end
+g = linspace(-1.3, 0.1, 561); fd = ksdensity(x, g, 'Bandwidth', V.bw);
+lm = find([false, fd(2:end-1) < fd(1:end-2) & fd(2:end-1) <= fd(3:end), false] & g >= V.window(1) & g <= V.window(2));
+best = Inf; vcut = NaN;
+for q = lm
+    r = fd(q) / min(max(fd(1:q)), max(fd(q:end)));
+    if r < best, best = r; vcut = g(q); end
+end
+if isfinite(vcut) && sum(x < vcut) >= V.min_n && sum(x >= vcut) >= V.min_n
+    gap = best;
+    if best <= V.max_gap, rcut = vcut; valley = vcut; return, end
+end
+if best > V.nodip && 1.4826 * mad(x, 1) <= V.max_sd && abs(median(x) - rcut) <= V.near
+    if median(x) < rcut, rcut = Inf; else, rcut = -Inf; end
+    valley = rcut;
+end
 end

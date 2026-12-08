@@ -554,3 +554,25 @@ A second group between it and the main Syn is cut when it is at most 0.3 below, 
 EN668 July2021 C021N21 has a 657-event low group: BL3 median -1.11, 54% with no chl pulse width, GL2:GL3 about +0.12 and BL2-GL2 about -0.3. 435 of those events are in the hand Syn gate. The group was judged junk (8 Dec 2026), so the rule takes groups the hand gates took in.
 
 96 PE hold-out runs: the rule applies in 24 and cuts 24,724 catch-all Syn, 3,546 of them hand-gated (0.17% of 2.10 million hand Syn). The share of runs with auto/hand Syn within 20% is unchanged (0.96). Largest cuts: EN720 C16N19 9,176 (hand 1,024), EN617 C17N17 9,294 (hand 8), TN368 C61N24 579, EN617 C21N20 455, EN644 C09N18 427, EN668 C021N21 419 and 311. Largest hand loss for one run: EN668 C015N18, 227 of 1,951 (a separate low-chl group of the same kind). Near misses with a similar look (EN706 C06N10, EN668 C018N14) stay, so the line is somewhat arbitrary. Cut events are unassigned without a flag of their own. Classifier tag assign_class_discrete 2026-12-08a.
+
+## Step 26 results (8 Dec 2026)
+
+**Crypto red cut at the file's own valley** (`crypto_red_valley`; assign_class_v2, live and preserved). The red-shifted crypto group (class 3 by spectrum) usually sits near BL2:GL3 -0.88 relative to the Syn, well below the fixed cut at -0.70. On EN617 (2018) and TN368 (2019) it sits near -0.71, so the fixed cut split one group into low-PE and high-PE halves (EN617 preserved C05N06 pro and C02N01 CHL).
+
+The rule looks for a dip in the BL2:GL3 density of the unsaturated, usable crypto-type events (bandwidth 0.03) between -0.80 and -0.50:
+- a dip no more than 0.3 of the lower side peak, with at least 10 events each side, becomes the cut;
+- with no dip (no minimum below 0.6 of its side peak), a compact group (robust SD 0.1 or less) with its median within 0.1 of the fixed cut goes whole to its median's side.
+
+A first version that took the lowest point in the window, without a side-peak ratio, cut at the window edge. A wider window (to -0.55) and no no-dip guard sent TN368 C02N12's group to high-PE although its dip sits at -0.54 (ratio 0.305, just over 0.3): it keeps the fixed cut.
+
+Preserved, 346 hold-out runs: 20 runs change, 289 events, hand agreement +65 events.
+
+| Route | Hand agreement |
+|---|---|
+| Valley cut | +5 |
+| Whole group to low-PE | +47 |
+| Whole group to high-PE | +13 |
+
+EN617 C05N06 pro: low-PE 94 to 197; C02N01 CHL: the split group goes whole to low-PE (64).
+
+Live, 360 underway files against their current class files: 46 files change, 163 events; the valley cut is used in 106 files and the no-dip rule in none. Agreement with the old classes: class 3 7,086 to 7,078, class 4 26,410 to 26,434 (net +16; 24 files worse, 20 better, largest loss 19 events). Classifier tags assign_class_v2 2026-12-08a, assign_class_discrete 2026-12-08b.
