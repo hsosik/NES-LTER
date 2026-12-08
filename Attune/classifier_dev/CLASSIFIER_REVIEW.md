@@ -529,3 +529,28 @@ Lowering the floor brings back the separate dim events along with the cut tail; 
 Under the official convention step 24 still undoes the step 23 loss of hand LowP-only cryptos (-27 -> 0). It is 13 events below step 23 in net agreement, from dim-tail events that the hand gates put in both the Euk gate and `LowP_Euk_plus` and that step 24 keeps as crypto; the hand gates are ambiguous for those. Step 24 kept.
 
 EN720 C08N09 (preserved CHL): 327 `LowP_Euk_plus` events (325 also in the Euk gate) that v2 does not call crypto are Euks by spectrum (BL2:GL3 -0.75 relative to Syn, as v2 Euks; v2 cryptos -1.19; PE:chl -2.22, v2 Euks -2.30), larger and brighter than the file's other Euks. v2 calls 271 Euk and leaves 56, the largest, unassigned. No disagreement under the official convention.
+
+## Step 25 results (8 Dec 2026)
+
+**Catch-all junk group in PE runs** (`pe_catchall_group`; assign_class_discrete, preserved PE runs only). In PE-triggered runs v2's catch-all gives the top of the low-chl particle cloud the Syn of its neighbours. The fixed `pe_catchall_syn_min_chlSSC` cut (0) removes only the part of the cloud below chl:size 0. For the smallest particles chl:size stays above 0 even with chl near the noise, so the cloud reaches chl:size 0.7. EN617 preserved(1) C17N17 PE: 9,372 catch-all "Syn" next to 12,074 main-rule Syn. They are about 0.8 log10 below the Syn chl-size trend, with GL2:GL3 0.52 against 0.34 and BL2-GL2 -0.34 against 0.02. 76% have no chl pulse width (chl below the width threshold), and the review frame shows a block with straight edges at low chl. Only 8 are hand-gated.
+
+Cuts on the Syn's own range do not work, because real dim Syn below the main-rule Syn also come from the catch-all. In EN668 C002N17 the main rule gives 3,384 Syn and the catch-all adds 18,062, of which 17,769 are hand-gated. Over the 96 PE hold-out runs (plus EN617 C17N17), catch-all Syn were cut on chl or PE against the main-rule Syn ("other" = catch-all Syn not hand-gated):
+
+| Cut on catch-all Syn | Hand Syn removed | Other removed |
+|---|---|---|
+| chl below main-rule Syn minimum | 7,400 | 5,800 |
+| chl below main p5 | 32,300 | 13,900 |
+| PE below main p1 | 10,300 | 3,900 |
+| chl more than 0.65 below the Syn trend median | 7,300 | 8,600 |
+| chl pulse width 0 | (near-perfect in C17N17) | depends on each cruise's width threshold; not used |
+
+The cloud differs as a group, so the rule works on groups. Three groups are fitted to the catch-all Syn plus up to 4,000 main-rule Syn in [chl minus the Syn chl-size trend, GL2:GL3], both relative to the main-rule Syn medians. The lowest-chl group is cut (its catch-all events unassigned) when all of these hold:
+- its centre is at least 0.6 below in chl and at least 0.12 above in GL2:GL3;
+- at least 80% of its events are catch-all;
+- at least 40% have chl area/height below the main-rule Syn 5th percentile.
+
+A second group between it and the main Syn is cut when it is at most 0.3 below, at least 0.15 above in GL2:GL3, 80% catch-all and 40% poor shape. This catches the upper part of the same cloud when the fit splits it (EN720 C16N19 and EN617 C17N17 only; elsewhere the third group has GL2:GL3 at most +0.10). Main-rule Syn are never cut. A one-dimensional chl dip test missed EN720 C16N19, and a separation test (Ashman D >= 2) missed both large clouds.
+
+EN668 July2021 C021N21 has a 657-event low group: BL3 median -1.11, 54% with no chl pulse width, GL2:GL3 about +0.12 and BL2-GL2 about -0.3. 435 of those events are in the hand Syn gate. The group was judged junk (8 Dec 2026), so the rule takes groups the hand gates took in.
+
+96 PE hold-out runs: the rule applies in 24 and cuts 24,724 catch-all Syn, 3,546 of them hand-gated (0.17% of 2.10 million hand Syn). The share of runs with auto/hand Syn within 20% is unchanged (0.96). Largest cuts: EN720 C16N19 9,176 (hand 1,024), EN617 C17N17 9,294 (hand 8), TN368 C61N24 579, EN617 C21N20 455, EN644 C09N18 427, EN668 C021N21 419 and 311. Largest hand loss for one run: EN668 C015N18, 227 of 1,951 (a separate low-chl group of the same kind). Near misses with a similar look (EN706 C06N10, EN668 C018N14) stay, so the line is somewhat arbitrary. Cut events are unassigned without a flag of their own. Classifier tag assign_class_discrete 2026-12-08a.

@@ -64,6 +64,13 @@ if strcmp(runtype, 'PE') && isfield(info, 'trace') && isfield(info.trace, 'catch
     rm = class == 2 & info.trace.catchall & info.features.chlSSC < cfg.sig.pe_catchall_syn_min_chlSSC;
     class(rm) = 0; info.n_pe_catchall_syn_removed = sum(rm);
 end
+% PE runs: the low-chl particle cloud as a group of catch-all "Syn" above that cut (classifier
+% step 25, Dec 2026; EN617 C17N17, EN720 C16N19, EN668 C021N21). See pe_catchall_group below
+info.pe_catchall_group = struct('applied', false, 'n', 0, 'cut_groups', [], 'groups', nan(0, 6));
+if strcmp(runtype, 'PE') && isfield(cfg.sig, 'pe_catchall_group') && cfg.sig.pe_catchall_group.on && ...
+        isfield(info, 'trace') && isfield(info.trace, 'catchall')
+    [class, info.pe_catchall_group] = pe_catchall_group(class, info, cfg.sig.pe_catchall_group);
+end
 info.runtype = runtype;
 info.large_pro = struct('accepted', false, 'n', 0, 'method', '', 'mu', [], 'sep', NaN, 'ncand', 0, 'lda_n', 0, 'lda_median', NaN, 'lda_frac', NaN, 'n_extended', 0); %(same fields as large_pro returns)
 info.pro_swap = struct('applied', false, 'n_to_pro', 0, 'n_to_0', 0);
@@ -667,4 +674,61 @@ function s = wrapper_syn_size(info, sig)
 % step 4); syn_size_default where v2 returned no reference
 s = sig.syn_size_default;
 if isfield(info, 'rule_ref') && isfield(info.rule_ref, 'syn_size'), s = info.rule_ref.syn_size; end
+end
+
+function [class, s] = pe_catchall_group(class, info, G)
+% PE runs: catch-all "Syn" that are a separate low-chl particle group (classifier step 25).
+% v2's catch-all gives leftover events the class of their nearest assigned neighbours; in
+% PE-triggered runs the top of the low-chl particle cloud lies next to the Syn and becomes
+% "Syn". Real dim Syn below the main-rule Syn (EN668 C002N17: 18,000 catch-all Syn, nearly
+% all hand-gated) are also catch-all, so no cut on the Syn's own chl or PE range works (96
+% PE hold-out runs: every percentile cut removed more hand Syn than other events). The cloud
+% differs as a group: about 0.8 log10 below the Syn chl-size trend, GL2:GL3 raised by about
+% 0.2 (lower BL2:GL2), poor chl pulse shape (area/height; chl at or below the width
+% threshold), and made of catch-all events. Three groups are fitted to the catch-all Syn plus
+% up to G.max_main main-rule Syn in [BL3 minus the Syn chl-size trend, GL2:GL3], both
+% relative to the main-rule Syn medians. The lowest-chl group is cut when its centre is at
+% least -G.max_r below in chl and G.min_dG above in GL2:GL3, at least G.min_fca of its
+% events are catch-all, and at least G.min_ahlo have BL3 area/height below the main-rule
+% Syn 5th percentile. A second group between it and the main Syn is cut too when it meets
+% G.second (the upper part of the same cloud, split off by the fit: EN720 C16N19,
+% EN617 C17N17). Only catch-all events are unassigned; main-rule Syn stay.
+% 96 PE hold-out runs: cut in 24, 24,724 events, 3,546 hand Syn (0.17% of hand Syn; the
+% hand Syn gates took in part of the cloud, as in EN668 C021N21)
+s = struct('applied', false, 'n', 0, 'cut_groups', [], 'groups', nan(0, 6));
+F = info.features; ca = info.trace.catchall(:);
+syn = class(:) == 2 & isfinite(F.GL2GL3) & isfinite(F.BL3) & isfinite(F.size);
+m = syn & ~ca; k = syn & ca;
+if sum(k) < G.min_n || sum(m) < G.min_n || ~isfield(info, 'syn_chl_trend') || numel(info.syn_chl_trend) ~= 2, return, end
+st = rng; rng(G.seed, 'twister');
+bt = info.syn_chl_trend; r = F.BL3 - (bt(1) + bt(2) * F.size);
+mi = find(m); if numel(mi) > G.max_main, mi = mi(randperm(numel(mi), G.max_main)); end
+fi = [find(k); mi]; md = [median(r(m)) median(F.GL2GL3(m))];
+X = [r(fi) - md(1), F.GL2GL3(fi) - md(2)];
+try
+    g = fitgmdist(X, 3, 'Replicates', 3, 'RegularizationValue', 1e-3, 'Options', statset('MaxIter', 500));
+catch
+    rng(st); return
+end
+[~, h] = max(posterior(g, X), [], 2);
+ahp = prctile(F.BL3_AH(m), 5); C = nan(3, 6);
+for q = 1:3
+    mq = fi(h == q);
+    C(q, :) = [g.mu(q, :) mean(ca(mq)) mean(F.BL3_AH(mq) < ahp) numel(mq) sum(ca(mq))];
+end
+s.groups = C; % [chl below trend, dGL2:GL3, frac catch-all, frac poor chl shape, n fitted, n catch-all]
+[~, j] = min(C(:, 1));
+ok = @(c, t) c(1) <= t.max_r && c(2) >= t.min_dG && c(3) >= t.min_fca && c(4) >= t.min_ahlo;
+if ok(C(j, :), G)
+    cut = j;
+    [~, jm] = max(C(:, 5) - C(:, 6)); % the group holding most main-rule Syn
+    for q = setdiff(1:3, [j jm])
+        if C(q, 1) < C(jm, 1) && ok(C(q, :), G.second), cut = [cut q]; end %#ok<AGROW>
+    end
+    % every catch-all Syn (not only the fitted ones) by its most likely group
+    kk = find(k); [~, hk] = max(posterior(g, [r(kk) - md(1), F.GL2GL3(kk) - md(2)]), [], 2);
+    rm = kk(ismember(hk, cut)); class(rm) = 0;
+    s.applied = true; s.n = numel(rm); s.cut_groups = cut;
+end
+rng(st);
 end

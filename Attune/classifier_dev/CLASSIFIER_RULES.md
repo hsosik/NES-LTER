@@ -86,6 +86,7 @@ Events with no class. Some carry a flag (below).
 - **Type:** A–D (below).
 - **Tables:** Syn columns. The live Syn total = class 2 + flag 7.
 - **Preserved PE runs:** the wrapper unassigns a faint group at the PE trigger below the Syn (`pe_syn_trim`) and catch-all Syn with chl:size below `pe_catchall_syn_min_chlSSC`.
+  - **Catch-all junk group** (`pe_catchall_group`, step 25): three groups are fitted to the catch-all Syn plus up to 4,000 main-rule Syn in [BL3 minus the Syn chl-size trend, GL2:GL3], both relative to the main-rule Syn. The lowest-chl group's catch-all events are unassigned when its centre is at least 0.6 below in chl and 0.12 above in GL2:GL3, at least 80% of it is catch-all, and at least 40% has chl area/height below the main-rule Syn 5th percentile (the top of the low-chl particle cloud). A group between it and the main Syn goes too if it is at most 0.3 below, 0.15 above in GL2:GL3, 80% catch-all and 40% poor shape. Main-rule Syn stay. Dim real Syn below the main-rule Syn keep a Syn-like spectrum and pulse shape and are not cut.
 
 ### 3 Low-PE crypto and 4 high-PE crypto
 
