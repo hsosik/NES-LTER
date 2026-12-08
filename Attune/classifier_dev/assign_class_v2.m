@@ -1484,7 +1484,7 @@ end
 % Single events with very short pulses (pile_AH_below_ref_event below the reference)
 % stay unassigned (flag 3). AE2426 8-10 Nov, 460 Euk runs: Euk-run Pro / the
 % neighbouring Pro runs' Pro above the Euk-run edge, median 0.99; Euk unchanged
-info.pro_eukrun = struct('n_cand', 0, 'pile', false, 'n_pro', 0, 'n_from_euk', 0, 'stats', {[]});
+info.pro_eukrun = struct('n_cand', 0, 'pile', false, 'n_pro', 0, 'n_from_euk', 0, 'broad', false, 'stats', {[]});
 info.pro_lower_bound = false;
 pro_eukrun_pile = false(n, 1); pro_comp_take = false;
 if ~pro_measured && sig.pro_in_euk_runs && isfield(edge, 'BL3') && any(class == 2) && ~info.edge_pile_capped
@@ -1496,8 +1496,20 @@ if ~pro_measured && sig.pro_in_euk_runs && isfield(edge, 'BL3') && any(class == 
     if sum(pe_c) >= sig.pro_eukrun_min_n
         [isp, st] = edge_pop_is_pile(F, pe_c, edge.BL3, info.pulse_ref_AH, sig);
         info.pro_eukrun.pile = isp; info.pro_eukrun.stats = st;
+        % ... and compact in chl (Dec 2026): Pro whose top the trigger cuts sit in a band
+        % just above the edge (robust chl SD 0.03-0.14 in 43 live runs without Pro
+        % settings); a broad chl spread is scattered background, no cluster (0.15-0.26:
+        % AR79 12Nov2023(3) Sample(7), HRS2303 2May2023(3) Sample(9)). Left as they were.
+        % Live held-out: 34 winter/spring runs lose 52-488 such "Pro", no trigger-cut
+        % cluster is lost; AR95 Euk runs: 115 lose 20-49 per 1e5, their neighbouring Pro
+        % runs have no Pro; paired Euk/Pro-run ratio unchanged (AE2426 0.92, AR95 0.95).
+        % Left unassigned, they can open the Euk chl:size cut's pile gate (AR78
+        % 25Oct2023(6) Sample(35): 183 low-chl Euks cut)
+        info.pro_eukrun.broad = ~isp && st.sd_chl > sig.pro_eukrun_max_sd_chl;
         if isp
             pro_eukrun_pile = pe_c;
+        elseif info.pro_eukrun.broad
+            %not Pro: unchanged
         else
             narrow = pe_c & F.BL3_AH < info.pulse_ref_AH - sig.pile_AH_below_ref_event; %false where the reference is NaN
             class(pe_c & ~narrow) = 7; pro_eukrun_pile = narrow;

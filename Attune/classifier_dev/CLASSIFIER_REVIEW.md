@@ -576,3 +576,15 @@ Preserved, 346 hold-out runs: 20 runs change, 289 events, hand agreement +65 eve
 EN617 C05N06 pro: low-PE 94 to 197; C02N01 CHL: the split group goes whole to low-PE (64).
 
 Live, 360 underway files against their current class files: 46 files change, 163 events; the valley cut is used in 106 files and the no-dip rule in none. Agreement with the old classes: class 3 7,086 to 7,078, class 4 26,410 to 26,434 (net +16; 24 files worse, 20 better, largest loss 19 events). Classifier tags assign_class_v2 2026-12-08a, assign_class_discrete 2026-12-08b.
+
+## Step 28 results (8 Dec 2026)
+
+**Pro in runs without Pro settings: chl spread limit** (`pro_eukrun_max_sd_chl` = 0.15; assign_class_v2, live only: `pro_in_euk_runs` is off in discrete_config). The Pro-in-Euk-run test told the trigger-noise pile from cells, but a diffuse spread of no-PE background events also passed as cells. In the live held-out files 55 runs without Pro settings had at least 100 such Pro. In 43 of them they are the top of a Pro cluster cut by the chl trigger (robust chl SD 0.03-0.14: AR39B 6-8 Oct 2019, AR70B 17 Nov 2022, AR79 8 Nov 2023, EN644 and EN706 summer, the AR95, AE2426 and HRS2609 Euk runs). In the rest they are scattered background with no cluster (0.15-0.26: AR79 12Nov2023(3) Sample(7), HRS2303 2May2023(3) Sample(9), AR43 Mar, EN712 Feb, AR70B, AR78, AE2426 Sample runs). Above the limit the events stay as they were.
+
+- Live held-out: 34 runs lose 52-488 "Pro", all without Pro settings, none a trigger-cut cluster; pass rate T 0.70 (same), L1 0.40 to 0.43, L2 0.69 to 0.73. EN712 12Feb2024(17) Sample(9) (SD 0.14, 101 Pro) keeps its Pro.
+- Paired Euk/Pro runs: AE2426 (59 Euk runs) unchanged, ratio 0.92; AR95 (731) ratio 0.95 unchanged, 115 Euk runs on 18-19 Oct lose 20-49 Pro per 1e5 volume units, and their neighbouring Pro runs have no Pro.
+- Side effect: left unassigned, these events can open the Euk chl:size cut's pile gate. AR78 25Oct2023(6) Sample(35): pile peak 0.59 to 0.21 above the edge, 183 low-chl Euks cut (flag 5; about 120 old-class Euk). Euk drops of 1-183 in 10 runs, agreement up in all but two (changes under 0.001). Figure: output/examples/ar78_25oct_sample35_pro_spread.png.
+
+Also tested, not adopted: `pro_min_size_below_syn` 0.05 and 0 (Pro scatter study, recommendation 2). Live held-out: 1-2 events change in 300 files (the Syn-sized-part rule already keeps split Pro clusters). Preserved (302 runs): at 0.05 3 runs change by 1-5 events; at 0, 13 runs change both ways (AR61B C10N04 and HB1907 C11N06 better; EN688 C05N24 at 4.8 m gains 94 false Pro, EN655 C10N16 at 1.4 m loses 113 Euks). Summer near-surface (Jun-Sep, 20 m or less, 67 runs): median Pro classifier/hand 1.07 at 0.10 and 0. Kept at 0.10.
+
+Classifier tag assign_class_v2 2026-12-08c (assign_class_discrete unchanged: the rule is off there).

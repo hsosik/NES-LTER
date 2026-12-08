@@ -166,7 +166,7 @@ Euks whose PE-channel signal is raised by preservation. The live sample nearest 
   - Not detritus: Pro's own cut `detritus_max_chlSSC_pro`, and relative to the Pro cluster.
 - **Files without Pro settings:** the chl trigger cuts the Pro cluster.
   - Candidates are unassigned events with no PE, at or above the chl edge, sized Syn − `pro_eukrun_size_below` to Syn + `pro_eukrun_size_above`, and with chl:size up to `pro_eukrun_max_chlSSC`.
-  - As a population they are Pro unless they are the trigger-noise pile (flag 3): short chl pulses, or chl collapsed on the edge (chl SD below `pile_max_sd_chl`, more than `pile_min_frac_edge` within 0.1 of it, no size–chl relation). `info.pro_lower_bound` is set; the remaining Pro-like events carry flag 4.
+  - As a population they are Pro unless they are the trigger-noise pile (flag 3): short chl pulses, or chl collapsed on the edge (chl SD below `pile_max_sd_chl`, more than `pile_min_frac_edge` within 0.1 of it, no size–chl relation). They must also be compact in chl (robust SD up to `pro_eukrun_max_sd_chl`, 0.15): a broad spread is scattered background, not a cluster, and stays as it was. `info.pro_lower_bound` is set; the remaining Pro-like events carry flag 4.
   - Where a mixture component's events are now mostly Pro, its Euks within the same limits become Pro too, after the per-file Euk chl:size cut (so the Euks it cuts stay cut): the Pro-like rule (smaller than the Syn peak, BL3 below `pro_max_BL3`) otherwise cuts a bright Pro cluster in two.
 - **Preserved:**
   - Pro in CHL runs too (`pro_in_chl_runs`), with `info.pro.lower_bound` where the trigger cuts the cluster.
