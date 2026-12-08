@@ -588,3 +588,15 @@ Live, 360 underway files against their current class files: 46 files change, 163
 Also tested, not adopted: `pro_min_size_below_syn` 0.05 and 0 (Pro scatter study, recommendation 2). Live held-out: 1-2 events change in 300 files (the Syn-sized-part rule already keeps split Pro clusters). Preserved (302 runs): at 0.05 3 runs change by 1-5 events; at 0, 13 runs change both ways (AR61B C10N04 and HB1907 C11N06 better; EN688 C05N24 at 4.8 m gains 94 false Pro, EN655 C10N16 at 1.4 m loses 113 Euks). Summer near-surface (Jun-Sep, 20 m or less, 67 runs): median Pro classifier/hand 1.07 at 0.10 and 0. Kept at 0.10.
 
 Classifier tag assign_class_v2 2026-12-08c (assign_class_discrete unchanged: the rule is off there).
+
+## Step 29 results (8 Dec 2026)
+
+**Pro size spread judged from the side away from the trigger** (`pro_sd_one_sided`, size only; assign_class_v2, live and preserved; Pro scatter study, recommendation 3). Where a component's mode lies within `pro_sd_trunc_win` (0.4) of the SSC edge, the trigger cuts its lower side and its robust size SD comes out too small, so a broad group passes `pro_max_sd_size`. The size spread is now also taken from the events above the mode (1.4826 x their median distance from it), and the larger of the two is used, so the test only tightens.
+
+- Live held-out (300 files): one changes, HRS2609 19Aug2(5) Pro(8), 579 false Pro removed (old classes 0), agreement 0.900 to 0.969.
+- Preserved (302 CHL and pro runs): SG2105 C02N14 Pro 1,354 to 356, C13N22 165 to 0, TN368 C16N14 949 to 0 (hand 0 in all three); AR39B C13N11 32,300 to 31,460 (hand 31,372). No other run changes.
+- Worst-truncated runs from the scatter study (AR92 17Aug Pro(3) x16, HRS2609 15Aug Pro(7) x10 and Pro(11), AR39B C14N07, EN627 C17N08): no change.
+
+Also tested, not adopted: the same for chl (`pro_sd_one_sided_dims` = [1 2]). AR82A 09Apr Pro(1) lost 436 Pro (265 old-class Pro): the trigger-cut bottom slice of the Pro cluster got a component of its own, and its upper side is the cluster's tail, so its one-sided chl SD rose from 0.33 to 0.47, over `pro_max_sd_BL3`. EN649 C21N05 gained 513 false Pro: a broad candidate rejected for its size spread was named Euk instead, and the wrapper's Euk-component Pro step took it. Figures: output/examples/ar82a_09apr_pro1_onesided.png, en649_c21n05_onesided.png, hrs2609_15aug_pro11_onesided.png.
+
+Classifier tags assign_class_v2 and assign_class_discrete 2026-12-08d.

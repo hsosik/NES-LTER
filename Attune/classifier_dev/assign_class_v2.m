@@ -286,6 +286,40 @@ for cc = 1:best.NumComponents
     in_c = comp == cc & ~wx;
     if sum(in_c) >= 20, sdB(cc) = 1.4826 * mad(X(in_c, 2), 1); sdS(cc) = 1.4826 * mad(X(in_c, 1), 1); end
 end
+% ... judged from the side away from the trigger where a component sits near it (Dec
+% 2026, Pro scatter study): the trigger cuts the lower side, so the robust SD comes out
+% too small and a broad group passes the compactness tests. Within pro_sd_trunc_win of
+% the SSC or chl edge (lower limit), the spread is taken from the events above the
+% component's mode (half-normal: 1.4826 x their median distance from it), and the larger
+% of the two is used, so this only tightens the tests. Size only (pro_sd_one_sided_dims):
+% false Pro removed in HRS2609 19Aug2(5) Pro(8) (579, old-class 0), preserved SG2105
+% C02N14 and C13N22 and TN368 C16N14 (998, 165, 949; hand 0), no other run changes.
+% One-sided chl also rejected a Pro cluster's trigger-cut bottom slice (AR82A 09Apr
+% Pro(1): 436 Pro, its upper side being the cluster's tail) and renamed a broad
+% rejected candidate Euk, which the preserved wrapper then took as Pro (EN649 C21N05)
+info.sd_trunc = zeros(0, 3);
+if sig.pro_sd_one_sided
+    lo = [finfo.floor.SSC + 0.1, -Inf];
+    if isfield(edge, 'SSC'), lo(1) = max(lo(1), edge.SSC); end
+    if isfield(edge, 'BL3'), lo(2) = edge.BL3; end
+    for cc = 1:best.NumComponents
+        in_c = comp == cc & ~wx;
+        if sum(in_c) < 20, continue, end
+        for j = sig.pro_sd_one_sided_dims
+            x = X(in_c, j);
+            [f, g] = ksdensity(x, 'NumPoints', 200); [~, ip] = max(f); md = g(ip);
+            if md - lo(j) >= sig.pro_sd_trunc_win, continue, end
+            up = x(x >= md);
+            if numel(up) < 10, continue, end
+            su = 1.4826 * median(up - md);
+            if j == 1
+                info.sd_trunc(end + 1, :) = [cc j su - sdS(cc)]; sdS(cc) = max(sdS(cc), su);
+            else
+                info.sd_trunc(end + 1, :) = [cc j su - sdB(cc)]; sdB(cc) = max(sdB(cc), su);
+            end
+        end
+    end
+end
 % name components from their means
 mu = name_components(best, finfo, sig, pe_min, pro_measured, sdB);
 mu.sd_BL3 = sdB(:);

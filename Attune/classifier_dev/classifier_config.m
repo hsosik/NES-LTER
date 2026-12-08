@@ -251,6 +251,9 @@ cfg.sig.pro_chlSSC_edge_start = 0.2; %... that limit holds for components within
 cfg.sig.pro_chlSSC_edge_slope = 0.5; %... by this per log10 unit of height above (edge + start) ...
 cfg.sig.pro_max_chlSSC_below_syn_far = 1.3; %... up to this (AR79 10Nov Pro(14): real Pro 1.03 below Syn, 0.55 above the edge; AR95 19Oct AltPro(30) false group 1.13 below, 0.20 above)
 cfg.sig.pro_max_sd_size = 0.45;     %Pro component size spread (robust SD of its narrow-pulse events) no more than this (real Pro 0.10-0.38; EN727 C19N13 false column ~0.5)
+cfg.sig.pro_sd_one_sided = true;      %component spreads near the SSC or chl edge also taken from the side away from it (larger of the two; Dec 2026)
+cfg.sig.pro_sd_trunc_win = 0.4;      %... for components whose mode is within this of the edge
+cfg.sig.pro_sd_one_sided_dims = 1;    %... in size only (1; 2 = chl): one-sided chl rejected the trigger-cut bottom slice of a Pro cluster (AR82A 09Apr Pro(1), 436 Pro)
 cfg.sig.pro_slice_size_tol = 0.25;  %a Pro candidate failing only the chl:scatter limit is still Pro if an accepted Pro component is within this in size and brighter in chl (the cluster's bottom slice at the chl trigger); also a Syn-sized candidate (within pro_min_size_below_syn of Syn, no larger) next to an accepted Pro component
 
 cfg.seed = 1;                %random seed for the GMM fits (assign_class_v2, assign_class_discrete)

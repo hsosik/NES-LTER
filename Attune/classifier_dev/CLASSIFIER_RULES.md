@@ -156,7 +156,7 @@ Euks whose PE-channel signal is raised by preservation. The live sample nearest 
 - **Component tests (Pro-setting files)**, against the file's Syn components:
   - Smaller than Syn by more than `pro_min_size_below_syn`, but by no more than `pro_max_size_below_syn`, and no larger than `pro_max_size_abs`.
   - chl:size below Syn, within a limit that grows with height above the chl trigger (`pro_max_chlSSC_below_syn` to `_far`).
-  - Compact in size (`pro_max_sd_size`).
+  - Compact in size (`pro_max_sd_size`). Where a component sits within `pro_sd_trunc_win` (0.4) of the SSC edge, its size spread is also taken from the events above its mode, and the larger is used (`pro_sd_one_sided`, size only).
   - A bottom slice, or a Syn-sized part, next to an accepted Pro component is kept as Pro.
   - With no Syn component, the fixed `pro_max_SSC` applies.
 - **Event rules:**
