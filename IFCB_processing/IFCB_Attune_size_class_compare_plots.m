@@ -20,8 +20,8 @@ plotEachSample = 1;
 attunebase = '\\sosiknas1\Lab_data\Attune\cruise_data\';
 for count = 1:length(clist)
     %cruiseStr = clist{count}; 
-    f = dir([p '*' clist{count} '_IFCB_Attune_merge_sum.mat']);
-    fout = regexprep(f.name, '_IFCB_Attune_merge_sum.mat', '');
+    f = dir([p '*' clist{count} '_IFCB_Attune_merge_sum_v2.mat']);
+    fout = regexprep(f.name, '_IFCB_Attune_merge_sum_v2.mat', '');
     if ~exist(outdir, 'dir')
         mkdir(outdir)
     end
@@ -66,7 +66,7 @@ for count = 1:length(clist)
     end
     ylabel(tl, 'Concentration, ml^{-1}')
     %xlabel(tl, 'IFCB, ml^{-1}')
-    title(tl, regexprep(f.name, '_IFCB_Attune_merge_sum.mat', ''),'interpreter', 'none')
+    title(tl, regexprep(f.name, '_IFCB_Attune_merge_sum_v2.mat', ''),'interpreter', 'none')
     orient tall
     legend(tl.Children(end), 'IFCB', 'Attune', 'Location', 'northeast')
     print([outdir fout 'SizeRangeTimeSeries' datestr(now,'ddmmmyyyy') '.png'], '-dpng')
@@ -89,7 +89,7 @@ for count = 1:length(clist)
     diamCenters = mean([binedges(1:end-1); binedges(2:end)]);
     if plotEachSample
         attunebase2 = [attunebase fout '\bead_calibrated\class\'];
-        attunebase_out = [attunebase2 'sizeDistPlots\'];
+        attunebase_out = [attunebase2 'sizeDistPlots_v2\'];
         if ~exist(attunebase_out, 'dir')
             mkdir(attunebase_out)
         end

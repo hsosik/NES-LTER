@@ -204,6 +204,6 @@ for clistn = 1:length(clist)
 
     %class2use = ifcbL.class2use;
 
-    save([pout char(alist.name) '_IFCB_Attune_merge_sum'], 'attuneH*', 'attuneml*', 'ifcbH*', 'binedges')
+    save([pout char(alist.name) '_IFCB_Attune_merge_sum_v2'], 'attuneH*', 'attuneml*', 'ifcbH*', 'binedges')
 end
 end
