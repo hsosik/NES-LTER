@@ -15,6 +15,7 @@ function cfg = discrete_config()
 % Nov 2026, discrete-sample classifier development
 
 cfg = classifier_config();
+cfg.sig.greenloss.on = false;     %green-laser signal-loss rule (assign_class_v2 step 27) is live only: preserved runs have blue-only events of their own (not checked for this loss)
 % PE detected: above the preserved Euks' autofluorescence (Euk 95th percentile -1.42,
 % PE euk 5th -1.15); live -2.2
 cfg.sig.pe_min_PEchl = -1.3;      %fallback; assign_class_discrete sets it per file from the Euk mode:

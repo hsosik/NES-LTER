@@ -61,7 +61,40 @@ if sig.noblue_on && all(ismember({'GL2-A' 'BL2-A' 'BL3-A' 'SSC-W' 'BL3-W' 'GL2-W
         noblue = green_part(fcsdat) & ~mergedg;  % green parts left unpaired
         nogreen = blue_part(fcsdat);             % blue parts left unpaired (merged rows now carry green PE)
     end
+    % green-laser signal loss (step 27, Dec 2026): AR98A 7 Nov 2025 00:35-02:43 UTC
+    % (6Nov2025_alt_Pro(13) Sample(77)-(114)): many Syn lost every green-laser signal (GL1-GL4)
+    % but kept SSC, chl and PE under blue, unchanged from whole Syn. Up to 4,677 blue-only
+    % events per file (~40 normally, Syn + blue-only near the usual ~18,000), yet only 22-26
+    % pairs where any (not a delay split). Unhandled, most went to Euk (class 1, up to +93%),
+    % some to Pro. A green-loss file has at least greenloss.min_n blue parts, they are
+    % greenloss.min_frac to max_frac of blue parts + green-PE Syn, split pairs are fewer than
+    % greenloss.max_pair_frac of the blue parts (EN661 split files: most blue parts paired)
+    % and, below, the blue parts sit where the Syn do in SSC and chl. Nothing changes here:
+    % the blue parts go through the fit and rules as before (leaving them out moved the
+    % mixture in AR104 files with ~150 of them: Euk +1,000, Pro -2,300); at the end those
+    % that are Syn on the blue-laser features become Syn (greenloss_syn), so no other event
+    % changes class
+    G = sig.greenloss;
+    if G.on
+        gs = rg > sig.split_min_GL2 & rg - rb > G.syn_min_GL2BL2;
+        nb = sum(bp); nsyn = sum(gs);
+        info.n_blue_only = nb;
+        info.greenloss = nb >= G.min_n && nb >= G.min_frac * (nb + nsyn) && nb <= G.max_frac * (nb + nsyn) && ...
+            info.n_split_pairs < G.max_pair_frac * nb;  % max_frac (AR98A up to 0.65): EN688 OTZ Euk(5), 9,474 blue-only Euks and 24 Syn
+        % ... and the blue parts as a whole sit where the green-PE Syn do in SSC and chl
+        % (median raw log10 within max_med_diff; AR98A SSC -0.02 to -0.07, chl +0.07 to +0.18;
+        % EN661 bead-check runs, whose blue parts are not Syn, SSC +0.8: left alone)
+        for ch = {'SSC-A' 'BL3-A'}
+            if info.greenloss && ismember(ch{1}, pn) && nsyn > 0
+                x = lc(fcsdat, ch{1}); info.greenloss = abs(median(x(bp)) - median(x(gs))) <= G.max_med_diff;
+            end
+        end
+        if info.greenloss, gl_cand = blue_part(fcsdat); end  % after any merge: the blue parts left
+    end
 end
+if ~isfield(info, 'greenloss'), info.greenloss = false; info.n_blue_only = NaN; end
+if ~info.greenloss, gl_cand = false(n, 1); end
+info.n_syn_greenloss = 0; info.greenloss_frac_syn = 0; greenloss_syn = false(n, 1);
 info.n_merged = sum(mergedg); info.n_unpaired_blue = sum(nogreen);
 [F, finfo] = attune_features(fcsdat, fcshdr, ref);
 n = height(F);
@@ -1569,8 +1602,21 @@ info.syn_ref = struct('PEchl', syn_PEchl, 'GL2GL3', syn_GL2GL3, 'BL3', syn_BL3, 
 % Syn spectral subtype and flags of unassigned events (class_labels, classifier review
 % step 2, Nov 2026): computed from the final classes, here and again in the preserved
 % wrapper after it changes classes. label_ref holds what class_labels needs per event
+% green-laser signal loss (step 27, see the top): blue parts that are Syn by the blue-laser
+% features (size, chl and PE:chl under blue each within greenloss.syn_sd robust SDs of the
+% file's other Syn) are Syn (class 2, Syn type 9: no green PE), whatever class they had;
+% the rest keep theirs (flag 8 where the split-Syn merge left them unpaired)
+% info.greenloss_frac_syn: their share of class 2 (Syn PE and type unknown for these)
+if info.greenloss && sum(class == 2 & ~gl_cand) >= sig.min_ref_n
+    G = sig.greenloss; s = class == 2 & ~gl_cand;
+    Z = [F.size F.BL3 F.BL2 - F.BL3];
+    zc = median(Z(s, :), 1); zs = max(1.4826 * mad(Z(s, :), 1, 1), G.min_sd);
+    greenloss_syn = gl_cand & all(abs(Z - zc) <= G.syn_sd * zs, 2);
+    class(greenloss_syn) = 2; nogreen(greenloss_syn) = false;
+    info.n_syn_greenloss = sum(greenloss_syn); info.greenloss_frac_syn = sum(greenloss_syn) / sum(class == 2);
+end
 L = struct();
-L.noblue = noblue; L.nogreen = nogreen; L.mergedg = mergedg;
+L.noblue = noblue; L.nogreen = nogreen; L.mergedg = mergedg; L.greenloss_syn = greenloss_syn;
 L.euk_below_gap = euk_below_gap; L.pile_cut = pile_cut; L.pro_eukrun_pile = pro_eukrun_pile; L.euk_chl_low = euk_chl_low;
 L.prolike = false(n, 1);
 if ~pro_measured
@@ -1581,6 +1627,7 @@ end
 % common for dim summer Syn, does not matter here)
 L.usable = ~satch('BL2') & ~satch('GL2') & ...
     F.BL2 > finfo.floor.BL2 + sig.syn_type_min_above_floor & F.GL2 > finfo.floor.GL2 + sig.syn_type_min_above_floor;
+L.usable(greenloss_syn) = false;  % no green PE: Syn type 9, left out of the type fit
 L.ex = F.BL2 - F.GL2;
 % type-A edge by brightness b (the dimmer of BL2 and GL2 above its floor)
 L.shortfall = max(0, sig.syn_typeA_min_above_floor - min(F.BL2 - finfo.floor.BL2, F.GL2 - finfo.floor.GL2));

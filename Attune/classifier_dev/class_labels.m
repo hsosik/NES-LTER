@@ -38,6 +38,7 @@ function [class, info] = class_labels(class, info, sig)
 %   (GL2:GL3 above syn_min_GL2GL3, PE no brighter than the file's Syn by more than
 %   noblue_syn_GL2_above), a separate Syn count (Syn total = class 2 + flag 7); 8 unpaired
 %   blue part, not counted; 9 other unpaired green parts, not counted.
+%   Green-loss Syn (label_ref.greenloss_syn, assign_class_v2 step 27) are class 2, type 9.
 % Flag 5 comes before flag 4 (review §2: small no-PE Euks cut for low chl got flag 4),
 % and flag 3 from the Pro-in-Euk-run pile no longer overwrites flags 1, 2 and 5.
 %
@@ -77,7 +78,8 @@ fl(u & fl == 0 & L.euk_below_gap) = 2;
 fl(u & fl == 0 & (L.pile_cut | L.pro_eukrun_pile)) = 3;
 fl(u & fl == 0 & L.euk_chl_low) = 5;
 fl(u & fl == 0 & L.prolike) = 4;
-if any(class == 2), gl2s = median(L.GL2(class == 2)); else, gl2s = Inf; end
+syn_g = class == 2; if isfield(L, 'greenloss_syn'), syn_g = syn_g & ~L.greenloss_syn; end  % green-loss Syn have no green PE
+if any(syn_g), gl2s = median(L.GL2(syn_g)); else, gl2s = Inf; end
 syn_noblue = L.noblue & L.GL2GL3 > sig.syn_min_GL2GL3 & L.GL2 < gl2s + sig.noblue_syn_GL2_above;
 fl(L.mergedg) = 6; fl(L.noblue) = 9; fl(syn_noblue) = 7; fl(L.nogreen) = 8;
 info.flag = fl;

@@ -26,6 +26,7 @@ References are per file: the Syn reference (centre of the checked Syn), the Euks
 ## Order in `assign_class_v2`
 
 1. **Split Syn (laser dropout):** where a file has at least `dropout_min_split` pairs, blue and green parts of one Syn recorded as two events are merged (flags 6–9).
+   - **Green-laser signal loss** (`greenloss`, step 27, live only): where a file has at least `greenloss.min_n` (100) blue parts (bright PE under blue, Syn-like BL2:BL3, GL2 far below BL2), they are `greenloss.min_frac` (0.5%) to `greenloss.max_frac` (80%) of blue parts plus green-PE Syn, split pairs are fewer than `greenloss.max_pair_frac` (20%) of them, and their median SSC and chl are within `greenloss.max_med_diff` (0.3 log10) of the green-PE Syn's, the blue parts go through the fit and rules as usual, and at the end those within `greenloss.syn_sd` (3) robust SDs of the file's other Syn in size, chl and BL2:BL3 become Syn (class 2, type 9), whatever class they had. No other event changes (leaving the blue parts out of the fit moved the mixture in AR104 files). The others keep their class (flag 8 where the merge left them unpaired). AR98A 7 Nov 2025: Syn kept SSC, chl and blue PE but lost every green-laser signal, up to 4,677 per file with only 0–26 pairs; AR104 23 Oct 2026, up to 1,306 per file. The loss is size-dependent (about 29% of Syn-sized events, ~5% of small cryptos, none of the large cells, whose GL1 sizes are intact), so only Syn are recovered; the few small cryptos that lost green PE stay where the rules put them (usually Euk without PE).
 2. **Pigment present** (`has_chl`): chl clear of its trigger edge, or PE clearly present. Split parts and the capped trigger-noise pile are left out of every rule.
 3. **Gaussian mixture** on pigmented events in [size, BL3, PE:chl, GL2:GL3], K by BIC (`gmm_K` 3–9, seed `cfg.seed`).
 4. **Components named** from their means:
@@ -72,7 +73,7 @@ Events with no class. Some carry a flag (below).
 
 ### 2 Syn
 
-- **Routes:** Syn components; the catch-all.
+- **Routes:** Syn components; the catch-all; green-loss Syn (step 27: blue-only Syn in a green-laser signal-loss file, after the final rule check, judged on the blue-laser features only).
 - **Rules (Syn check):**
   - Pigment present.
   - Inside the Syn window centred on the file's Syn:
@@ -84,7 +85,7 @@ Events with no class. Some carry a flag (below).
   - Not both larger than the Syn-on-particle size cut and below the Syn chl-size trend. Catch-all Syn must also be no larger than that size cut.
 - **Syn reference:** from checked Syn no larger than `syn_ref_max_size`. It is taken again after the PE-euk, Syn-on-particle and large-Syn moves, for the catch-all and the final check. With no Syn, the `syn_*_default` values are used.
 - **Type:** A–D (below).
-- **Tables:** Syn columns. The live Syn total = class 2 + flag 7.
+- **Tables:** Syn columns. The live Syn total = class 2 + flag 7. Green-loss Syn are in class 2 (`class_meta.greenloss_frac_syn` gives their share; their PE and type are unknown).
 - **Preserved PE runs:** the wrapper unassigns a faint group at the PE trigger below the Syn (`pe_syn_trim`) and catch-all Syn with chl:size below `pe_catchall_syn_min_chlSSC`.
   - **Catch-all junk group** (`pe_catchall_group`, step 25): three groups are fitted to the catch-all Syn plus up to 4,000 main-rule Syn in [BL3 minus the Syn chl-size trend, GL2:GL3], both relative to the main-rule Syn. The lowest-chl group's catch-all events are unassigned when its centre is at least 0.6 below in chl and 0.12 above in GL2:GL3, at least 80% of it is catch-all, and at least 40% has chl area/height below the main-rule Syn 5th percentile (the top of the low-chl particle cloud). A group between it and the main Syn goes too if it is at most 0.3 below, 0.15 above in GL2:GL3, 80% catch-all and 40% poor shape. Main-rule Syn stay. Dim real Syn below the main-rule Syn keep a Syn-like spectrum and pulse shape and are not cut.
 
@@ -255,7 +256,7 @@ The first that applies, in this order: 1, 2, 3, 5, 4. Split-Syn parts (6–9) al
 - **PE detected:** PE:chl above the run's Euk autofluorescence mode + `euk_af_above_mode` (fallback `pe_min_PEchl` −1.3); `peeuk_min_GL2` 0.35.
 - **Detritus cut:** `detritus_max_chlSSC` 0.6 for every class but Pro (Pro 0.04, as live).
 - **Euk chl:size cut:** applied by the wrapper after its Pro steps (`euk_chl_in_v2` false), without the pile gate.
-- **Off in preserved runs:** Pro in Euk runs and class 10.
+- **Off in preserved runs:** Pro in Euk runs, class 10 and the green-laser signal-loss step (`greenloss.on`).
 - **Syn defaults** and Syn-type positions shifted for preservation.
 - **Wrapper's Syn size:** v2's Syn reference (`info.rule_ref.syn_size`); its steps that use the run's Syn need `wrapper_min_syn_n` (20) Syn.
 - **Euk with Syn needs detected PE** (`euksyn_need_pe`).
