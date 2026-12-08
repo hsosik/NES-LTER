@@ -12,6 +12,7 @@ narrative history; Part 2 is a per-cruise reference table; Part 3 lists every *D
   - `Sosik_lab_Attune_documents\Attune_Log_4_14_2021_backup_Nov2025.docx` (Apr 2021 – Nov 2025)
 - Thermo Fisher service reports in `\\sosiknas1\lab_data\Attune\Service reports\`.
 - From each cruise's `bead_calibrated\` folder: `FCSfileinfo.mat` (triggers and sample voltages) and `beadstat.mat` (bead runs).
+- FCS file headers (TEXT segment), e.g. `#WIDTHTHRESHOLD` (pulse-width threshold), scanned for every cruise in Dec 2026. `fca_readfcs` does not return this keyword.
 - In the repository: the processing wrappers, `classifier_dev/README.md`, `classifier_dev/pt_transfer/CALIBRATION_SUMMARY.md`, and the git history.
 
 **Gaps.**
@@ -43,7 +44,7 @@ Compiled Nov 2026.
 - Sample voltages, from the FCS headers (set by Alexi on 30 Jan 2018): FSC 160, SSC 260, BL1 280, BL2 320, BL3 300, GL1 (PE) 300, GL2 400, GL3 320, GL4 400.
   - EN617: GL1 (PE) → 340 (Syn were clipped at the threshold) and BL3 → 340. AR31A kept these.
   - The performance-test (PT) and bead-settings runs used other voltages (e.g. SSC about 380).
-- Pulse-width threshold: 1 until AR31A, then 0.1. This improved size resolution.
+- Pulse-width threshold: 1 until AR31A, then 0.1. This improved size resolution. In the FCS header it is `#WIDTHTHRESHOLD`, stored ×1000 (1000, then 100). It was set to 5.1 by mistake on AR92–AR98A Pro runs (section 6).
 - Intake mesh: 80 µm on EN608, then 150 µm.
 
 **Era B: OD2 removed from SSC (Feb – May 2019)**
@@ -107,6 +108,11 @@ Compiled Nov 2026.
 - **Other voltage changes:**
   - EN655, 26 Jul 2020: BL2 and GL2 360 → 380.
   - EN688 alternating template: GL2 400.
+- **SSC noise floor and trigger positions** (Dec 2026 scatter study; scripts `classifier_dev/pro_scatter_*.m` and `bac_scatter_*.m`):
+  - With no scatter pulse, SSC-H reads 0 or under 100 raw at 220 V, and exactly 0 at 260 V (2026 settings evaluation bead runs). So the floor is ≤100 raw and does not scale with SSC hv.
+  - SSC trigger positions in 1 µm bead units: live 220 V / 300 is −2.26; live 220 V / 100 (AR78, AR79) is −2.73, at the noise floor, where 38% of background events have short pulses; preserved Pro 260 V / 900 is −2.39; SYBR 260 V / 100 is −3.33.
+  - Pro medians sit 0.6–0.8 log above their SSC trigger, with under 1% lost in most runs. Losses over 5% occur only in a few summer dawn and preserved runs. Bacteria sit about 1.3 log above the SYBR-run trigger, with none lost.
+  - The cleanest Pro setting is 260 V with an SSC trigger of 400–600, rather than 220 V / 100.
 
 ### 3. Beads
 
@@ -219,12 +225,25 @@ See `classifier_dev/README.md`.
 - **Optics:**
   - EN627 scatter degraded.
   - AR70B blue laser misaligned.
+  - AR98A green-laser signal loss, 7 Nov 2025 00:35–02:43 UTC (6Nov2025_alt_Pro(13) Sample(77)–(114), found Dec 2026):
+    - Many Syn lost their green-excited PE (GL2) but kept blue-excited PE (BL2): up to 4,677 such events per file, against ~40 normally. Syn counts fell from about 18,000 to as low as 12,400 per file.
+    - Unlike EN661, they are not delay-split pairs. Only Sample(92), (95) and (103) reach the 20-pair merge limit.
+    - `assign_class_v2` puts most of these Syn into class 1 (Euk without PE), raising Euk up to 93% above normal. In the three merged files they are left unassigned. So Syn are undercounted for these 2 h. Not yet fixed in the classifier.
 - **Particle-associated signals:** EN661 has a laser-delay split of Syn into blue- and green-only events (LASER2DELAY 305).
 - **Fluidics and underway supply:**
   - air in the underway line: AR29, AR34B, AE2426
   - sheath ran out: TN368, EN668, AR61B, HRS2303, EN720
   - syringe leak: AR78
   - underway plumbing changed to bypass the debubbler on AR95 (19 Oct 2025)
+- **Pulse width** (from the FCS headers, Dec 2026):
+  - **Setting error, AR92 to AR98A (Aug – Nov 2025).** `#WIDTHTHRESHOLD` was 5100 (5.1) instead of 100 (0.1). It should never have been set that way, and it went unnoticed until Dec 2026. Affected files:
+    - AR92: all Pro runs and nearly all Sample runs.
+    - AR95: all Pro runs, the Sample runs of 22–23 Oct, and 90 Euk runs of 21 Oct.
+    - AR96: all Pro runs.
+    - AR98A: all Pro runs and 276 of 803 Sample runs (31 Oct – 7 Nov).
+    - Other Euk runs and all bead runs on those cruises were at 0.1. AR99 (Jan 2026) onward is back at 0.1.
+  - In the affected files, every -W channel reads 0 below about 5,000 raw, and brighter pulses get only the time above 5,100. -H and -A are unaffected, so width-based tests are invalid there and A/H should be used instead.
+  - **Zero widths at 0.1, EN661, EN668 and AR61B (2021).** 11–70% of events have zero width although the threshold was normal. The cause is unknown. It may be the beta FPGA pulse-width limit installed in Apr 2021 (section 4).
 
 ### 7. Conflicts between sources
 
@@ -294,10 +313,10 @@ See `classifier_dev/README.md`.
 | AR87A | 2025-03-28 – 04-08 | D | 280/220/220 · 340 (Pro 390) · 380 | BL3 500 OR GL2 2000/1000; Pro SSC 300 AND BL3 200 | 3,502 | FCB, 19 | First after flow-cell replacement (Feb 2025); file names "ARA" 3–6 Apr; 3Apr(2) 111 extra Pro-setting samples |
 | AR87B | 2025-04-10 – 04-20 | D | 280/220/220 · 340 (Pro 390) · 380 | BL3 500 OR GL2 1000/2000; Pro SSC 300 AND BL3 200 | 3,239 | FCB, 41 | |
 | AR88 | 2025-04-24 – 04-29 | D | 280/220/220 · 340 · 380 | BL3 500 OR GL2 2000 | 0 | FCB, 11 | Software closed itself 28 Apr |
-| AR92 | 2025-08-14 – 08-19 | D | 280/220/220 · 340 (Pro 400) · 380 | BL3 500 OR GL2 500; Pro SSC 300 AND BL3 200 | 1,094 | FCB, 9 | Dead clock battery; Pro runs 150 µl |
-| AR95 | 2025-10-18 – 10-23 | D | 280/220/220 · 340 (Pro 400) · 380 | BL3 500 OR GL2 500; Pro SSC 300 AND BL3 200 | 1,647 | FCB, 8 | Underway plumbing changed 19 Oct (debubbler bypassed); AltPro(28–31) all on Pro settings |
-| AR96 | 2025-10-24 – 10-26 | D | 280/220/220 · 340 (Pro 400) · 380 | BL3 500 OR GL2 500; Pro SSC 300 AND BL3 200 | 736 | FCB, 2 | Student cruise |
-| AR98A | 2025-10-30 – 11-09 | D | 280/220/220 · 340 (Pro 400) · 380 | BL3 500 OR GL2 2000; Pro SSC 500/400 AND BL3 400/300 | 3,306 | FCB, 13 | Three sensitivity levels; 31Oct(3) no alternation, 6Nov(13) all Pro; memory corruption 4 Nov |
+| AR92 | 2025-08-14 – 08-19 | D | 280/220/220 · 340 (Pro 400) · 380 | BL3 500 OR GL2 500; Pro SSC 300 AND BL3 200 | 1,094 | FCB, 9 | Dead clock battery; Pro runs 150 µl; pulse-width threshold 5.1 by mistake on Pro and nearly all Sample runs (widths unusable) |
+| AR95 | 2025-10-18 – 10-23 | D | 280/220/220 · 340 (Pro 400) · 380 | BL3 500 OR GL2 500; Pro SSC 300 AND BL3 200 | 1,647 | FCB, 8 | Underway plumbing changed 19 Oct (debubbler bypassed); AltPro(28–31) all on Pro settings; pulse-width threshold 5.1 by mistake on Pro runs, 22–23 Oct Sample runs and 90 Euk runs of 21 Oct |
+| AR96 | 2025-10-24 – 10-26 | D | 280/220/220 · 340 (Pro 400) · 380 | BL3 500 OR GL2 500; Pro SSC 300 AND BL3 200 | 736 | FCB, 2 | Student cruise; pulse-width threshold 5.1 by mistake on Pro runs |
+| AR98A | 2025-10-30 – 11-09 | D | 280/220/220 · 340 (Pro 400) · 380 | BL3 500 OR GL2 2000; Pro SSC 500/400 AND BL3 400/300 | 3,306 | FCB, 13 | Three sensitivity levels; 31Oct(3) no alternation, 6Nov(13) all Pro; memory corruption 4 Nov; pulse-width threshold 5.1 by mistake on Pro runs and 276 Sample runs; green-laser signal loss 7 Nov 00:35–02:43 UTC (Syn undercounted, partly classed as Euk) |
 | AR99 | 2026-01-12 – 01-18 | D | 280/220/220 · 340 · 380 | BL3 500 OR GL2 2000 | 0 | FCB, 17 | No lab log after Nov 2025 |
 | HRS2601 | 2026-04-22 – 04-27 | D | 280/220/220 · 340 · 380 | BL3 500 OR GL2 2000 | 0 | FCB, 10 | After Feb 2026 preventive maintenance |
 | HRS2609 | 2026-08-14 – 08-19 | D | 280/220/220 · 340 (Pro 370–420) · 380 | BL3 500 OR GL2 500; Pro SSC 300 AND BL3 200 | 1,988 | FCB, 6 | After sheath pump replacement (Jul 2026); FCS names lack leading NESLTER |
