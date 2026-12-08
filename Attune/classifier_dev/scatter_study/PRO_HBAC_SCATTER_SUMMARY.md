@@ -202,6 +202,7 @@ The first version measured the noise floor only in 220 V bead runs and applied i
         - **In the 35 files below the 20-pair limit,** most blue-only Syn go to class 1 (Euk without PE): 64–86% of them in Sample(90) and (96). About 3.5% go to Pro and the rest to unassigned. Euk (class 1) counts rise up to 93% above the ~4,500 baseline, with 12 files more than 25% high.
         - **In the 3 merged files** (Sample(92), (95) and (103)), the blue-only events are flagged as unpaired blue parts and left unassigned (2,591, 3,167 and 4,651). So Syn are 15–27% low there but Euk are not inflated.
         - Either way, Syn are undercounted for about 2 h, and in most files the loss turns into false Euk.
+        - **Fixed in step 27** (`fef3b94`, 8 Dec 2026; `cfg.sig.greenloss`): in files where the detector fires, blue-only Syn are counted as Syn (Syn type 9). AR98A Syn are back to 16.8–20.1k per file and Euk to 4.1–5.6k. The same check found a second episode on AR104 (23–24 Oct 2026). AR98A and AR104 need reclassifying through `process_cruise` to pick it up.
     - **Not explained by this:** EN661, EN668 and AR61B have threshold 100, yet 11–70% zero SSC-W and BL3-W. These are the 2021 cruises with laser-delay and flow problems (EN661 is the split-Syn episode). That is a different cause, not followed up here.
 
 ## Bacteria scatter in SYBR runs (added 7 Dec 2026)
