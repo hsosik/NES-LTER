@@ -1101,6 +1101,78 @@ if any(pe3)
                 end
             end
         end
+        % two-dimensional crypto split (crypto_2d, classifier step 30, Dec 2026). Low-PE and
+        % high-PE cryptos often lie on a diagonal in [BL2:BL3, PE]: the high-PE group runs up and
+        % to the right, so on PE alone its lower tail overlaps the low-PE group and the PE split
+        % is rejected (EN617 preserved C05N06: separation 3.5 but gap 0.89; C01N01 gap 0.52), and
+        % on BL2:GL3 the two lie side by side, so the red cut runs through the low-PE group.
+        % (1) Fallback: where no PE split was accepted, two groups are fitted to all usable
+        % cryptos in [BL2:BL3, PE] (crypto_split2d); if the density along the line joining
+        % their medians dips to max_gap or less, a straight line at the dip splits them:
+        % the lower-PE side is 3, the other 4 (guards below).
+        % (2) Boundary: each crypto with a usable BL2 goes to the nearer of the class-3 and
+        % class-4 medians in [BL2:BL3, PE] (each axis scaled by the pooled robust SD of the two
+        % groups) when it is closer to the other class's median by the factor boundary_r.
+        % BL2:BL3 (PE:chl under the blue laser) beat BL2:GL3 and PE:size in every test; a
+        % general 2D fit replacing the split, or a heavier weight on the spectral axis, did worse.
+        % 345 preserved hold-out runs: +263 events agreeing with the hand gates (32 runs better,
+        % 5 worse, worst -3); EN617 C05N06 506 -> 749, C01N01 72 -> 141. 360 live hold-out files:
+        % +535 against the old classes (94 better, 33 worse, worst -15)
+        info.crypto_split.split2d = false; info.crypto_split.gap2d = NaN; info.crypto_split.n_boundary = 0;
+        if isfield(sig, 'crypto_2d') && sig.crypto_2d.on
+            V2 = sig.crypto_2d; bb2 = F.BL2 - F.BL3;
+            % The split is a straight line across the line joining the two fitted groups'
+            % medians, at the density minimum between them: assigning by mixture membership
+            % let a tight group inside a wide one take a band in the middle (live AR61B
+            % 11Nov2021(7) Sample(39): the unsaturated events piled under the GL2 ceiling
+            % became "low-PE" between saturated events above and the real low-PE tail below).
+            % Guards: each side at least crypto_min_group_n events (live EN661 06Feb2021(6)
+            % Sample(10): a 3-event "low" group overrode the red cut); the low side's median
+            % PE not within crypto_split_sat_margin of the GL2 ceiling (AR61B Sample(39), AR95
+            % AltPro(26) Euk(21)); and not where the current classes already show a 2D gap
+            % (the red cut worked: EN661 Sample(10), EN727 25Jan2025(9) Sample(28))
+            % and the low side's median PE below crypto_min_PE_above_syn Syn equivalents (live AR95
+            % 21Oct2025 AltPro(26) Euk(21): one high-PE cloud at ~16 Syn, a few scattered events
+            % above it; the line put the whole cloud low-PE). current_guard is off: in EN617 the
+            % current classes show a gap too, with the red cut running through the low-PE group
+            info.crypto_split.reject2d = "";
+            if ~info.crypto_split.pe_split
+                fs = cr & okB & isfinite(dB) & isfinite(PEs);
+                if sum(fs) >= sig.crypto_split_min_n
+                    X2 = [bb2(fs) PEs(fs)];
+                    [lw, info.crypto_split.gap2d] = crypto_split2d(X2, sd + 11);
+                    c3 = class(fs) == 3;
+                    if info.crypto_split.gap2d > V2.max_gap
+                        info.crypto_split.reject2d = "gap";
+                    elseif min(sum(lw), sum(~lw)) < sig.crypto_min_group_n
+                        info.crypto_split.reject2d = "size";
+                    elseif median(X2(lw, 2)) >= sig.crypto_min_PE_above_syn
+                        info.crypto_split.reject2d = "lowPE";
+                    elseif any(fs & satG2) && median(X2(lw, 2)) >= min(F.GL2(satG2)) - median(F.GL2(sy)) - sig.crypto_split_sat_margin
+                        info.crypto_split.reject2d = "ceiling";
+                    elseif V2.current_guard && min(sum(c3), sum(~c3)) >= sig.crypto_min_group_n && ...
+                            proj_gap(X2, median(X2(c3, :), 1), median(X2(~c3, :), 1)) <= V2.max_gap
+                        info.crypto_split.reject2d = "current";
+                    else
+                        idx = find(fs); class(idx) = 4; class(idx(lw)) = 3; info.crypto_split.split2d = true;
+                    end
+                end
+            end
+            if V2.boundary_r > 0
+                okBL2 = ~satch('BL2') & F.BL2 > finfo.floor.BL2 + 1;
+                pe2 = F.GL2; k = satG2 & okBL2; pe2(k) = F.BL2(k) - median(F.BL2(sy) - F.GL2(sy));
+                u = cr & (class == 3 | class == 4) & okBL2 & isfinite(pe2) & isfinite(bb2);
+                i3 = u & class == 3; i4 = u & class == 4;
+                if sum(i3) >= 5 && sum(i4) >= 5
+                    rs = @(x) max(1.4826 * mad(x, 1), 0.02);
+                    ss = sqrt((rs(bb2(i3))^2 + rs(bb2(i4))^2) / 2); sp = sqrt((rs(pe2(i3))^2 + rs(pe2(i4))^2) / 2);
+                    m3 = [median(bb2(i3)) median(pe2(i3))]; m4 = [median(bb2(i4)) median(pe2(i4))];
+                    d3 = hypot((bb2 - m3(1)) / ss, (pe2 - m3(2)) / sp); d4 = hypot((bb2 - m4(1)) / ss, (pe2 - m4(2)) / sp);
+                    to3 = i4 & d3 < V2.boundary_r * d4; to4 = i3 & d4 < V2.boundary_r * d3;
+                    class(to3) = 3; class(to4) = 4; info.crypto_split.n_boundary = sum(to3 | to4);
+                end
+            end
+        end
     else
         % no Syn reference: low-PE (3) below crypto_min_PE_above_syn Syn equivalents, else high-PE (4)
         class(cr & PEs < sig.crypto_min_PE_above_syn) = 3;
@@ -1888,6 +1960,38 @@ fd = ksdensity(x, g, 'Bandwidth', bw);
 p1 = max(fd(g <= cen(1) + bw)); p2 = max(fd(g >= cen(2) - bw));
 v = min(fd(g >= cen(1) & g <= cen(2)));
 r = v / min(p1, p2);
+end
+
+function [low, gap] = crypto_split2d(X, seed)
+% Two-group fit for the 2D crypto split (classifier step 30). X: [BL2:BL3, PE] of the usable
+% cryptos. Gaussian mixture on the standardised values (10 starts) gives two group medians
+% (low = the group with the lower median PE); the split is a straight line across the line
+% joining them, at the density minimum between them (proj_gap). gap: 1 = no dip; Inf = no
+% fit or a group under 5 events. The random-number state is restored
+low = false(size(X, 1), 1); gap = Inf; st = rng;
+try
+    Z = (X - mean(X)) ./ max(std(X), 1e-6); rng(seed, 'twister');
+    g = fitgmdist(Z, 2, 'Replicates', 10, 'RegularizationValue', 1e-4, 'Options', statset('MaxIter', 500));
+    k = cluster(g, Z);
+    if min(sum(k == 1), sum(k == 2)) >= 5
+        lo = 1 + (median(X(k == 2, 2)) < median(X(k == 1, 2))); hi = 3 - lo;
+        [gap, cut, p] = proj_gap(X, median(X(k == lo, :), 1), median(X(k == hi, :), 1));
+        if isfinite(gap), low = p < cut; end
+    end
+catch
+end
+rng(st);
+end
+
+function [gap, cut, p] = proj_gap(X, m1, m2)
+% density dip between two group medians m1, m2 along the line joining them: events projected
+% on that line, kernel density (bandwidth 0.1 log10); gap = lowest density between the
+% projected medians over the lower of the two peaks, cut = its position (Inf / NaN if none)
+gap = Inf; cut = NaN; w = (m2 - m1) / max(norm(m2 - m1), eps); p = X * w'; c1 = m1 * w'; c2 = m2 * w';
+if c2 <= c1 || numel(p) < 10, return, end
+gg = linspace(c1 - 0.1, c2 + 0.1, 200); fd = ksdensity(p, gg, 'Bandwidth', 0.1);
+k = find(gg >= c1 & gg <= c2); [v, i] = min(fd(k)); cut = gg(k(i));
+gap = v / min(max(fd(gg <= c1 + 0.1)), max(fd(gg >= c2 - 0.1)));
 end
 
 function [rcut, valley, gap] = crypto_red_split(x, rcut, sig)

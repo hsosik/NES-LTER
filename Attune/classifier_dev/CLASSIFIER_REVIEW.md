@@ -600,3 +600,37 @@ Classifier tag assign_class_v2 2026-12-08c (assign_class_discrete unchanged: the
 Also tested, not adopted: the same for chl (`pro_sd_one_sided_dims` = [1 2]). AR82A 09Apr Pro(1) lost 436 Pro (265 old-class Pro): the trigger-cut bottom slice of the Pro cluster got a component of its own, and its upper side is the cluster's tail, so its one-sided chl SD rose from 0.33 to 0.47, over `pro_max_sd_BL3`. EN649 C21N05 gained 513 false Pro: a broad candidate rejected for its size spread was named Euk instead, and the wrapper's Euk-component Pro step took it. Figures: output/examples/ar82a_09apr_pro1_onesided.png, en649_c21n05_onesided.png, hrs2609_15aug_pro11_onesided.png.
 
 Classifier tags assign_class_v2 and assign_class_discrete 2026-12-08d.
+
+## Step 30 results (8 Dec 2026)
+
+**Two-dimensional crypto split** (`crypto_2d`; assign_class_v2, live and preserved). In several EN617 preserved runs the low-PE and high-PE cryptos are two clear clouds in [BL2:BL3, PE], but the current rule got them wrong:
+- C05N06: the PE split found the groups (separation 3.5) and was rejected on its density gap (0.89), because the high-PE group runs diagonally and its lower tail overlaps the low-PE group in PE.
+- C01N01: the gap was 0.52 against the 0.5 limit.
+- On BL2:GL3 the two groups lie side by side and the red cut ran through the low-PE group.
+
+Tests on the crypto features of the 345 preserved hold-out runs (142 with hand crypto: 5,831 low-PE, 6,027 high-PE events; the current rule agrees on 8,980):
+
+| Variant | Change in agreement |
+|---|---|
+| General two-group fit replacing the split, BL2:GL3 / BL2:BL3 | −486 / −257 (−7 / −141 with a separation test) |
+| Same, pile values left out, 1–3 groups by BIC | −287 to −526 |
+| Better axis per run, chosen with the hand gates (ceiling) | +127 |
+| Axis with the deeper gap per run | +29 to +100 |
+| Fallback only where the PE split is rejected, BL2:BL3 | +187 |
+| Boundary reassignment only, BL2:BL3, r 0.5 | +111 (1 run worse) |
+| Fallback + boundary, BL2:BL3 | +239 |
+| Same with PE:size as the axis | −197 to +205 (fallback alone on PE:size −305) |
+
+A heavier weight on the spectral axis in the boundary step did no better than equal weights. BL2:BL3 beat BL2:GL3 and PE:size in every comparison.
+
+The first version assigned the fallback's events by mixture membership. On the 360 live hold-out files it lost 673 events against the old classes, all from the fallback (−1,037; boundary step +364). It failed in two ways:
+- A tight group inside a wide one took a band in the middle: the unsaturated events piled under the GL2 ceiling (AR61B 11Nov2021(7) Sample(39), −219), or one high-PE cloud (AR95 21Oct2025 AltPro(26) Euk(21), −492).
+- A 3-event "low" group overrode a correct red cut (EN661 06Feb2021(6) Sample(10), −122; EN727 25Jan2025(9) Sample(28), −104).
+
+The fallback now cuts by a straight line at the density minimum between the two fitted centres. It is not used when either side has fewer than 15 events, when the low side's median PE is 1 log10 or more above Syn, or when the low side is at the GL2 ceiling. A guard against overriding current classes that already show a 2D gap blocked EN617 C05N06 and C01N01, and is off (`current_guard`).
+
+Results:
+- **Preserved,** 142 hold-out runs with hand crypto: +263 events (32 runs better, 5 worse, worst −3). The fallback is used in 46 hold-out runs. EN655 C16N11 +185 (hand 209 low / 12 high). EN617 C05N06 506 to 749, C01N01 72 to 141, C13N13 +14, C05N02 unchanged (too few usable events). EN644 C07N09(1) PE (no hand crypto gates): the low-PE tail beyond the red cut joins the low-PE group (227 to 253 low-PE).
+- **Live,** 360 hold-out files against the old classes: 144 files change (1,202 events), net +535 (94 files better, 33 worse, worst −15, AR43 11Mar2020a Sample(112)). The fallback is used in 90 files (net +155); the boundary step alone, in other files, gives +380. Class 3 total 9,076 to 10,079.
+
+Classifier tags assign_class_v2 and assign_class_discrete 2026-12-08e.
