@@ -122,16 +122,20 @@ Compiled Nov 2026.
   - EN608–AR31A and EN627 have no FCB runs. Their bead references are transferred from the PT runs to FCB units (`pt_transfer/make_perf_beadstat`; `meta.source` "PT performance test transfer"). Validated against paired runs: residual 0.005–0.012 log.
 - **FCB bead mix (0.5, 1 and 6 µm), made Feb–Mar 2019 and run routinely from AR34B (Apr 2019).**
   - Recipe in `\\sosiknas1\Lab_data\Attune\chemicals and reagents\FCB bead mix recipe.docx`.
-  - New working mixes were made in Jun 2019, on 3 Aug 2022 (extra 1 µm) and on 11 Dec 2024 (less 0.5 µm).
-  - The Dec 2024 mix was a new dilution of the same stock bottles; the logs don't say whether the earlier mixes used new lots.
+  - All FCB beads have come from the same manufacturer lots. Fresh working stocks were made in Jun 2019, on 3 Aug 2022 (extra 1 µm) and on 11 Dec 2024 (less 0.5 µm). None of these was a new bead lot.
 - **Bead tables:**
   - Three generations: `beadstat_2021`, then `beadstat_2026`, then `beadstat.mat` (Nov 2026).
   - `beadstat.mat` is now the only one read. It has one row per run, per-population QC, KDE peak positions, and review exclusions (`bead_review_decisions.csv`).
   - Everything is normalized to the 1 µm bead on the same channel at the sample's voltage.
 - **Bead peak doubling:**
   - Peak doubling or broadening at low signal began between AE2426 and EN727 (Nov 2024 – Jan 2025).
-  - The GL1 6/1 µm ratio dropped from 1.32 to 1.25 between 17 Dec 2024 and 14 Jan 2025. That was the instrument, not the bead mix.
+  - The GL1 6/1 µm ratio dropped from 1.32 to 1.25 between 17 Dec 2024 and 14 Jan 2025. That was the instrument, not the beads: the ratio was the same before and after the 11 Dec fresh stock.
   - The Feb 2025 flow-cell replacement tightened the peaks but did not restore the ratio.
+- **Fall 2024 shift in FCB−PT offsets** (BL3 −0.18, GL4 −0.11, GL2 −0.06 log10):
+  - The shift is on the performance-test (PT) side, within PT lot 7653.
+  - FCB beads normalized to their own voltage rose about +0.06 on every channel, a general instrument change. The PT reading rose more, and unevenly (BL3 +0.24, GL4 +0.17).
+  - It built from Sep 2024 and settled at the 11 Feb 2025 PT baseline and software update.
+  - Details: `classifier_dev/BEADSTATS_HANDOFF.md`, "Full performance-test record (Dec 2026)".
 
 ### 4. Service and optics events
 
@@ -159,7 +163,7 @@ The full dated list, with evidence from the bead ratios, is in the shared sessio
 | 21 Jun 2024 | Blue laser alignment adjusted; rotary valve head replaced | EN715 / EN720 |
 | 2–8 Jul 2024 | Interrogation assembly (flow cell) and tube lifter replaced; laser path optics adjusted; blocker bar and sled adjusted. **FSC 6/1 +0.16** | EN715 / EN720 |
 | Dec 2024 – Jan 2025 | Bead doubling at low signal. **GL1 6/1 −0.07, no service visit** | AE2426 / EN727 |
-| 11–14 Feb 2025 | Interrogation assembly (flow cell) and rotary valve replaced; PZT power adjusted; software 6.2.2 (FPGA 20.10.12.8); preventive maintenance with alignment checks on 14 Feb | EN727 / AR87A |
+| 11–14 Feb 2025 | Interrogation assembly (flow cell) and rotary valve replaced; PZT power adjusted; software 5.3 → 6.2.2 (FPGA 20.10.12.8) and new PT baseline on 11 Feb (the fall 2024 PT-reading drift settles here); preventive maintenance with alignment checks on 14 Feb | EN727 / AR87A |
 | 12 Feb 2026 | Preventive maintenance | AR99 / HRS2601 |
 | 13 Jul 2026 | Sheath diaphragm pump replaced | HRS2601 / HRS2609 |
 
