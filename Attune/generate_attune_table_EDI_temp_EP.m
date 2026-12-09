@@ -20,10 +20,13 @@ cruiseStr = Attunetablepath(50:end-17);
 
 
 AttuneTable = Attune.AttuneVolTable; 
-AttuneTable(AttuneTable.QC_flag == 0, :) = []; 
-% files marked exclude in the class review (Review_exclude, see apply_review_excludes)
+% Review_exclude (see apply_review_excludes): files excluded in the class review, and
+% flow-QC failures (QC_flag 0) unless the reviewer chose another status. Tables without it:
+% leave out the flow-QC failures
 if ismember('Review_exclude', AttuneTable.Properties.VariableNames)
     AttuneTable(AttuneTable.Review_exclude == 1, :) = [];
+else
+    AttuneTable(AttuneTable.QC_flag == 0, :) = []; 
 end
 
 Attune2EDI = table;

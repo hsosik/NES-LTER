@@ -235,8 +235,13 @@ bad = T.file(strcmp(T.status, 'exclude'));
 
 **Exclude is the final post-review flag.** `AttuneTable` keeps every row and has a
 `Review_exclude` column, set to 1 for files marked exclude. The EDI tables
-(`generate_attune_table_EDI_*`) leave those rows out. The other statuses and the notes
-are records only.
+(`generate_attune_table_EDI_*`) and `AttuneVolTable` leave those rows out. The other
+statuses and the notes are records only.
+
+**Flow QC failures are excluded by default.** A file that fails the flow QC (†) and has no
+review status counts as exclude: the page shows "exclude (default)" and `Review_exclude`
+is 1. Choosing any status (OK, problem, needs another look) overrides the default, and the
+file goes back into the tables. The default is not written to `review_decisions.csv`.
 
 - `generate_attune_table` (the table step) sets the column from `review_decisions.csv`.
 - Reviews usually come after the tables are built. After reviewing a cruise, update the

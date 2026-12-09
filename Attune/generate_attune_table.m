@@ -160,7 +160,7 @@ AttuneTable.QC_dataintegrity = Attune.FCSfileinfo.QC_dataintegrity;
 % final post-review flag (Nov 2026): 1 = marked exclude in the class review
 % (bead_calibrated\review_decisions.csv). Every row is kept here; the EDI tables leave
 % these out. After a later review, update with apply_review_excludes(cruise)
-AttuneTable.Review_exclude = review_exclude_column(AttuneTable.Filename, fullfile(classpath, '..', 'review_decisions.csv'));
+AttuneTable.Review_exclude = review_exclude_column(AttuneTable.Filename, fullfile(classpath, '..', 'review_decisions.csv'), AttuneTable.QC_flag);
 
 AttuneTable.Scatter_hv = Scatter_hv; 
 
@@ -184,7 +184,7 @@ else
         table_metadata = [table_metadata; {notes(1); notes(4); notes(5); ...
             'Crypto_lowPE/Crypto_highPE = classes 3/4; Euk_PE_shift = class 6 (Euks whose PE channels are raised by preservation; not in the Euk columns: Euk total = Euk_without_PE_leq20um + Euk_PE_shift for cells up to 20 um); Euk_with_Syn = class 5; Syn_on_particle = class 8 (not in Syn_count); Euk_like_low_chl = class 10 (low-chl Euk-like cells, identity uncertain; not in the Euk columns); Syn_clump = class 11 (Syn-type PE spectrum and PE:chl, several Syns'' worth of pigment, much larger than Syn; not in Syn_count); Syn type counts by class (Syn, Euk_with_Syn, Syn_on_particle, Syn_clump; type_ambiguous: the per-file mixture gives no type a posterior of 0.8); Syn_typeX_soft = class 2 Syn by summed mixture posteriors, ambiguous events shared out (NaN where the file had too few Syn and fixed windows were used); flags are class 0 events'; ...
             'Pro_count/biovolume/carbon NaN in files run without Pro settings; Pro_lower_bound_count = class 7 (Pro above the chl trigger) plus Pro-like events (flag 4) there, NaN in Pro-setting files; Pro_near_trigger_fraction = share of Pro within 0.1 log of the SSC or chl trigger edge (Pro-setting files)'; ...
-            'Review_exclude = 1: file marked exclude in the class review (review_decisions.csv); rows kept here, left out of the EDI tables'; ...
+            'Review_exclude = 1: file marked exclude in the class review (review_decisions.csv), or failed the flow QC (QC_flag 0) with no review status (default exclude); rows kept here, left out of the EDI tables'; ...
             'Unassigned_count = class 0 events (flagged events included); Unassigned_burst_ratio = unassigned per ml over the median of up to 10 files each side with the same Pro setting within 6 h (NaN with fewer than 4); Detritus_burst = 1 when that ratio is 3 or more: a burst of small detritus-like particles whose upper tail reaches the small Euks, so Euk counts may be too high (detritus_burst)'}];
     end
 end

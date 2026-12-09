@@ -46,8 +46,13 @@ fname = fname.name;
 %     else
 %         T.QC_flag = logical(T.QC_flag); 
 %     end
-    %now remove low quality files!
-    T = T(T.QC_flag == 1, :);
+    %now remove low quality files! With Review_exclude (class review, Dec 2026): what the review
+    %excludes, i.e. flow-QC failures unless a reviewer chose another status, and files marked exclude
+    if ismember('Review_exclude', T.Properties.VariableNames)
+        T = T(T.Review_exclude == 0, :);
+    else
+        T = T(T.QC_flag == 1, :);
+    end
     
     %Find columns with class counts
     Euk_count = T.Euk_without_PE_leq20um_count; 

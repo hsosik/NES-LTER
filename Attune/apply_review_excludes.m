@@ -40,7 +40,8 @@ for k = 1:size(tabs, 1)
     S = load(f);
     if ~isfield(S, tabs{k, 2}), warning('apply_review_excludes:var', '%s has no %s', f, tabs{k, 2}); continue, end
     T = S.(tabs{k, 2});
-    [ex, ndec] = review_exclude_column(T.Filename, decfile);
+    qc = []; if ismember('QC_flag', T.Properties.VariableNames), qc = T.QC_flag; end % flow-QC failures: default exclude
+    [ex, ndec] = review_exclude_column(T.Filename, decfile, qc);
     T.Review_exclude = ex;
     S.(tabs{k, 2}) = T;
     save(f, '-struct', 'S')

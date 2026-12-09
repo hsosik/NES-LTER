@@ -315,7 +315,7 @@ function dayTicks(g, X, h, top) {
   for (const i of V) { const d = F[i].time.slice(5, 10); if (d !== last) { last = d; const x = X(i); g.beginPath(); g.moveTo(x, top); g.lineTo(x, h - 14); g.stroke(); g.fillText(d, x + 2, h - 3); } }
 }
 function cursorAndFlags(g, X, h, top) {
-  for (const i of V) { const d = DEC[F[i].file]; if (d && ST[d.status]) { g.fillStyle = ST[d.status].col; g.fillRect(X(i) - 1, top - 7, 2, 5); } }
+  for (const i of V) { const d = effDec(F[i]); if (d && ST[d.status]) { g.fillStyle = ST[d.status].col; g.fillRect(X(i) - 1, top - 7, 2, 5); } }
   for (const i of V) if (F[i].unusual) { g.fillStyle = '#c0392b'; g.fillRect(X(i) - 1, top, 2, 6); }
   if (pos[cur] < 0) return;
   g.strokeStyle = '#1f6feb'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(cur), top); g.lineTo(X(cur), h - 14); g.stroke(); g.lineWidth = 1;
@@ -526,7 +526,7 @@ function list() {
   const u = V.map(i => [F[i], i]).filter(([f]) => f.unusual);
   const which = V.length < N ? ` ${$('prosel').selectedOptions[0].textContent.replace(/ only.*/, '')}` : '';
   let h = `<h3 style="margin:0 0 4px;font-size:13px">Unusual files: ${u.length} of ${V.length}${which}</h3><table><tr><th>#</th><th>file</th><th>time</th><th style="text-align:left">review</th><th style="text-align:left">why</th></tr>`;
-  for (const [f, i] of u) h += `<tr data-i="${i}" class="${i === cur ? 'cur' : ''}"><td>${i + 1}</td><td style="text-align:left">${f.file}</td><td>${f.time.replace('T', ' ')}</td><td style="text-align:left">${pill(DEC[f.file])}</td><td style="text-align:left">${f.why.map(r => counts(r) ? r.txt : `<span class="mut">${r.txt}</span>`).join('; ')}</td></tr>`;
+  for (const [f, i] of u) h += `<tr data-i="${i}" class="${i === cur ? 'cur' : ''}"><td>${i + 1}</td><td style="text-align:left">${f.file}</td><td>${f.time.replace('T', ' ')}</td><td style="text-align:left">${pill(effDec(f))}</td><td style="text-align:left">${f.why.map(r => counts(r) ? r.txt : `<span class="mut">${r.txt}</span>`).join('; ')}</td></tr>`;
   h += '</table>';
   // every file with a decision, in time order; decisions for files not in this build last
   const idx = Object.fromEntries(F.map((f, i) => [f.file, i]));
@@ -540,6 +540,8 @@ function list() {
     }
     h += '</table>';
   } else h += `<div class="mut">none yet; they are saved to <code>${esc(NP(DEC_PATH))}</code></div>`;
+  const nd = F.filter(f => { const e = effDec(f); return e && e.dflt; }).length;
+  if (nd) h += `<div class="mut" style="margin-top:4px">${nd} more file${nd === 1 ? '' : 's'} excluded by default (flow QC failed, no review status); choose a status to override</div>`;
   $('list').innerHTML = h;
 }
 $('list').addEventListener('click', e => { const tr = e.target.closest('tr[data-i]'); if (tr) go(+tr.dataset.i); });
@@ -568,7 +570,18 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 let DRV = (lsGet('nas_drive', 'Z') || 'Z').toUpperCase();
 const NP = s => String(s ?? '').replace(/^\\\\sosiknas1\\Lab_data\\/i, DRV + ':\\').replace(/^[A-Za-z]:\\(?=Attune\\)/, DRV + ':\\');
 const when = s => { const t = new Date(s); return s && !isNaN(t) ? t.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : esc(s); };
-const pill = d => d && ST[d.status] ? `<span class="pill" style="background:${ST[d.status].col}">${ST[d.status].label}</span>` + (d.note ? ' ✎' : '') : (d && d.note ? '✎ note' : '');
+const pill = d => d && ST[d.status] ? (d.dflt ? `<span class="pill" style="background:${ST[d.status].col};opacity:.6" title="flow QC failed and no review status yet: excluded unless a status is chosen">${ST[d.status].label} (default)</span>` : `<span class="pill" style="background:${ST[d.status].col}">${ST[d.status].label}</span>`) + (d.note ? ' ✎' : '') : (d && d.note ? '✎ note' : '');
+// default status: a file that failed the flow QC (SSC A/H median >= 1.5, std >= 2 or event
+// times backwards; flow_qc_flag 0, as FCSfileinfo QC_flag) is excluded unless the reviewer
+// chooses a status. The default is not written to the decisions file: review_exclude_column
+// applies the same rule to AttuneTable Review_exclude
+const dflt = f => f && f.flow_qc_flag === 0 ? 'exclude' : '';
+function effDec(f) {
+  const d = DEC[f.file];
+  if (d && ST[d.status]) return d;
+  const s = dflt(f);
+  return s ? { ...(d || { file: f.file, note: '' }), status: s, dflt: true } : d;
+}
 function mergeIn(rows) {
   // newest change per file wins; returns how many rows changed
   let n = 0;
@@ -774,15 +787,16 @@ $('stbtns').innerHTML = Object.entries(ST).map(([k, s]) => `<button data-s="${k}
 $('stbtns').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setStatus(b.dataset.s); });
 function review() {
   // review panel for the current file
-  const d = DEC[F[cur].file];
-  document.querySelectorAll('#stbtns button').forEach(b => { const on = d && d.status === b.dataset.s; b.classList.toggle('on', !!on); b.style.background = on ? ST[b.dataset.s].col : ''; });
+  const d = DEC[F[cur].file], e = effDec(F[cur]);
+  document.querySelectorAll('#stbtns button').forEach(b => { const on = e && e.status === b.dataset.s; b.classList.toggle('on', !!on); b.style.background = on ? ST[b.dataset.s].col : ''; });
   if (document.activeElement !== $('note')) $('note').value = (d && d.note) || '';
   $('revmeta').innerHTML = d && (d.status || d.note) ? `${esc(d.reviewer) || 'someone'}, ${when(d.saved)}` +
     (d.build && d.build !== BUILD ? ` <span class="old">— decided on an older build (${esc(d.build)}; this one ${esc(BUILD)})</span>` : '') : 'not reviewed';
+  if (e && e.dflt) $('revmeta').innerHTML += ' — <b>excluded by default</b>: flow QC failed; choose a status to override';
 }
 function badge() {
   const f = F[cur], n = f.why.filter(counts).length;
-  $('fbadge').innerHTML = (f.unusual ? `<span class="badge">${n} unusual</span>` : '<span class="badge ok">ok</span>') + ' ' + pill(DEC[f.file]);
+  $('fbadge').innerHTML = (f.unusual ? `<span class="badge">${n} unusual</span>` : '<span class="badge ok">ok</span>') + ' ' + pill(effDec(f));
 }
 function decisionsChanged() { review(); badge(); list(); drawStrips(); }
 
