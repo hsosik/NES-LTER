@@ -52,6 +52,7 @@ R.col0 = CS.class.colour(CS.class.code == 0, :); % unassigned
 R.syn_classes = CS.syn_classes;                  % Syn-bearing classes (Syn type views)
 R.rare_rad = 1;          % rare-class points: (2*rad+1)^2 pixel squares
 R.rare_outline = false;  % dark outline round rare-class points
+R.rare_pts_max = 150;    % a rare class with more events than this in a file: drawn as density, not points
 % Syn type views (R.type_views): Syn, Euk with Syn and Syn on particle coloured by type A/B/C/D
 % (in order of BL2-GL2; A = lowest PUB:PEB), untyped dark grey,
 % everything else light grey. B/C/D keep the colours of the former A/B/C

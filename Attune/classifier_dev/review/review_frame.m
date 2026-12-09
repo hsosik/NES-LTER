@@ -3,7 +3,8 @@ function nrow = review_frame(fcsdat, fcshdr, cls, info, old, outfile, R)
 % Write one review image for a sample: a grid of cytogram panels drawn straight into
 % pixels (no MATLAB figure), on the fixed axes of review_config. Abundant classes are
 % 2D-histogram density images, as are flagged events (class 0, by flag); rare classes
-% (low-PE/high-PE crypto, Euk with Syn, Syn on particle) are drawn as outlined points on top.
+% (crypto, Euk with Syn, Syn on particle, ...) are drawn as points on top, or as a strong
+% density layer when a file has more than R.rare_pts_max of them.
 %   default: one row, assign_class_v2 classes
 %   R.compare_rows true and old given: three rows, old classes / v2 classes / disagreements
 % Axes, labels and rule lines are not in the image: the viewer draws them over it.
@@ -73,8 +74,19 @@ for r = 1:nrow
                 for k = ab(o)
                     P = dens(P, ix, ok & c == k, R.cols(R.codes == k, :), .9);
                 end
-                for k = R.rare
-                    P = pts(P, ix, ok & c == k, R.cols(R.codes == k, :), R.rare_rad, R.rare_outline);
+                % rare classes on top, most numerous first so the rarest stay visible. A rare
+                % class with more than R.rare_pts_max events in the file is drawn as a strong
+                % density layer (one pixel per event), not squares, so it does not bury the
+                % abundant clusters beneath it
+                if isfield(R, 'rare_pts_max'), pmax = R.rare_pts_max; else, pmax = Inf; end
+                nr = arrayfun(@(k) sum(c == k), R.rare);
+                [~, o] = sort(nr, 'descend');
+                for k = R.rare(o)
+                    if nr(R.rare == k) > pmax
+                        P = dens(P, ix, ok & c == k, R.cols(R.codes == k, :), .95, .6);
+                    else
+                        P = pts(P, ix, ok & c == k, R.cols(R.codes == k, :), R.rare_rad, R.rare_outline);
+                    end
                 end
             case 'diff'
                 P = dens(P, ix, ok & ~(old == cls & old ~= 0), [.6 .6 .6], .35);
