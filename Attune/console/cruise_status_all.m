@@ -12,7 +12,8 @@ function [T, S] = cruise_status_all(opt)
 %   Cruises  cruises to scan (default: every cruise in attune_cruise_settings.csv);
 %            with a cache, only these rows are replaced
 %   Samples  ["underway" "preserved"] (default both)
-%   Root     folder of cruise folders (default \\sosiknas1\Lab_data\Attune\cruise_data\)
+%   Root     folder of cruise folders (default nas_drive('root'): the share the NAS drive
+%            letter is mapped to, \Attune\cruise_data\)
 %   Show     true (default): print the overview
 %
 % Cache: <Root>\processing_status\status.mat (T, S, made), with status.json, status.js
@@ -34,7 +35,7 @@ end
 here = fileparts(fileparts(mfilename('fullpath')));
 addpath(here, fileparts(mfilename('fullpath')))
 root = opt.Root;
-if root == "", root = "\\sosiknas1\Lab_data\Attune\cruise_data\"; end
+if root == "", root = string(nas_drive('root')); end
 cdir = fullfile(root, 'processing_status');
 cf = fullfile(cdir, 'status.mat');
 

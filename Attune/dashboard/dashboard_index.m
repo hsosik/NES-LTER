@@ -10,7 +10,10 @@ function idx = dashboard_index(root, publish)
 %
 % Dec 2026, results dashboard
 
-if nargin < 1 || isempty(root), root = "\\sosiknas1\Lab_data\Attune\cruise_data\"; end
+if nargin < 1 || isempty(root) || root == ""
+    addpath(fileparts(fileparts(mfilename('fullpath')))) % Attune: nas_drive
+    root = string(nas_drive('root')); % the share the NAS drive letter is mapped to
+end
 if nargin < 2, publish = true; end
 root = char(root);
 d = dir(root); d = d([d.isdir] & ~startsWith({d.name}, '.'));

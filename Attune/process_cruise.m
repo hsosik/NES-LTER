@@ -85,7 +85,8 @@ function p = process_cruise(cruise, opt)
 %             classification review always matches the class files: classify refuses
 %             Review=false where a review exists, and review_cruise (no class files)
 %             cannot write a cruise's own review.
-%   Root      folder of cruise folders (default \\sosiknas1\Lab_data\Attune\cruise_data\)
+%   Root      folder of cruise folders (default nas_drive('root'): the share the NAS drive
+%             letter, default Z, is mapped to, \Attune\cruise_data\)
 % Options kept in a struct s can be passed as c = namedargs2cell(s); process_cruise(cruise, c{:})
 %
 % Class file variables written by classify (volume loads and re-saves the file, keeping them)

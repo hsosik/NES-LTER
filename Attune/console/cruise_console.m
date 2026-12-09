@@ -20,9 +20,11 @@ function fig = cruise_console(opt)
 %     held by a live run waits. Force, several cruises, or a cruise that already has
 %     a run queued ask to confirm.
 %   - run list: queued, running and recent runs, progress, log tail, cancel
-%   - NAS drive: the letter this computer maps \\sosiknas1\Lab_data to (default Z,
-%     kept for later sessions: nas_drive). Paths in the page and the open buttons
-%     use that drive: review pages save decisions only when opened from it.
+%   - NAS drive: the letter this computer maps the lab NAS Lab_data share to (default
+%     Z, kept for later sessions: nas_drive). Status, runs and job files are read and
+%     written on the share that letter is mapped to (net use); paths in the page and
+%     the open buttons use the letter: review pages save decisions only when opened
+%     from it. Changing the letter in a console takes effect for the next console.
 % Runs keep going when the console is closed; queued runs start when a console is
 % open (it checks every few seconds). Use one console at a time.
 % The same page, read-only, is written next to the cache for browsers
@@ -31,7 +33,8 @@ function fig = cruise_console(opt)
 % Options
 %   Refresh  true: scan all cruises before opening (default false: the cache; scans
 %            when there is no cache)
-%   Root     folder of cruise folders (default \\sosiknas1\Lab_data\Attune\cruise_data\)
+%   Root     folder of cruise folders (default nas_drive('root'): the share the NAS drive
+%            letter is mapped to, \Attune\cruise_data\)
 %   JobRoot  folder whose processing_status\jobs holds the job files (default Root;
 %            testing)
 %   MaxRuns  runs at a time (default 1: a run's parallel pool takes every core)
@@ -52,7 +55,7 @@ end
 here = fileparts(mfilename('fullpath'));
 addpath(here, fileparts(here))
 root = opt.Root;
-if root == "", root = "\\sosiknas1\Lab_data\Attune\cruise_data\"; end
+if root == "", root = string(nas_drive('root')); end
 jroot = opt.JobRoot; if jroot == "", jroot = root; end
 cf = fullfile(root, 'processing_status', 'status.mat');
 if opt.Refresh || ~isfile(cf)

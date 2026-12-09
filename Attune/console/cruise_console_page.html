@@ -135,7 +135,7 @@ button.primary:hover { filter: brightness(1.08); background: var(--partial); }
       <option value="todo">review to do</option>
     </select>
     <label><input id="hidena" type="checkbox" checked> hide rows without files</label>
-    <label title="drive letter this computer maps \\sosiknas1\Lab_data to; paths and open buttons use it (review pages save decisions only when opened from the mapped drive). Kept for later sessions.">NAS drive <input id="drive" type="text" size="2" maxlength="3" aria-label="NAS drive letter">:</label>
+    <label title="drive letter this computer maps the NAS Lab_data share to; runs and status use that share; paths and open buttons use it (review pages save decisions only when opened from the mapped drive). Kept for later sessions.">NAS drive <input id="drive" type="text" size="2" maxlength="3" aria-label="NAS drive letter">:</label>
     <button id="refreshAll" class="mat" title="scan every cruise again (about 2 minutes)">Refresh all</button>
   </div>
 </header>
@@ -162,11 +162,11 @@ let runFor = null, selJob = null;
 const ACTIVE = ['queued', 'starting', 'running'];
 const jobsFor = c => (D.jobs || []).filter(j => j.cruise === c.cruise && j.sample === c.sample && ACTIVE.includes(j.state));
 const $ = id => document.getElementById(id);
-// NAS paths are shown (and opened) on the mapped drive: \\sosiknas1\Lab_data\... and
+// NAS paths are shown (and opened) on the mapped drive: \\sosiknas<n>\Lab_data\... and
 // <letter>:\Attune\... become DRV:\... (DRV: MATLAB's nas_drive, or this browser's own setting)
 let DRV = 'Z';
 const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (_) { return null; } };
-const P = s => String(s ?? '').replace(/\\\\sosiknas1\\Lab_data\\/gi, DRV + ':\\').replace(/\b[A-Za-z]:\\(?=Attune\\)/g, DRV + ':\\');
+const P = s => String(s ?? '').replace(/\\\\sosiknas\d*\\Lab_data\\/gi, DRV + ':\\').replace(/\b[A-Za-z]:\\(?=Attune\\)/g, DRV + ':\\');
 const esc = s => P(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const key = c => c.cruise + '|' + c.sample;
 const fmtd = s => s ? s.replace('T', ' ').slice(0, 16) : '';

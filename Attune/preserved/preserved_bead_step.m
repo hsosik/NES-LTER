@@ -25,7 +25,7 @@ function made = preserved_bead_step(p, force)
 % Nov 2026, process_cruise preserved mode
 
 if nargin < 2, force = false; end
-labdir = [char([92 92]) 'sosiknas1\Lab_data\Attune\cruise_data\beads\FCB_bead_mix_experiment_settings\between_cruises'];
+labdir = [nas_drive('root') 'beads\FCB_bead_mix_experiment_settings\between_cruises']; % NAS share the drive letter is mapped to
 labfile = fullfile(labdir, 'outputs', 'lab_beadstat.mat');
 [lab, labmeta] = update_lab_table(labdir, labfile, force);
 % this cruise's bead review exclusions (not the shared lab table's)

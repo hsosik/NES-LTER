@@ -13,7 +13,7 @@ else
     if sample == "", sample = ["underway" "preserved"]; end
     [~, S] = cruise_status_all(Cruises=cruise, Samples=sample, Root=st.root, Show=false);
 end
-root = st.root; if root == "", root = "\\sosiknas1\Lab_data\Attune\cruise_data\"; end
+root = st.root; if root == "", root = string(nas_drive('root')); end
 o = load(fullfile(root, 'processing_status', 'status.mat'), 'made');
 st.S = S; st.made = o.made;
 end

@@ -7,7 +7,8 @@ function s = attune_cruise_settings(cruise, root)
 %
 % cruise - cruise name, e.g. 'EN727' (case-insensitive)
 % root   - optional, folder that holds the <yyyymmdd>_<CRUISE> cruise folders
-%          (default \\sosiknas1\Lab_data\Attune\cruise_data\)
+%          (default nas_drive('root'): <share the NAS drive letter is mapped
+%          to>\Attune\cruise_data\, e.g. \\sosiknas2\Lab_data\Attune\cruise_data\)
 %
 % s.cruise, s.folder, s.basepath
 % s.underway   - underway source: blank in the csv means the NES-LTER API
@@ -30,7 +31,7 @@ function s = attune_cruise_settings(cruise, root)
 % Nov 2026, processing wrapper redesign
 
 if nargin < 2 || isempty(root)
-    root = [char([92 92]) 'sosiknas1\Lab_data\Attune\cruise_data\'];
+    root = nas_drive('root'); % the share the NAS drive letter (default Z) is mapped to
 end
 here = fileparts(mfilename('fullpath'));
 addpath(fullfile(here, 'classifier_dev'))
@@ -64,7 +65,7 @@ if ~exist(s.basepath, 'dir')
 end
 
 if strlength(row.underway_source) > 0
-    s.underway = char(row.underway_source);
+    s.underway = on_nas(row.underway_source);
 else
     s.underway = ['https://nes-lter-api.whoi.edu/api/underway/' lower(char(cruise)) '.csv'];
 end
@@ -85,7 +86,16 @@ api = 'https://nes-lter-api.whoi.edu/api/';
 s.bottle_format = 'api'; s.bottle_source = [api 'ctd/bottles/' lower(char(cruise)) '.csv'];
 s.elog_source = [api 'events/' lower(char(cruise)) '.csv'];
 if isfield(row, 'bottle_format') && strlength(row.bottle_format) > 0, s.bottle_format = char(row.bottle_format); end
-if isfield(row, 'bottle_source') && strlength(row.bottle_source) > 0, s.bottle_source = char(row.bottle_source); end
-if isfield(row, 'elog_source') && strlength(row.elog_source) > 0, s.elog_source = char(row.elog_source); end
+if isfield(row, 'bottle_source') && strlength(row.bottle_source) > 0, s.bottle_source = on_nas(row.bottle_source); end
+if isfield(row, 'elog_source') && strlength(row.elog_source) > 0, s.elog_source = on_nas(row.elog_source); end
 s.config = attune_config(s.cruise);
+end
+
+
+function f = on_nas(f)
+% NAS paths in the csv (\\sosiknas1\Lab_data\...) on the share in use now
+% (nas_drive('unc')); the path as written when the file is not there
+f = char(f);
+g = nas_drive('unc', f);
+if ~strcmp(g, f) && (isfile(g) || isfolder(g)), f = g; end
 end

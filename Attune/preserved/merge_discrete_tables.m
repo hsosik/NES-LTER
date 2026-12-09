@@ -31,7 +31,8 @@ function [M, E] = merge_discrete_tables(cruises, outpath, opt)
 %   station_distance       NaN (not in DiscreteTable yet)
 %
 % Options (Name=Value)
-%   Root        folder of cruise folders (default \\sosiknas1\Lab_data\Attune\cruise_data\)
+%   Root        folder of cruise folders (default nas_drive('root'): the share the NAS
+%               drive letter is mapped to, \Attune\cruise_data\)
 %   Hetprok     "incl_pro" (default, as published) or "heterotrophs"
 %   Extra       groups of columns added after the published ones (default: all):
 %               "pro"             pro_cells_per_ml, _biovolume_concentration, _carbon_concentration,
@@ -69,7 +70,7 @@ function [M, E] = merge_discrete_tables(cruises, outpath, opt)
 arguments
     cruises string = "all"
     outpath (1,1) string = ""
-    opt.Root (1,1) string = string([char([92 92]) 'sosiknas1\Lab_data\Attune\cruise_data\'])
+    opt.Root (1,1) string = "" % "": nas_drive('root')
     opt.Hetprok (1,1) string {mustBeMember(opt.Hetprok, ["incl_pro" "heterotrophs"])} = "incl_pro"
     opt.Extra string = ["pro" "crypto" "euk_with_syn" "euk_pe_shift" "redeuk_all" "syn_on_particle" "syn_clump" "syn_types" ...
         "sybr" "hna" "storage_days" "runs" "sample" "processing"]
@@ -82,6 +83,10 @@ known = ["pro" "crypto" "euk_with_syn" "euk_pe_shift" "redeuk_all" "syn_on_parti
     "storage_days" "runs" "sample" "processing"];
 bad = setdiff(opt.Extra, known);
 if ~isempty(bad), error('merge_discrete_tables:extra', 'unknown Extra "%s"; known: %s', bad(1), strjoin(known, ', ')), end
+if opt.Root == "" % the share the NAS drive letter is mapped to
+    addpath(fileparts(fileparts(mfilename('fullpath')))) % Attune: nas_drive
+    opt.Root = string(nas_drive('root'));
+end
 root = char(opt.Root); if ~endsWith(root, filesep), root = [root filesep]; end
 
 % ---- DiscreteTables

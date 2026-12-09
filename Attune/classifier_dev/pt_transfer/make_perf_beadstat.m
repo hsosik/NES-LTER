@@ -47,7 +47,7 @@ for i = 1:numel(f), if ~isfield(opts, f{i}), opts.(f{i}) = def.(f{i}); end, end
 here = fileparts(mfilename('fullpath'));
 dev = fileparts(here);
 addpath(here, dev, fileparts(dev))
-root = ['\' '\sosiknas1\lab_data\Attune\cruise_data\'];
+root = nas_drive('root'); % the share the NAS drive letter is mapped to
 if ~contains(cruisedir, filesep), cruisedir = fullfile(root, cruisedir); end
 cruisedir = regexprep(cruisedir, '[\\/]+$', '');
 [~, cdir] = fileparts(cruisedir);

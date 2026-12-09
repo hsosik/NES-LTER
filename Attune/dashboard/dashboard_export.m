@@ -39,7 +39,8 @@ function info = dashboard_export(cruise, opt)
 %   Sample    "both" (default), "underway" or "preserved"
 %   Force     false (default): reuse rows of unchanged class files
 %   Parallel  true/false (default: true when a pool can start)
-%   Root      folder of cruise folders (default \\sosiknas1\Lab_data\Attune\cruise_data\)
+%   Root      folder of cruise folders (default nas_drive('root'): the share the NAS
+%             drive letter is mapped to, \Attune\cruise_data\)
 %   OutPath   write here instead of the cruise folders (testing); the index is not updated
 %
 % Dec 2026, results dashboard
@@ -49,12 +50,13 @@ arguments
     opt.Sample (1,1) string {mustBeMember(opt.Sample, ["both" "underway" "preserved"])} = "both"
     opt.Force (1,1) logical = false
     opt.Parallel = []
-    opt.Root (1,1) string = "\\sosiknas1\Lab_data\Attune\cruise_data\"
+    opt.Root (1,1) string = "" % "": nas_drive('root')
     opt.OutPath (1,1) string = ""
 end
 here = fileparts(mfilename('fullpath'));
 addpath(fileparts(here)) % Attune: class_scheme, biovol2carbon, syn_type_current
 addpath(fullfile(fileparts(here), 'classifier_dev', 'review')) % review_decisions
+if opt.Root == "", opt.Root = string(nas_drive('root')); end % the share the NAS drive letter is mapped to
 
 d = dir(fullfile(opt.Root, "*_" + cruise));
 d = d([d.isdir]);

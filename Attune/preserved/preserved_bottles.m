@@ -39,7 +39,8 @@ switch lower(s.bottle_format)
         S = load(src);
         f = fieldnames(S); BTL = S.(f{1});
         if isfield(S, 'BTL'), BTL = S.BTL; end
-        dfile = [char([92 92]) 'sosiknas1\Lab_data\SPIROPA\20190705_TN368\fromOlga\tn368_niskin_pressure_depth.txt'];
+        dfile = [nas_drive('share') '\SPIROPA\20190705_TN368\fromOlga\tn368_niskin_pressure_depth.txt'];
+        if ~isfile(dfile), dfile = [char([92 92]) 'sosiknas1\Lab_data\SPIROPA\20190705_TN368\fromOlga\tn368_niskin_pressure_depth.txt']; end
         t = importdata(dfile);
         bd = array2table(t.data, 'VariableNames', matlab.lang.makeValidName(t.colheaders));
         B = outerjoin(bd, BTL, 'LeftKeys', {'x_Cast' 'TargetDepth_m_'}, 'RightKeys', {'Cast' 'TargetDepth_m'}, ...

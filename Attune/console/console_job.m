@@ -222,5 +222,5 @@ end
 
 
 function r = default_root()
-r = "\\sosiknas1\Lab_data\Attune\cruise_data\";
+r = string(nas_drive('root'));
 end

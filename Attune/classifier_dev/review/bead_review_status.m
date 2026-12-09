@@ -78,8 +78,8 @@ function f = mapped(f)
 % the NAS share, default Z)
 if exist('nas_drive', 'file')
     f = nas_drive('path', f);
-elseif startsWith(f, '\\sosiknas1\Lab_data\', 'IgnoreCase', true)
-    f = ['Z:\' f(numel('\\sosiknas1\Lab_data\')+1:end)];
+else
+    f = regexprep(f, '^\\\\sosiknas\d*\\Lab_data\\', 'Z:\\', 'ignorecase');
 end
 end
 
