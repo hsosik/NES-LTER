@@ -78,7 +78,14 @@ These are relevant to what is worth keeping.
 
 ## Cruises with only PT beads (Nov 2026)
 
-`generate_pt_beadstats.m` (with `find_pt_beads.m`) writes `beadstat.mat` for EN617, AR31A and EN627 in the same format as the FCB cruises, with `meta.source = "PT conversion"`. EN608, AR28B and AR29 have no PT bead data files.
+**Superseded (Nov 2026):** the installed tables for all six early cruises (EN608, AR28B, AR29, EN617, AR31A, EN627) now come from `pt_transfer/make_perf_beadstat.m`. It uses the performance tests themselves, with `meta.source = "PT performance test transfer"` (see `pt_transfer/README.md`). Checked 9 Dec 2026:
+
+- They carry 0.5 µm GL3 peaks.
+- Recomputing their FCB−PT offsets from the current FCB tables (rebuilt 22–23 Nov) changes them by ≤ 0.0015 log.
+- All the early cruises and the 2019 calibration cruises use PT lot `1D74`.
+- Repeat tests within a session differ by ≤ 0.02 log on BL3, so the session-last rule makes no practical difference.
+
+The PT-bead conversion described below (`generate_pt_beadstats.m` with `find_pt_beads.m`, `meta.source = "PT conversion"`, EN617, AR31A and EN627 only) is kept for reference and is no longer installed.
 
 - **PT beads:** one size, three intensity levels (~1.4 log apart) per fluorescence channel, repeatable to about 0.02 log. The PT runs are in `cruise_data/beads/PT_beads_seawater_settings` and `PT_beads_bead_settings`.
 - **Conversion:** FCB peak = PT level + (FCB − PT) offset. The ratio of two beads on one detector does not depend on gain or laser power, so the offset carries over between dates with the same filters.
