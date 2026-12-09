@@ -7,7 +7,10 @@
 
 %classpath should end in \
 
-function [] = generate_attune_table(classpath, FCSfileinfopath)
+function [] = generate_attune_table(classpath, FCSfileinfopath, rows)
+% rows (optional): rows already made by process_cruise's classify loop, struct with
+% file (FCS file names) and row (cell, attune_table_row results); files not in it
+% are read from their class files. Same numbers either way (Dec 2026)
 
 Attune = load([FCSfileinfopath]);
 
@@ -67,107 +70,34 @@ FlagCount = NaN(length(filelist), size(flag_codes, 1));
 Num_particles= NaN(length(filelist), 1); 
 Unassigned_count = NaN(length(filelist), 1); %class 0 (flagged events included): detritus-burst check
 
+% per-file numbers (attune_table_row): rows the classify loop already made (rows),
+% otherwise from the class file
+if nargin < 3 || isempty(rows), rows = struct('file', {cell(0, 1)}, 'row', {cell(0, 1)}); end
+[have, loc] = ismember(Attune.FCSfileinfo.fcslist, cellstr(rows.file));
+n_read = 0; meta_row = [];
 for count = 1:length(filelist) %go through each of the files in the FCSfileinfo
-    if ~rem(count,10)
-        disp([num2str(count) ' of ' num2str(length(filelist))])
-    end
-    filename = [classpath filelist{count}]; %load class file 
-    if exist(filename)
-    
-    load(filename)
-    if ~exist('volume_cubic_microns', 'var') %% if we haven't done size calibration yet, function should still run 
-        eval('volume_cubic_microns = NaN.*class;'); 
-    end
-    
-    Num_particles(count) = length(volume_cubic_microns); 
-
-    %volume = real(volume); 
-    volume = volume_cubic_microns;
-    carbon = biovol2carbon(volume, 0); % carbon, picograms per cell
-    carbon = real(carbon); %having issues with formatting, keeps having valus with + 0i. 
-
-    if exist('file_hv', 'var')
-        Scatter_hv(count) = file_hv.SSC;
-    end
-    
-    eval(['rename_class = class;']) %issues with class as a variable name since its a function in matlab 
-    clear class 
-    
-    
-    %SynFirst
-        Count(count,1) = sum(rename_class==2);
-        Biovol(count,1) = nansum(volume(rename_class==2));
-        Carbon(count,1) = nansum(carbon(rename_class==2));
-
-    
-
-    %now Euks
-    celltype = Euk_celltypes;
-    diam = (volume*3/4/pi).^(1/3)*2; %equivalent spherical diam, micrometers
-    % pre-Aug 2019 no-OD2 cruises: cells beyond the correctable SSC range
-    % (vol_flag, batch_mergedSSC2volume) carry the largest correctable volume
-    % as a lower bound (~9.6 um ESD at 160 V); count them as >10 um for the
-    % size bins (biovolume/carbon keep the lower-bound volume). Nov 2026
-    if exist('vol_flag', 'var') && numel(vol_flag) == numel(diam)
-        diam(vol_flag) = max(diam(vol_flag), 10.001);
-    end
-    for ii = 1:length(EukSizes)-1
-        ind = find(diam<=EukSizes(ii+1) & ismember(rename_class, celltype));
-        Count(count,ii+1) = size(ind,1);
-        Biovol(count,ii+1) = nansum(volume(ind));
-        Carbon(count,ii+1) = nansum(carbon(ind));
-    end
-
-    %Pro next (added April 2024)
-        ip = length(EukSizes)+1; %Pro column, after Syn and the Euk size bins
-        Count(count,ip) = sum(rename_class==7);
-        Biovol(count,ip) = nansum(volume(rename_class==7));
-        Carbon(count,ip) = nansum(carbon(rename_class==7));
-
-    %single classes split out of the groups above, and Syn on particle (Nov 2026)
-    for ii = 1:numel(newclass)
-        ind = rename_class==newclass(ii);
-        NewCount(count,ii) = sum(ind);
-        NewBiovol(count,ii) = nansum(volume(ind));
-        NewCarbon(count,ii) = nansum(carbon(ind));
-    end
-    SynPart_count(count) = sum(rename_class==8);
-    Unassigned_count(count) = sum(rename_class==0);
-    %syn_type and flag read by name: a bare load does not shadow functions
-    %(flag is a colormap function), so read them into a struct
-    ev = load(filename, 'syn_type', 'flag', 'class_meta');
-    if isfield(ev, 'class_meta') && isfield(ev.class_meta, 'pro_near_trigger_frac')
-        Pro_near_trigger_fraction(count) = ev.class_meta.pro_near_trigger_frac;
-    end
-    if isfield(ev, 'class_meta') && isfield(ev.class_meta, 'pro_measured')
-        ProMeasured(count) = double(ev.class_meta.pro_measured);
-    end
-    if isfield(ev, 'syn_type') && numel(ev.syn_type) == numel(rename_class)
-        if isfield(ev, 'class_meta'), ev.syn_type = syn_type_current(ev.syn_type, ev.class_meta); end
-        col = 0;
-        for ii = 1:size(syntype_classes, 1)
-            for jj = 1:size(syntype_codes, 1)
-                col = col + 1;
-                SynTypeCount(count,col) = sum(rename_class==syntype_classes{ii,1} & ev.syn_type==syntype_codes{jj,1});
-            end
-        end
-    end
-    if isfield(ev, 'class_meta') && isfield(ev.class_meta, 'syn_mix') && isfield(ev.class_meta.syn_mix, 'method') && strcmp(ev.class_meta.syn_mix.method, 'mixture')
-        SynTypeSoft(count, :) = ev.class_meta.syn_mix.soft(1, :);
-    end
-    if isfield(ev, 'flag') && numel(ev.flag) == numel(rename_class)
-        for ii = 1:size(flag_codes, 1)
-            FlagCount(count,ii) = sum(ev.flag==flag_codes{ii,1});
-        end
-    end
-
+    if have(count)
+        r = rows.row{loc(count)};
     else
-        rem_ind = [rem_ind count]; %indeces to remove from final table
-        disp(['skipped ', filelist{count}])
+        filename = [classpath filelist{count}]; %load class file
+        if ~exist(filename, 'file')
+            rem_ind = [rem_ind count]; %indeces to remove from final table
+            disp(['skipped ', filelist{count}])
+            continue
+        end
+        n_read = n_read + 1;
+        if ~rem(n_read, 10), disp([num2str(count) ' of ' num2str(length(filelist))]), end
+        r = attune_table_row(load(filename), CS);
     end
-    
-    clear volume volume_cubic_microns vol_flag syn_type ev
+    Count(count,:) = r.Count; Biovol(count,:) = r.Biovol; Carbon(count,:) = r.Carbon;
+    NewCount(count,:) = r.NewCount; NewBiovol(count,:) = r.NewBiovol; NewCarbon(count,:) = r.NewCarbon;
+    SynPart_count(count) = r.SynPart_count; Unassigned_count(count) = r.Unassigned_count;
+    SynTypeCount(count,:) = r.SynTypeCount; SynTypeSoft(count,:) = r.SynTypeSoft; FlagCount(count,:) = r.FlagCount;
+    Pro_near_trigger_fraction(count) = r.Pro_near_trigger_fraction; ProMeasured(count) = r.ProMeasured;
+    Num_particles(count) = r.Num_particles; Scatter_hv(count) = r.Scatter_hv;
+    meta_row = r;
 end
+if any(have), fprintf('table: %d rows made in the classify loop, %d class files read\n', sum(have), n_read), end
 
 
 
@@ -244,7 +174,9 @@ AttuneTable = sortrows(AttuneTable, 'StartDate');
 
 %notes(2) is where assign_class_function should be saved, sometimes saved
 %as its own variable in class files
-if exist('assign_class_function') 
+if isempty(meta_row), meta_row = struct('notes', {[]}, 'assign_class_function', ''); end
+notes = meta_row.notes; assign_class_function = meta_row.assign_class_function;
+if ~isempty(assign_class_function)
     table_metadata = {assign_class_function; classpath; string(datetime())};
 else 
     table_metadata = {notes(2); classpath; string(datetime())};

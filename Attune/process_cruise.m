@@ -43,7 +43,10 @@ function p = process_cruise(cruise, opt)
 %             preserved_volume, over every class file
 %   table     generate_attune_table -> bead_calibrated\AttuneTable.mat (every file; Review_exclude =
 %             1 for files marked exclude in the class review, left out of the EDI tables.
-%             After a review: apply_review_excludes(cruise) updates the tables built already)
+%             After a review: apply_review_excludes(cruise) updates the tables built already).
+%             With classify (underway), each classified file's row is made in the classify
+%             loop (attune_table_row on the class file contents), so only the class files
+%             of files not classified now are read; the numbers are the same
 %   metadata  match_Attune_underway_LTER -> bead_calibrated\AttuneTable_uw_match.mat
 %   dashboard dashboard\dashboard_export -> bead_calibrated\dashboard\ (samples.parquet,
 %             sizehist.parquet, meta.json for the results dashboard) and the central
@@ -250,12 +253,15 @@ if do("classify") || do("volume")
 end
 
 %% classify
-vol_done = false;
+vol_done = false; tbl_rows = [];
 if do("classify")
     % with the volume step requested too, volumes are computed as each file is
     % classified (one FCS read, one class-file save) and the volume step is skipped
     cur = "classify"; t0 = datetime('now');
-    ci = classify_step(p, c, opts, do("volume"));
+    % with the table step requested too, each file's table row is made from the class
+    % file contents in the loop (attune_table_row), so the table step reads only the
+    % class files of files not classified now
+    [ci, tbl_rows] = classify_step(p, c, opts, do("volume"), do("table") && ~pres);
     record_step(p, cur, t0, true, ci);
     vol_done = do("volume");
     if vol_done
@@ -283,7 +289,7 @@ if do("table"), cur = "table"; t0 = datetime('now'); end
 if do("table") && pres
     preserved_table(p); % per-Niskin DiscreteTable.mat
 elseif do("table")
-    generate_attune_table(p.classpath, [p.outpath 'FCSfileinfo.mat'])
+    generate_attune_table(p.classpath, [p.outpath 'FCSfileinfo.mat'], tbl_rows)
 end
 if do("table"), record_step(p, cur, t0, true, struct()); end
 
@@ -356,9 +362,13 @@ end
 end
 
 
-function ci = classify_step(p, c, opts, do_volume)
+function [ci, trows] = classify_step(p, c, opts, do_volume, do_table)
 % ci: summary for the step record (process_state.mat)
+% trows: with do_table, the AttuneTable rows of the files classified now (struct with
+% file and row: attune_table_row of each saved class file), for generate_attune_table
 if nargin < 4, do_volume = false; end
+if nargin < 5, do_table = false; end
+trows = struct('file', {cell(0, 1)}, 'row', {cell(0, 1)});
 ci = struct('n_files', 0, 'n_failed', 0, 'n_volume', 0, 'n_volume_failed', 0, 'version', "", 'classifier_tag', "", ...
     'files_option', {opts.files}, 'newonly', opts.newonly);
 load([p.outpath 'FCSfileinfo.mat'], 'FCSfileinfo')
@@ -443,6 +453,7 @@ if use_par && isempty(gcp('nocreate')), parpool; end
 M = 0; if use_par, M = Inf; end
 % volumes in the same pass (volume step requested too)
 V = []; vrow = cell(n, 1); verr = strings(n, 1);
+trow = cell(n, 1); % table rows (do_table)
 if do_volume, V = volume_setup(p, first_time); end
 % progress in the command window: a line every 20 finished files
 classify_progress(n);
@@ -513,6 +524,13 @@ parfor (k = 1:n, M)
             end
         end
         save_classfile(classfile{k}, o)
+        if do_table
+            try
+                trow{k} = attune_table_row(o, CS); % the saved class file's numbers
+            catch ME
+                warning('process_cruise:table_row', '%s: table row not made here (the table step reads the class file): %s', names{k}, ME.message)
+            end
+        end
         if do_review
             try
                 warning('off', 'stats:statrobustfit:IterationLimit')
@@ -554,6 +572,10 @@ if exist(lf, 'file')
     end
 end
 save(lf, 'L')
+if do_table
+    ok = err == "" & ~cellfun(@isempty, trow);
+    trows = struct('file', {names(ok)}, 'row', {trow(ok)});
+end
 fprintf('classify: %d files classified, %d failed; log in %sclass_log.mat\n', sum(err == ""), sum(err ~= ""), p.outpath)
 ci.n_files = sum(err == ""); ci.n_failed = sum(err ~= ""); ci.version = string(version);
 ci.classifier_tag = strjoin(unique(ctag(ctag ~= "")), ", ");
