@@ -28,6 +28,14 @@ if nargin < 2, force = false; end
 labdir = [nas_drive('root') 'beads\FCB_bead_mix_experiment_settings\between_cruises']; % NAS share the drive letter is mapped to
 labfile = fullfile(labdir, 'outputs', 'lab_beadstat.mat');
 [lab, labmeta] = update_lab_table(labdir, labfile, force);
+% PT-transfer rows for run days before the first lab bead check (23 Apr 2021):
+% FCB bead peaks derived from a performance test with the FCB-PT offset of the
+% nearest lab FCB runs (bead stats session, Dec 2026). They have no FCS file.
+ptfile = fullfile(labdir, 'outputs', 'pt_transfer_beadstat.mat');
+if exist(ptfile, 'file')
+    pt = load(ptfile, 'beadstat');
+    lab = sortrows([lab; pt.beadstat(:, lab.Properties.VariableNames)], 'time');
+end
 % this cruise's bead review exclusions (not the shared lab table's)
 excl = false(height(lab), 1);
 dec = [p.outpath 'bead_review_decisions.csv'];

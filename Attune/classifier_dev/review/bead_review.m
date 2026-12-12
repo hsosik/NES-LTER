@@ -129,6 +129,8 @@ for i = 1:nfcb
     end
     r.all = struct(); r.read = '';
     try
+        % PT-transfer rows (preserved lab table) have no FCS file; fca_readfcs would open a dialog
+        if ~isfile(fullfile(fcsdir, r.file)), error('bead_review:nofile', 'no FCS file (PT transfer row)'); end
         [d, h] = fca_readfcs(fullfile(fcsdir, r.file));
         d = double(d); names = {h.par.name};
         rng(0) % robustcov subsets

@@ -48,6 +48,7 @@ class = zeros(n, 1);
 e = struct('BL1', -Inf, 'SSC', -Inf);
 trigs = [finfo.trigger finfo.trigger2]; levels = [finfo.trigger_level finfo.trigger2_level];
 for t = 1:2
+    if ismissing(trigs(t)) || strlength(trigs(t)) == 0, continue, end % single-trigger run (EN655 13 Mar 2021 hbac_SYBR runs)
     ch = char(regexp(trigs(t), '(?<=_)\w+$', 'match', 'once'));
     if isfield(e, ch), e.(ch) = finfo.floor.(ch) + log10(levels(t)) - log10(cfg.floor_raw); end
 end
