@@ -140,6 +140,14 @@ info.floor = finfo.floor;
 % detected (OR_GL2 triggering picks up dim Syn by PE alone)
 chl_min = sig.chl_min;
 if isfield(edge, 'BL3'), chl_min = max(chl_min, edge.BL3 + sig.trigger_margin); end
+% PE:chl cut per file from the Euk autofluorescence mode (euk_af_cut; live files,
+% sig.euk_af_in_v2, Dec 2026; preserved runs set sig.pe_min_PEchl before calling v2)
+info.euk_af = struct('mode', NaN, 'n', 0, 'size_restricted', false);
+if isfield(sig, 'euk_af_in_v2') && sig.euk_af_in_v2
+    rt_ = 'CHL'; if pro_measured, rt_ = 'pro'; end
+    [sig.pe_min_PEchl, info.euk_af] = euk_af_cut(F, sig, rt_);
+end
+info.pe_min_PEchl = sig.pe_min_PEchl;
 pe_min = sig.pe_min_GL2;
 if isfield(edge, 'GL2'), pe_min = max(pe_min, edge.GL2 + sig.trigger_margin); end
 has_pe = F.GL2 > pe_min & F.PEchl > sig.pe_min_PEchl & F.BL3 > sig.chl_min;
@@ -213,6 +221,32 @@ else
     nfit = min(numel(idx), cfg.gmm_max_fit);
     Xfit = X(idx(randperm(numel(idx), nfit)), :);
 end
+% split mode (sig.split.on, Dec 2026 prototype): the mixture is fitted to PE events only
+% (Syn, crypto, PE euks and any Euks carrying PE); no-PE events go straight to the
+% density-basin rules (no-PE block below). Too few PE events (fewer than 20 x the
+% smallest K): the usual fit on all events
+% The fit takes PE events with PE:chl above split.min_PEchl as well as the file's PE cut:
+% that cut is set from the Euk autofluorescence mode and in Pro runs sits below preserved
+% Pro's own PE:chl (TN368 C105N10 pro: cut -1.63, hand Pro median -1.53; 1,417 of 4,412
+% hand Pro went to the PE fit and came out Euk or unassigned). Syn sit near 0
+split_on = isfield(sig, 'split') && sig.split.on;
+info.split = struct('on', false, 'n_pe_fit', 0, 'n_syn_claim', 0);
+sp_pe = has_pe;
+if split_on
+    if isfield(sig.split, 'min_PEchl'), sp_pe = has_pe & F.PEchl > sig.split.min_PEchl; end
+    % ... and GL2 above split.min_GL2 in runs where Pro is assigned: preserved Pro's PE signal
+    % sits at the floor and their PE:chl rises as their chl dims, so dim Pro cross a PE:chl cut
+    % (TN368 C38N24 pro_hi: hand Pro GL2 95th pct -1.70, PE:chl median -0.86, hand Syn GL2
+    % 5th pct -0.97; C105N10 Pro GL2 95th -1.48, Syn 5th +0.38; AR39B C14N11 -1.61, +0.19)
+    if isfield(sig.split, 'min_GL2') && ~(isfield(sig.nope, 'no_pro') && sig.nope.no_pro), sp_pe = sp_pe & F.GL2 > sig.split.min_GL2; end
+    ipe = find(sp_pe(has_chl));
+    if numel(ipe) >= 20 * min(cfg.gmm_K)
+        nfit = min(numel(ipe), cfg.gmm_max_fit);
+        Xfit = X(ipe(randperm(numel(ipe), nfit)), :);
+        info.split.on = true; info.split.n_pe_fit = nfit;
+    end
+end
+split_on = info.split.on;
 best = []; bestbic = Inf;
 opts = statset('MaxIter', 500);
 warning('off', 'stats:gmdistribution:FailedToConvergeReps')
@@ -321,6 +355,7 @@ if sig.pro_sd_one_sided
     end
 end
 % name components from their means
+bb_ = F.PEchl > 0 & F.chlSSC < 0 & isfinite(F.BL3); finfo.chl_band = NaN; if sum(bb_) >= 50, finfo.chl_band = median(F.BL3(bb_)); end; info.chl_band = finfo.chl_band; %no-chl band (syn_comp_rule)
 mu = name_components(best, finfo, sig, pe_min, pro_measured, sdB);
 mu.sd_BL3 = sdB(:);
 mu.sd_size = sdS(:);
@@ -422,8 +457,23 @@ info.comp = mu;
 d2own = d2(sub2ind(size(d2), (1:size(X, 1))', comp));
 lab = mu.label(comp);
 lab(d2own > chi2inv(cfg.outlier_p, size(X, 2))) = 0;
+% split mode: events outside the fit are left to the density rules, except those inside a
+% Syn component's spread (split.syn_claim_p): dim-PE Syn below the file's PE cut, which
+% joined the Syn components when all events were fitted (EN687 C10N18 PE: 1,830 hand Syn,
+% which the density rules made Pro; EN668 C002N17 PE: 954)
+sp_keep = true(n, 1); sp_claim = false(n, 1);
+if split_on
+    k = sp_pe(has_chl);
+    if isfield(sig.split, 'syn_claim_p')
+        cl = ~k & mu.label(comp) == 2 & d2own <= chi2inv(sig.split.syn_claim_p, size(X, 2));
+        k = k | cl; info.split.n_syn_claim = sum(cl); sp_claim(has_chl) = cl;
+    end
+    lab(~k) = 0; sp_keep(has_chl) = k;
+end
 class(has_chl) = lab;
 comp_ev = zeros(n, 1); comp_ev(has_chl) = comp; %mixture component of each event (0 = none)
+if split_on, comp_ev(~sp_keep) = 0; end; info.trace.comp_ev = comp_ev;
+info.trace.comp_all = zeros(n, 1); info.trace.comp_all(has_chl) = comp; info.trace.sp_claim = sp_claim; info.trace.d2own = nan(n, 1); info.trace.d2own(has_chl) = d2own; %(trace only)
 % with the pile under-weighted in the fit, its events can fall into Syn or PE-euk
 % components; they have no PE, so they may only be Euks (cut later as the Pro tail
 % where small) or unassigned, and stay out of the catch-all
@@ -451,6 +501,287 @@ if sig.syn_rescue && ~any(class == 2)
     if sum(rs) >= sig.syn_rescue_min_n
         class(rs) = 2;
         info.syn_rescued = sum(rs);
+    end
+end
+% no-PE phyto by density rules (Dec 2026 prototype, sig.nope.on; off by default): the
+% mixture tiles the no-PE continuum with components that need not be clusters (EN644
+% preserved C09N18 CHL: a narrow core component inside two broad ones with about the
+% same mean, the core named Pro by the wrapper). With it on, in Pro-setting runs the
+% no-PE events of components named Euk, Pro or unassigned are pooled, split into
+% density basins in size vs chl (mode seeking on a smoothed 2D histogram, shallow
+% valleys merged), and a basin is Pro by the Pro rules applied to its peak and its
+% events, as a gater draws around the Pro cluster. Its events above nope.floor x its
+% peak density become Pro; the rest of the pool keeps its component label, with Pro
+% labels sent to Euk (the later Euk rules decide). The later event checks still apply
+info.nope = struct('on', sig.nope.on, 'n_pro', 0, 'basins', table, 'pro_basins', zeros(0, 1));
+nope_tail = false(n, 1); %a Pro basin's sparse edge: unassigned, and kept out of the catch-all
+if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') && sig.nope.all_runs && isfield(edge, 'BL3'))))
+    glab = zeros(n, 1); glab(has_chl) = mu.label(comp);
+    outl = false(n, 1); outl(has_chl) = d2own > chi2inv(cfg.outlier_p, size(X, 2));
+    if split_on
+        % split mode: every no-PE chl event; Euk unless below the detritus cut (the Euk
+        % rules after this decide as before), Pro where a basin passes the Pro rules
+        % (events outside the fit, not claimed by Syn)
+        pool = has_chl & ~sp_keep & ~pile_ev & F.chlSSC > sig.detritus_max_chlSSC_pro & isfinite(F.size) & isfinite(F.BL3);
+        class(pool & F.chlSSC > sig.detritus_max_chlSSC) = 1;
+        glab(pool) = 1;
+    else
+        pool = has_chl & ~has_pe & ~pile_ev & ~outl & ismember(glab, [0 1 7]) & F.chlSSC > sig.detritus_max_chlSSC_pro & ...
+            isfinite(F.size) & isfinite(F.BL3);
+    end
+    s2 = class == 2 & F.size <= sig.syn_ref_max_size;
+    if sum(s2) >= sig.syn_ref_min_n
+        syns = median(F.size(s2)); sync = median(F.chlSSC(s2));
+    else
+        syns = sig.syn_size_default; sync = sig.syn_BL3_default - sig.syn_size_default;
+    end
+    class(pool & glab == 7) = 1; %Pro labels from components no longer count
+    info.trace.pool = pool; info.trace.pile_ev = pile_ev; info.trace.has_pe = has_pe; %(trace only)
+    ip = find(pool);
+    if numel(ip) >= sig.nope.pro_min_n
+        [b, B, ball] = density_basins(F.size(ip), F.BL3(ip), sig.nope);
+        info.trace.basin = zeros(n, 1); info.trace.basin(ip) = b; %(trace only)
+        B.pro = false(height(B), 1); B.sd_chl = NaN(height(B), 1); B.sd_size = NaN(height(B), 1); B.pile = false(height(B), 1);
+        B.f_edge = NaN(height(B), 1); B.pile_edge = false(height(B), 1); B.lp_score = NaN(height(B), 1); B.e_dAH = NaN(height(B), 1); B.e_sd = NaN(height(B), 1); B.e_rho = NaN(height(B), 1); B.share = NaN(height(B), 1); B.c11 = NaN(height(B), 1); B.c12 = NaN(height(B), 1); B.c22 = NaN(height(B), 1);
+        lo = finfo.floor.SSC + 0.1; if isfield(edge, 'SSC'), lo = max(lo, edge.SSC); end
+        pk_min = sig.nope.pro_min_peak; if ~pro_measured && isfield(sig.nope, 'pro_min_peak_chl_runs'), pk_min = max(pk_min, sig.nope.pro_min_peak_chl_runs); end
+        for k = 1:height(B)
+            m = ip(b == k);
+            if numel(m) < sig.nope.pro_min_n, continue, end
+            px = B.x(k); py = B.y(k); pc = py - px;
+            chl_lim = sig.pro_max_chlSSC_below_syn;
+            if isfield(edge, 'BL3')
+                chl_lim = min(sig.pro_max_chlSSC_below_syn_far, sig.pro_max_chlSSC_below_syn + ...
+                    sig.pro_chlSSC_edge_slope * max(0, py - edge.BL3 - sig.pro_chlSSC_edge_start));
+            end
+            mn = m(~wide(m)); if numel(mn) < 20, mn = m; end
+            sb = 1.4826 * mad(F.BL3(mn), 1); ss = 1.4826 * mad(F.size(mn), 1);
+            if sig.pro_sd_one_sided && px - lo < sig.pro_sd_trunc_win
+                up = F.size(mn); up = up(up >= px);
+                if numel(up) >= 10, ss = max(ss, 1.4826 * median(up - px)); end
+            end
+            B.sd_chl(k) = sb; B.sd_size(k) = ss;
+            % robust 2x2 covariance (nope.pro_mahal, dev Dec 2026): the distance rules measure from the
+            % peak along the cloud's own axes; size and chl are correlated along the Pro diagonal, so
+            % per-axis SDs give vertical ellipses too wide across it and too short along it. Near the chl
+            % trigger the lower half is cut off: point-reflect the half above the peak through it
+            if isfield(sig.nope, 'pro_mahal') && sig.nope.pro_mahal
+                C_ = basin_cov(F.size(mn), F.BL3(mn), px, py, edge, sb, sig.nope);
+                if ~isempty(C_), B.c11(k) = C_(1, 1); B.c12(k) = C_(1, 2); B.c22(k) = C_(2, 2); end
+            end
+            if isfield(edge, 'BL3')
+                mm = false(n, 1); mm(m) = true;
+                B.pile(k) = edge_pop_is_pile(F, mm, edge.BL3, info.pulse_ref_AH, sig);
+                % ... and a basin with a large flat band on the chl trigger edge is the
+                % trigger-noise pile even with a column of events above it, which keeps the
+                % whole basin from looking like one (HRS2609 19Aug2026(2) Pro(8): band at
+                % the edge, old-class 0): where over nope.pile_frac of its events lie within
+                % nope.pile_band of the edge, those events are tested by chl pulse width alone
+                % (median log A/H more than pile_AH_below_ref below the reference). The
+                % chl-spread test cannot be used on a band that thin: the bottom of a
+                % trigger-cut Pro cluster has the same spread (0.033) and no size-chl relation.
+                % Band pulses: 19Aug Pro(8) -0.24, AR95 19Oct AltPro(30) -0.19; trigger-cut Pro
+                % -0.05 to -0.08 (HRS2609 15Aug, TN368 pro)
+                ne = mm & F.BL3 < edge.BL3 + sig.nope.pile_band;
+                B.f_edge(k) = sum(ne) / numel(m);
+                if sum(ne) >= 10
+                    [~, st_] = edge_pop_is_pile(F, ne, edge.BL3, info.pulse_ref_AH, sig);
+                    B.e_dAH(k) = st_.dAH; B.e_sd(k) = st_.sd_chl; B.e_rho(k) = st_.rho;
+                    if B.f_edge(k) > sig.nope.pile_frac
+                        B.pile_edge(k) = isfinite(st_.dAH) && st_.dAH < -sig.pile_AH_below_ref; B.pile(k) = B.pile(k) || B.pile_edge(k);
+                    end
+                end
+            end
+            % dominant basin (nope.pro_sd_dominant_frac, dev Dec 2026): a basin holding most of the
+            % no-PE pool may be up to nope.pro_max_sd_size_dominant wide. Real Pro basins reach the
+            % pro_max_sd_size limit (AR39B C14N07 higher_SSC_hv, 34,000 events, 0.284 and 0.290 with
+            % weak-PE particles added by split.min_GL2), as does the small false band it was set for
+            % (EN644 C01N07, 732 events, 0.293)
+            B.share(k) = numel(m) / numel(ip);
+            ss_lim = sig.nope.pro_max_sd_size;
+            if isfield(sig.nope, 'pro_sd_dominant_frac') && B.share(k) >= sig.nope.pro_sd_dominant_frac && numel(m) >= sig.nope.pro_sd_dominant_min_n, ss_lim = sig.nope.pro_max_sd_size_dominant; end
+            compact = sb <= sig.nope.pro_max_sd_chl && ss <= ss_lim && ~B.pile(k) && B.f(k) >= pk_min;
+            B.pro(k) = px < syns + sig.nope.pro_max_size_rel_syn && px <= sig.pro_max_size_abs && px >= syns - sig.pro_max_size_below_syn && ...
+                py < sig.pro_max_BL3 && pc <= sync + sig.pro_max_chlSSC_above_syn && pc >= sync - chl_lim && compact;
+            % large Pro (preserved deep samples, nope.lp_route): a compact basin too large
+            % for the Pro size rules is Pro if its events are on the Pro side of the
+            % Pro-vs-Euk spectral boundary (lp_lda on chl:size and GL2:GL3), as the wrapper's
+            % Euk-component step judged component means (HB1907 C04N02 CHL, 60 m: Pro peak
+            % at size -1.03; EN720 C07N02 CHL deep Pro -1.09)
+            if ~B.pro(k) && sig.nope.lp_route && compact && px < syns + sig.lp_size_above_syn && py < sig.lp_max_BL3
+                sc = sig.lp_lda(1) * F.chlSSC(m) + sig.lp_lda(2) * F.GL2GL3(m) + sig.lp_lda(3);
+                B.lp_score(k) = mean(sc, 'omitnan'); %(the score of the mean, as for component means)
+                B.pro(k) = B.lp_score(k) >= sig.nope.lp_min_score && mean(F.chlSSC(m)) >= sig.lp_comp_min_chlSSC;
+            end
+        end
+        % sub-basin search (nope.sub_min_above_edge, dev Dec 2026): a small Pro cluster just
+        % above the chl trigger pile can fall in the pile's basin, whose peak is the pile, so
+        % the whole basin is pile or noise and nothing in it is Pro (EN720 C06N18(1) pro: 457
+        % hand Pro at size -1.75, chl -1.0, 0.45 above the pile at -1.47; one basin of 1,990
+        % events). Inside each non-Pro basin that is a pile or peaks within
+        % nope.noise_max_above_edge of the edge, the catchment events more than
+        % sub_min_above_edge above the edge get their own density basins; a sub-peak that
+        % passes the Pro rules becomes a new Pro basin, and the rest stays with the pile
+        info.nope.n_sub_pro = 0; info.nope.sub_rows = [];
+        if isfield(sig.nope, 'sub_min_above_edge') && isfield(edge, 'BL3')
+            nb0 = height(B);
+            for k = 1:nb0
+                if B.pro(k), continue, end
+                near_ = isfield(sig.nope, 'noise_max_above_edge') && B.y(k) - edge.BL3 < sig.nope.noise_max_above_edge;
+                if ~(B.pile(k) || near_), continue, end
+                pos = find(ball == k & F.BL3(ip) > edge.BL3 + sig.nope.sub_min_above_edge);
+                if numel(pos) < sig.nope.pro_min_n, continue, end
+                [sb_, SB, sball] = density_basins(F.size(ip(pos)), F.BL3(ip(pos)), sig.nope);
+                for j = 1:height(SB)
+                    m = ip(pos(sb_ == j));
+                    if numel(m) < sig.nope.pro_min_n, continue, end
+                    px = SB.x(j); py = SB.y(j); pc = py - px;
+                    chl_lim = min(sig.pro_max_chlSSC_below_syn_far, sig.pro_max_chlSSC_below_syn + ...
+                        sig.pro_chlSSC_edge_slope * max(0, py - edge.BL3 - sig.pro_chlSSC_edge_start));
+                    mn = m(~wide(m)); if numel(mn) < 20, mn = m; end
+                    sbj = 1.4826 * mad(F.BL3(mn), 1); ssj = 1.4826 * mad(F.size(mn), 1);
+                    if sig.pro_sd_one_sided && px - lo < sig.pro_sd_trunc_win
+                        up = F.size(mn); up = up(up >= px);
+                        if numel(up) >= 10, ssj = max(ssj, 1.4826 * median(up - px)); end
+                    end
+                    ok_ = sbj <= sig.nope.pro_max_sd_chl && ssj <= sig.nope.pro_max_sd_size && SB.f(j) >= pk_min && ...
+                        px < syns + sig.nope.pro_max_size_rel_syn && px <= sig.pro_max_size_abs && px >= syns - sig.pro_max_size_below_syn && ...
+                        py < sig.pro_max_BL3 && pc <= sync + sig.pro_max_chlSSC_above_syn && pc >= sync - chl_lim;
+                    if ~ok_, continue, end
+                    r = B(k, :); r.x = px; r.y = py; r.f = SB.f(j); r.n = numel(m); r.pro = true; r.pile = false;
+                    r.sd_chl = sbj; r.sd_size = ssj; r.f_edge = NaN; r.pile_edge = false;
+                    B = [B; r]; kn = height(B); info.nope.sub_rows(end + 1) = kn; %#ok<AGROW>
+                    b(pos(sb_ == j)) = kn; ball(pos(sball == j)) = kn; b(pos(sball == j & sb_ ~= j)) = 0;
+                    info.nope.n_sub_pro = info.nope.n_sub_pro + sum(sball == j);
+                end
+            end
+        end
+        % runs where Pro is never assigned (preserved PE runs, set by the discrete wrapper):
+        % no basin is Pro. In split mode the basins are built there too (EN668 C002N17 PE: a
+        % basin of dim-PE Syn and particles at size -1.47 passed the Pro rules, 2,635 Pro)
+        if isfield(sig.nope, 'no_pro') && sig.nope.no_pro, B.pro(:) = false; end
+        tp = ip(ismember(b, find(B.pro)));
+        % split mode: a sizable non-Pro basin peaking below the detritus cut is the particle
+        % cloud; its events above the cut stay unassigned, not default Euk
+        % (split.detritus_basin_unas, dev Dec 2026: EN727 C06N01 CHL, 563 hand-none "Euk" on the
+        % upper edge of a 2,230-event basin at chl:size 0.26)
+        info.nope.n_detritus_basin_unas = 0;
+        if split_on && isfield(sig.split, 'detritus_basin_unas') && sig.split.detritus_basin_unas
+            db_ = find(~B.pro & B.y - B.x < sig.detritus_max_chlSSC & B.n >= 50);
+            ud_ = ip(ismember(b, db_)); ud_ = ud_(class(ud_) == 1);
+            class(ud_) = 0; info.nope.n_detritus_basin_unas = numel(ud_);
+            info.trace.det_basin_ev = false(n, 1); info.trace.det_basin_ev(ip(ismember(b, db_))) = true; %kept out of the catch-all
+        end
+        class(tp) = 7;
+        info.trace.pro_src = zeros(n, 1, 'uint8'); info.trace.pro_src(tp) = 1; info.trace.pro_src(ip(ismember(b, info.nope.sub_rows))) = 5; %(trace: 1 basin core, 2 tail, 3 below pool, 4 large tail, 5 sub-basin, 6 claim)
+        % split mode: events the Syn claim took that lie within split.claim_excl_pro_sd of a
+        % Pro basin's peak (in its own robust SDs, size and chl) are Pro, not Syn (dev Dec
+        % 2026). The claim keeps dim-PE Syn out of the density rules, but a Syn component's
+        % spread can reach into the Pro cluster (AR39B C14N11 pro: 3,734 hand Pro claimed,
+        % then rejected by the Syn checks and left unassigned)
+        info.split.n_claim_to_pro = 0;
+        if isfield(sig, 'split') && isfield(sig.split, 'claim_excl_pro_sd') && any(sp_claim) && any(B.pro)
+            ic = find(sp_claim & class == 2); dmin = Inf(size(ic));
+            for kk = find(B.pro)'
+                dmin = min(dmin, basin_dist(F.size(ic), F.BL3(ic), B, kk, sig.nope));
+            end
+            near = dmin <= sig.split.claim_excl_pro_sd;
+            % ... and only those spectrally nearer Pro (split.claim_pro_spec): the spectral feature
+            % (default PEchl, i.e. GL2:BL3; BL3 is the more sensitive chl signal for Pro, GL3 is
+            % near its floor) below the midpoint of the Pro basins' and the PE Syn's medians. The
+            % ellipse reaches the lower edge of the Syn cloud (HB1907 C19N08 pro_hi: 321 claimed
+            % hand-none events at 3.3 SD, PE:chl -0.48, Syn -0.21, Pro -0.97). PE:chl kept 3,426 of
+            % AR39B C14N11's 3,427 claimed hand Pro and took 9 of HB1907's 321; GL2:GL3 kept 2,698
+            % and took 0
+            if isfield(sig.split, 'claim_pro_spec') && ~isempty(sig.split.claim_pro_spec)
+                v = F.(char(sig.split.claim_pro_spec));
+                gp = median(v(tp), 'omitnan'); gs = median(v(class == 2 & ~sp_claim), 'omitnan');
+                if isfinite(gp) && isfinite(gs), near = near & v(ic) < (gp + gs) / 2; end
+                info.split.claim_spec_mid = (gp + gs) / 2;
+            end
+            class(ic(near)) = 7; info.trace.pro_src(ic(near)) = 6; info.split.n_claim_to_pro = sum(near); info.split.claim_to_pro = ic(near);
+        end
+        % a Pro basin's sparse edge (below nope.floor x its peak) is not Euk: unassigned
+        % (it was Pro in the Pro components; old classes leave it out)
+        info.nope.ev_basin_tmp = zeros(n, 1); info.nope.ev_basin_tmp(ip) = ball;
+        tl = ip(b == 0 & ismember(ball, find(B.pro)));
+        % ... only near the Pro cluster (nope.tail_max_sd, dev Dec 2026): within that many of
+        % the basin's own robust SDs of its peak (elliptical, size and chl). A basin's catchment
+        % can reach far from its peak: in split mode without the Syn claim, HB1907 C19N08
+        % pro_hi's Pro basin (peak -1.75, -1.39) took in 250 small hand Euks at size -0.77,
+        % chl 0.43, which the tail rule then unassigned
+        if isfield(sig.nope, 'tail_max_sd') && ~isempty(tl)
+            kb = double(ball(b == 0 & ismember(ball, find(B.pro))));
+            dz = basin_dist(F.size(tl), F.BL3(tl), B, kb, sig.nope);
+            tl = tl(dz <= sig.nope.tail_max_sd);
+        end
+        info.nope.n_tail_pro = 0;
+        if isfield(sig.nope, 'tail_pro_sd') && ~isempty(tl)
+            % ... and kept as Pro within nope.tail_pro_sd of the peak (dev Dec 2026): the sparse
+            % edge next to the cluster is Pro in the old classes and in k's Pro components
+            % (AR92 17Aug2025 ProAlt(7) Pro(24) live: 916 old Pro at size -1.33, chl -1.35,
+            % about 1.8 SD from the peak, unassigned by the tail rule)
+            kb = double(info.nope.ev_basin_tmp(tl));
+            dz = basin_dist(F.size(tl), F.BL3(tl), B, kb, sig.nope);
+            kp_ = tl(dz <= sig.nope.tail_pro_sd); class(kp_) = 7; info.trace.pro_src(kp_) = 2; tp = [tp(:); kp_(:)]; info.nope.n_tail_pro = numel(kp_); tl = tl(dz > sig.nope.tail_pro_sd);
+        end
+        class(tl) = 0; info.nope.n_pro_tail = numel(tl); nope_tail(tl) = true;
+        % ... and events just below the pool's chl:size cut near a Pro basin (nope.below_pool_pro_sd,
+        % dev Dec 2026): the cut is per event here but per component mean in the mixture, so the
+        % dim, larger edge of a Pro cluster near the chl trigger never reaches the basins (live
+        % AR92 17Aug2025 ProAlt(7) Pro(24): 916 old Pro at size -1.33, chl -1.35, chl:size
+        % -0.02, 1.4-2.5 SD from the peak, unassigned; k's Pro components keep them)
+        info.nope.n_below_pool_pro = 0;
+        if isfield(sig.nope, 'below_pool_pro_sd') && any(B.pro)
+            cnd = has_chl & ~has_pe & ~pile_ev & class == 0 & ~nope_tail & F.chlSSC <= sig.detritus_max_chlSSC_pro & isfinite(F.size) & isfinite(F.BL3);
+            if split_on, cnd = cnd & ~sp_keep; end
+            cnd = find(cnd); dz = inf(size(cnd));
+            for kb_ = find(B.pro)'
+                dk = basin_dist(F.size(cnd), F.BL3(cnd), B, kb_, sig.nope);
+                % a Pro sub-basin found above the trigger pile does not reach back into the pile
+                if ismember(kb_, info.nope.sub_rows), dk(F.BL3(cnd) <= edge.BL3 + sig.nope.sub_min_above_edge) = Inf; end
+                dz = min(dz, dk);
+            end
+            cnd = cnd(dz <= sig.nope.below_pool_pro_sd); class(cnd) = 7; info.trace.pro_src(cnd) = 3; tp = [tp(:); cnd(:)]; info.nope.n_below_pool_pro = numel(cnd);
+        end
+        % ... and Pro's large tail (nope.large_tail_max_dchlSSC, dev Dec 2026): no-PE events in a Pro
+        % basin's catchment (or in no basin) that are larger than its peak, up to Syn size plus
+        % nope.large_tail_max_above_syn, at the peak's chl:size (within the cut) are Pro, not the
+        % catch-all's Euk. Fall Pro tail up the size-chl diagonal past the tail limit (live AR79
+        % 08Nov2023(9) Sample(35): 394 old-none events at chl:size 1.18, Pro peak 1.10, old Euks
+        % 1.77; size -1.05, Syn -1.27). HB1907 C19N08's small Euks in the Pro catchment sit at
+        % chl:size 1.29 against that Pro peak's 0.36 and stay Euk
+        info.nope.n_large_tail_pro = 0;
+        if isfield(sig.nope, 'large_tail_max_dchlSSC') && any(B.pro)
+            [~, kb_] = max(B.n .* B.pro); pcs = B.y(kb_) - B.x(kb_);
+            ebm = info.nope.ev_basin_tmp;
+            cnd = class == 1 & has_chl & ~has_pe & ~pile_ev & (ismember(ebm, find(B.pro)) | ebm == 0) & F.size > B.x(kb_) & ...
+                F.size <= syns + sig.nope.large_tail_max_above_syn & abs(F.chlSSC - pcs) <= sig.nope.large_tail_max_dchlSSC;
+            if split_on, cnd = cnd & ~sp_keep; end
+            class(cnd) = 7; info.trace.pro_src(cnd) = 4; tp = [tp(:); find(cnd)]; info.nope.n_large_tail_pro = sum(cnd);
+        end
+        % noise basins (nope.noise_max_GL2GL3 / noise_max_above_edge, dev Dec 2026): a non-Pro
+        % basin with a red spectrum (median GL2:GL3 below the cut) whose peak sits just above
+        % the chl trigger edge is trigger noise or detritus, not Euk: unassigned and kept out of
+        % the catch-all, so the later Euk and large-Pro steps cannot take it. Survey of 922
+        % basins in 339 preserved runs (split mode): hand-Euk basins GL2:GL3 0.28-0.52 and
+        % 1.2-3.2 above the edge (10th-90th pct); hand-none basins -0.66 to +0.07 and
+        % 0.07-0.36. Basins with GL2:GL3 < 0.1 and < 0.4 above the edge held ~7,100 false Pro
+        % (EN661 C01N07 CHL, EN668 C001N01 CHL, the hand-none bands of EN644 C01N07, EN617
+        % C12N14, AR38 C18N05) and ~2,100 false Euk, against ~1,200 hand Pro and ~600 hand Euk
+        B.noise = false(height(B), 1); info.nope.n_noise = 0;
+        if (isfield(sig.nope, 'noise_max_GL2GL3') && isfield(edge, 'BL3'))
+            for k = find(~B.pro)'
+                m = ip(b == k); if isempty(m), continue, end
+                gg = median(F.GL2GL3(m), 'omitnan');
+                if isfield(sig.nope, 'noise_max_GL2GL3') && isfield(edge, 'BL3'), B.noise(k) = gg < sig.nope.noise_max_GL2GL3 && B.y(k) - edge.BL3 < sig.nope.noise_max_above_edge; end
+            end
+            nz = ip(ismember(ball, find(B.noise)));
+            class(nz) = 0; nope_tail(nz) = true; info.nope.n_noise = numel(nz);
+        end
+        info.nope.n_pro = numel(tp); info.nope.basins = B; info.nope.pro_basins = find(B.pro);
+        info.nope.ev_basin = zeros(n, 1, 'uint16'); info.nope.ev_basin(ip) = ball; info.nope.ev_core = false(n, 1); info.nope.ev_core(ip(b > 0)) = true;
+        info.nope.syn = [syns sync];
     end
 end
 info.trace.gmm_label = mu.label(comp); info.trace.gmm_outlier = d2own > chi2inv(cfg.outlier_p, size(X, 2)); info.trace.has_chl = has_chl;
@@ -583,6 +914,14 @@ if any(class == 2)
 end
 info.syn_PE_floor = syn_PE_floor;
 syn_rejected = syn & class == 0; %re-checked as Euks below
+% split mode: claimed events the Syn check rejected, without PE, rejoin the default Euk
+% (split.claim_fallback_euk, dev Dec 2026: EN706 C20N22 CHL, 278 hand Euk at PE:chl -1.55
+% claimed by a wide Syn component, then left unassigned)
+info.split.n_claim_fallback_euk = 0;
+if split_on && isfield(sig.split, 'claim_fallback_euk') && sig.split.claim_fallback_euk && ~(isfield(sig, 'nope') && isfield(sig.nope, 'no_pro') && sig.nope.no_pro) %not PE runs (EN655 C07N13 PE: +137 hand-none Euk)
+    fb_ = sp_claim & class == 0 & info.trace.after_detritus == 2 & ~has_pe & F.chlSSC > sig.detritus_max_chlSSC;
+    class(fb_) = 1; info.split.n_claim_fallback_euk = sum(fb_);
+end
 info.trace.after_syncheck = class;
 info.trace.syn_ref0 = struct('PEchl', syn_PEchl, 'GL2GL3', syn_GL2GL3, 'BL3', syn_BL3, 'size', syn_size, 'GL2GL3_range', syn_range);
 % the tolerances above are broad, so take the file's Syn position from the checked events,
@@ -598,7 +937,11 @@ class(class == 1 & F.size < syn_size - sig.euk_min_size_below_syn) = 0;
 % ... and Euks smaller than the Syn peak must be brighter in chl than Pro can be:
 % small no-PE events dimmer than pro_max_BL3 are Pro-like (bright Pro in files run
 % without Pro settings, or Pro the mixture did not separate), not Euks (Nov 2026)
+% Not in runs where Pro is never assigned (sig.no_pro_runtype, set by the discrete wrapper
+% for preserved PE runs, Dec 2026): Pro carry no PE and are not recorded there, and the
+% cut took the smallest Euks at the Syn peak size (EN668 C002N17 PE: 1,791 hand Euk)
 euk_prolike = ~has_pe & F.size < syn_size & F.BL3 < sig.pro_max_BL3;
+if isfield(sig, 'no_pro_runtype') && sig.no_pro_runtype, euk_prolike(:) = false; end
 class(class == 1 & euk_prolike) = 0;
 info.trace.euk_prolike = euk_prolike;
 % Euks carry no PE: events named Euk that have PE with about the PE:chl of this file's
@@ -793,8 +1136,14 @@ spec_ok = satG2 | F.PEchl < syn_PEchl - sig.peeuk_spec_PEchl_below_syn | F.GL2 -
 % summer files). Fixed cuts are the fallback when there are too few large Euks
 big = F.size > syn_size + sig.peeuk_size_above_syn;
 eub = class == 1 & big & F.BL3 > chl_min;
+% (split.peeuk_fit_max_above_floor, dev Dec 2026) in split mode large PE euks with low PE:chl
+% (bright chl) fall below the PE cut, go to the no-PE side and default to Euk, so they join
+% this set and lift the floor above themselves (live AR39B Sample(124): 239 old PE euks
+% at GL2 ~0 beside 888 Euks at GL2 -2.2, spillover SD 0.15 -> 0.58, 227 PE euks lost).
+% Spillover-only Euks sit near the GL2 floor; leave out events clearly above it
+if split_on && isfield(sig.split, 'peeuk_fit_max_above_floor'), eub = eub & F.GL2 <= pe_min + sig.split.peeuk_fit_max_above_floor; end
 pe_big = has_pe & F.GL2 > sig.peeuk_min_GL2;
-info.peeuk_spill = []; info.trace.peeuk_fit = eub;
+info.peeuk_spill = []; info.trace.peeuk_fit = eub; info.trace.sp_pe = sp_pe; info.pe_min_GL2_used = pe_min;
 if sum(eub) >= sig.peeuk_spill_min_n
     bs = robustfit(F.BL3(eub), F.PEchl(eub));
     rs = F.PEchl(eub) - (bs(1) + bs(2) * F.BL3(eub));
@@ -1168,6 +1517,14 @@ if any(pe3)
                     ss = sqrt((rs(bb2(i3))^2 + rs(bb2(i4))^2) / 2); sp = sqrt((rs(pe2(i3))^2 + rs(pe2(i4))^2) / 2);
                     m3 = [median(bb2(i3)) median(pe2(i3))]; m4 = [median(bb2(i4)) median(pe2(i4))];
                     d3 = hypot((bb2 - m3(1)) / ss, (pe2 - m3(2)) / sp); d4 = hypot((bb2 - m4(1)) / ss, (pe2 - m4(2)) / sp);
+                    % ... or Mahalanobis on the two groups' pooled robust covariance (crypto_2d.boundary_mahal,
+                    % dev Dec 2026): scatter and PE are correlated within each group, so per-axis SDs give
+                    % axis-aligned shapes that ignore the tilt
+                    if isfield(V2, 'boundary_mahal') && V2.boundary_mahal
+                        Cp = (group_cov([bb2(i3) pe2(i3)]) + group_cov([bb2(i4) pe2(i4)])) / 2 + 0.02^2 * eye(2);
+                        z3 = [bb2 - m3(1), pe2 - m3(2)]; z4 = [bb2 - m4(1), pe2 - m4(2)];
+                        d3 = sqrt(sum((z3 / Cp) .* z3, 2)); d4 = sqrt(sum((z4 / Cp) .* z4, 2));
+                    end
                     to3 = i4 & d3 < V2.boundary_r * d4; to4 = i3 & d4 < V2.boundary_r * d3;
                     class(to3) = 3; class(to4) = 4; info.crypto_split.n_boundary = sum(to3 | to4);
                 end
@@ -1353,7 +1710,19 @@ else
     cell_pe = has_pe & F.GL2 > pe_min + sig.cell_PE_below_syn;
 end
 if ~isfield(info.trace, 'euksyn_lowchl'), info.trace.euksyn_lowchl = false(n, 1); end
-left = class == 0 & (cell_pe | cell_chl) & ~euk_below_gap & ~pile_ev & ~(info.trace.euksyn_lowchl & sig.euksyn_low_chl_class == 0);
+% (no-PE density rules: a Pro basin's sparse edge stays unassigned; with Euk neighbours the
+% catch-all made it Euk, AR78 01Nov2023(13) Sample(14): 112 of 1,485, most of the Euk excess)
+left = class == 0 & (cell_pe | cell_chl) & ~euk_below_gap & ~pile_ev & ~nope_tail & ~(info.trace.euksyn_lowchl & sig.euksyn_low_chl_class == 0);
+if isfield(info.trace, 'det_basin_ev'), left = left & ~info.trace.det_basin_ev; end
+% events well inside a mixture component named detritus stay unassigned (catchall_skip_det_comp,
+% dev Dec 2026): the catch-all gave them their Syn or Euk neighbours' class along the edge of a
+% detritus streak (EN655 C10N13 CHL: component at chl:size 0.50, PE:chl -0.78, 610 of 746
+% hand none; 37 catch-all Syn and 92 catch-all Euk from it)
+if isfield(sig, 'catchall_skip_det_comp') && sig.catchall_skip_det_comp && isfield(info.trace, 'comp_ev') && isfield(info.trace, 'd2own') && height(mu) > 0
+    ce_ = info.trace.comp_ev(:); dc_ = false(n, 1); k_ = ce_ > 0;
+    dc_(k_) = mu.label(ce_(k_)) == 0 & info.trace.d2own(k_) <= chi2inv(cfg.outlier_p, size(X, 2));
+    info.n_catchall_det_comp_skipped = sum(left & dc_); left = left & ~dc_;
+end
 refset = ismember(class, [1 2 3 4 5 6 7 8]);
 info.n_catchall = 0; info.n_catchall_syn_clump = 0; info.n_catchall_crypto_margin = 0;
 info.trace.catchall_syn_proposed = false(n, 1); %events the catch-all proposed as Syn, kept or not (pe_syn_trim)
@@ -1479,6 +1848,13 @@ if any(left) && sum(refset) >= sig.min_ref_n
     end
     info.n_catchall_syn_clump_any = sum(anyc & ok);
     info.n_catchall_syn_clump = sum((clumpz | anyc) & ok);
+    % catch-all Syn needs chl clear of the no-chl band (catchall_syn_min_above_band, dev Dec
+    % 2026): dim PE particles at the band took Syn neighbours and passed the Syn rules
+    % (EN668 C002N17 PE: 5,364 hand-none events at chl -1.33, band -1.41, chl:size 0.22;
+    % TN368 15N24(1) PE: 739 at the band). The same test names Syn components (syn_comp_rule)
+    if isfield(sig, 'catchall_syn_min_above_band') && isfinite(info.chl_band)
+        ok(nl == 2 & fz.BL3 < info.chl_band + sig.catchall_syn_min_above_band) = false;
+    end
     nl(~ok) = 0;
     class(left) = nl;
     left(left) = ok;
@@ -1641,6 +2017,37 @@ info.dim_euk = struct('n', 0, 'pile', false, 'stats', {[]});
 if sig.dim_euk_class && isfield(edge, 'BL3') && any(class == 2)
     dc = class == 1 & ~has_pe & F.size >= syn_size + sig.dim_euk_size_above(1) & F.size <= syn_size + sig.dim_euk_size_above(2) & ...
         F.chlSSC > sig.detritus_max_chlSSC & F.chlSSC < sig.dim_euk_max_chlSSC;
+    % ... and, with dim_euk_from_unassigned (Dec 2026 test), the unassigned events in the
+    % same window (not the trigger pile, not wide pulses): earlier steps split the AR77
+    % branch between Euk and unassigned differently from file to file (11Oct2023(2)
+    % Sample(28-31): 642-858 events in the window, 1-649 of them still Euk), so a count
+    % of the Euks alone crossed dim_euk_min_n back and forth
+    if sig.dim_euk_from_unassigned
+        dc = dc | (class == 0 & ~has_pe & ~pile_ev & ~pro_eukrun_pile & ~info.trace.wide_pulse & ...
+            F.size >= syn_size + sig.dim_euk_size_above(1) & F.size <= syn_size + sig.dim_euk_size_above(2) & ...
+            F.chlSSC > sig.detritus_max_chlSSC & F.chlSSC < sig.dim_euk_max_chlSSC);
+    end
+    % ... and with the no-PE rules on (sig.nope.on, Dec 2026 prototype), the window and the
+    % fixed chl:size limit only pick the basin: no-PE Euks and unassigned cells (not pile,
+    % not wide pulses) above Syn size are split into density basins in size vs chl, and
+    % class 10 is every such event in a basin whose peak lies in the window (size, chl:size
+    % between the detritus cut and dim_euk_max_chlSSC). The boundary with the bright Euks is
+    % then this file's own valley, not 0.8 (AR77 12Oct2023(4) Sample(31): the fixed limit
+    % cut through the branch, which carries on as Euk above it at the same size and PE)
+    if sig.nope.on
+        pool10 = ~has_pe & ~pile_ev & ~pro_eukrun_pile & F.chlSSC > sig.detritus_max_chlSSC & F.size > syn_size & ...
+            (class == 1 | (class == 0 & ~info.trace.wide_pulse)) & isfinite(F.BL3);
+        dc = false(n, 1); info.dim_euk.basins = table;
+        i10 = find(pool10);
+        if numel(i10) >= sig.dim_euk_min_n
+            [b10, B10] = density_basins(F.size(i10), F.BL3(i10), sig.nope);
+            pc = B10.y - B10.x;
+            B10.dim = B10.x >= syn_size + sig.dim_euk_size_above(1) & B10.x <= syn_size + sig.dim_euk_size_above(2) & ...
+                pc > sig.detritus_max_chlSSC & pc < sig.dim_euk_max_chlSSC;
+            dc(i10(ismember(b10, find(B10.dim)))) = true;
+            info.dim_euk.basins = B10;
+        end
+    end
     info.dim_euk.n_cand = sum(dc); info.dim_euk.syn_size = syn_size;
     if sum(dc) >= sig.dim_euk_min_n
         [isp, st] = edge_pop_is_pile(F, dc, edge.BL3, info.pulse_ref_AH, sig);
@@ -1659,6 +2066,12 @@ if sig.euk_chl_in_v2 && isfield(edge, 'BL3')
     info.euk_chl_pile_peak = ci.pile_peak; info.euk_chl_pile_ratio = ci.pile_ratio;
     info.n_euk_lowchl = ci.n_lowchl; info.n_euk_dim = ci.n_dim; info.n_euk_highpe = ci.n_highpe;
     class(euk_chl_low) = 0;
+end
+% low-chl clouds among the Euks by density basins (euk_low_cloud; dev Dec 2026)
+info.euk_low = struct('ref', NaN, 'n', 0, 'basins', table);
+if isfield(sig, 'euk_low') && sig.euk_low.on && sig.euk_chl_in_v2 && isfield(edge, 'BL3')
+    [lw, info.euk_low] = euk_low_cloud(class, F, sig, edge.BL3);
+    class(lw) = 0; euk_chl_low = euk_chl_low | lw;
 end
 % the rest of the Pro cluster in files run without Pro settings (Nov 2026): the mixture
 % can give a Pro cluster Euk components; only their small dim part was unassigned as
@@ -1816,6 +2229,15 @@ mu.GL2 = mu.PEchl + mu.BL3;
 mu.chlSSC = mu.BL3 - mu.SSC;
 mu.label = zeros(height(mu), 1);
 mu.gl3ok = false(height(mu), 1);
+% reference Syn PE:chl for syn_comp_nonpe: weighted mean of Syn-spectrum components above the
+% detritus cut (dev Dec 2026)
+syn_ref = NaN;
+if isfield(sig, 'syn_comp_nonpe') || isfield(sig, 'syn_comp_low')
+    fl3 = finfo.floor.GL3 + sig.comp_ratio_min_above_floor;
+    r_ = mu.PEchl > sig.pe_min_PEchl & mu.GL2 > pe_min & (mu.GL2GL3 > sig.syn_min_GL2GL3 | mu.GL2 - mu.GL2GL3 <= fl3) & mu.chlSSC >= sig.detritus_max_chlSSC;
+    if any(r_), w_ = g.ComponentProportion(:); syn_ref = sum(w_(r_) .* mu.PEchl(r_)) / sum(w_(r_)); end
+end
+mu.syn_ref_PEchl = repmat(syn_ref, height(mu), 1);
 for c = 1:height(mu)
     m = mu(c, :);
     comp_pe = m.PEchl > sig.pe_min_PEchl && m.GL2 > pe_min;
@@ -1828,7 +2250,44 @@ for c = 1:height(mu)
     % at chl:size 0.27-1.32, below the preserved cut of 0.6; HB1907 C19N08 pro_hi lost every
     % Pro component when the 0.6 cut applied here, classifier review step 3)
     pro_cand = pro_measured && ~comp_pe && m.BL3 < sig.pro_max_BL3 && sdB(c) <= sig.pro_max_sd_BL3;
-    if m.chlSSC < sig.detritus_max_chlSSC_pro || (m.chlSSC < sig.detritus_max_chlSSC && ~pro_cand)
+    % ... and Syn-spectrum components theirs (syn_comp_min_chlSSC, Dec 2026): hand Syn in
+    % preserved PE runs reach chl:size 0.26, and a fit that slices the Syn cluster along
+    % chl:size puts components at 0.43-0.55 (EN668 C002N17 PE: 8,850 hand Syn unassigned).
+    % Low-chl particle components sit at chl:size -1.0 to +0.1
+    syn_cand = comp_pe && (m.GL2GL3 > sig.syn_min_GL2GL3 || ~comp_gl3ok) && isfield(sig, 'syn_comp_min_chlSSC') && ...
+        m.chlSSC >= min(sig.detritus_max_chlSSC, sig.syn_comp_min_chlSSC);
+    % ... and (syn_comp_rule, dev Dec 2026, survey of 2,559 PE-side components in 339 preserved
+    % runs): below the detritus cut only in runs where Pro is never assigned (PE runs: 10 of 25
+    % such components mostly hand Syn, 60,728 events; CHL and Pro runs: 1 of 72), at Syn size
+    % (hand-Syn components -1.5 to -1.3; hand-none ones -1.6 to +0.14, median -0.49), and with
+    % chl clear of the run's no-chl band (median chl of events with PE:chl > 0 and chl:size < 0,
+    % -1.44 to -1.13 in PE runs): hand-Syn components 0.36-0.56 above it, EN617 C21N20 PE's
+    % particle component at it. Keeps 54,419 of 57,565 hand Syn events, 6,792 of 49,961 hand none
+    if syn_cand && isfield(sig, 'syn_comp_rule') && sig.syn_comp_rule && m.chlSSC < sig.detritus_max_chlSSC
+        pe_run_ = isfield(sig, 'nope') && isfield(sig.nope, 'no_pro') && sig.nope.no_pro;
+        size_band_ok_ = m.SSC <= sig.syn_comp_max_size && (isnan(finfo.chl_band) || m.BL3 - finfo.chl_band >= sig.syn_comp_min_above_band);
+        % Pro and CHL runs (syn_comp_nonpe, dev Dec 2026): a component that is Syn in PE as
+        % well, with PE:chl near the run's Syn and GL2 clear of the PE floor (EN706 C10N07 pro:
+        % the fit split the dim Syn into a component at chl:size 0.43, PE:chl -0.03, 361 of
+        % its 377 PE events hand Syn)
+        nonpe_ok_ = false;
+        if ~pe_run_ && isfield(sig, 'syn_comp_nonpe') && isfinite(syn_ref)
+            nonpe_ok_ = abs(m.PEchl - syn_ref) <= sig.syn_comp_nonpe.max_dPEchl && m.GL2 >= pe_min + sig.syn_comp_nonpe.min_GL2_above_floor;
+        end
+        syn_cand = size_band_ok_ && (pe_run_ || nonpe_ok_);
+    end
+    % ... and (syn_comp_low, dev Dec 2026, live): just below the detritus cut, a component that is
+    % Syn in PE (Syn spectrum, PE:chl near the run's Syn, GL2 clear of the PE floor) at Syn size.
+    % In split mode the fit slices the dim end of the Syn cloud near the chl trigger into its own
+    % components (AR77 12Oct(4) Sample(21): chl:size 0.01-0.03, PE:chl 0.38-0.48, 3,350 of k's
+    % Syn; Sample(45): -0.05 to 0.04, 2,360)
+    syn_low_ = false;
+    if ~syn_cand && isfield(sig, 'syn_comp_low') && comp_pe && (m.GL2GL3 > sig.syn_min_GL2GL3 || ~comp_gl3ok) && isfinite(syn_ref) && ...
+            m.chlSSC < sig.detritus_max_chlSSC && m.chlSSC >= sig.syn_comp_low.min_chlSSC
+        syn_low_ = m.SSC <= sig.syn_comp_low.max_size && abs(m.PEchl - syn_ref) <= sig.syn_comp_low.max_dPEchl && m.GL2 >= pe_min + sig.syn_comp_low.min_GL2_above_floor;
+        syn_cand = syn_low_;
+    end
+    if (m.chlSSC < sig.detritus_max_chlSSC_pro && ~syn_low_) || (m.chlSSC < sig.detritus_max_chlSSC && ~pro_cand && ~syn_cand)
         mu.label(c) = 0;                      %scatter without matching chlorophyll
     elseif comp_pe && (m.GL2GL3 > sig.syn_min_GL2GL3 || ~comp_gl3ok)
         mu.label(c) = 2;                      %Syn PE spectrum
@@ -2025,5 +2484,132 @@ end
 if best > V.nodip && 1.4826 * mad(x, 1) <= V.max_sd && abs(median(x) - rcut) <= V.near
     if median(x) < rcut, rcut = Inf; else, rcut = -Inf; end
     valley = rcut;
+end
+end
+
+function [b, B, ball] = density_basins(x, y, p)
+% density basins of the points (x, y) (Dec 2026, no-PE rules prototype): a 2D histogram
+% on a p.grid lattice smoothed with a Gaussian of SD p.bw; each cell climbs to its
+% highest neighbour until it reaches a peak, so every cell belongs to one peak's basin.
+% Basins whose saddle with a neighbour is at least p.merge x the lower peak are merged
+% into the higher (shallow valleys are not separate clusters). b: basin of each point
+% (0 where the density is below p.floor x its basin's peak; ball: basin of every point);
+% B: peak x, y, density, n
+g = p.grid; bw = p.bw; pad = 3 * bw + g;
+xe = floor((min(x) - pad) / g) * g:g:ceil((max(x) + pad) / g) * g;
+ye = floor((min(y) - pad) / g) * g:g:ceil((max(y) + pad) / g) * g;
+H = histcounts2(x, y, xe, ye);
+r = ceil(3 * bw / g); k1 = exp(-0.5 * ((-r:r) * g / bw) .^ 2); k1 = k1 / sum(k1);
+f = conv2(k1, k1, H, 'same');
+[nx, ny] = size(f);
+fp = -Inf(nx + 2, ny + 2); fp(2:end - 1, 2:end - 1) = f;
+[I, J] = ndgrid(1:nx, 1:ny);
+best = f; par = sub2ind([nx ny], I, J);
+for di = -1:1
+    for dj = -1:1
+        if di == 0 && dj == 0, continue, end
+        v = fp((2:nx + 1) + di, (2:ny + 1) + dj);
+        up = v > best;
+        best(up) = v(up);
+        ii = min(max(I + di, 1), nx); jj = min(max(J + dj, 1), ny);
+        q = sub2ind([nx ny], ii, jj); par(up) = q(up);
+    end
+end
+par = par(:);
+while true
+    p2 = par(par);
+    if isequal(p2, par), break, end
+    par = p2;
+end
+lab = par; %root cell of each cell
+% saddles between adjacent basins (4-neighbours)
+L = reshape(lab, nx, ny);
+pairs = zeros(0, 3);
+for d = 1:2
+    if d == 1, a = L(1:end - 1, :); c = L(2:end, :); fa = f(1:end - 1, :); fc = f(2:end, :);
+    else, a = L(:, 1:end - 1); c = L(:, 2:end); fa = f(:, 1:end - 1); fc = f(:, 2:end); end
+    dd = a ~= c;
+    pairs = [pairs; double(a(dd)) double(c(dd)) min(fa(dd), fc(dd))]; %#ok<AGROW>
+end
+root = unique(lab);
+rmap = containers.Map('KeyType', 'double', 'ValueType', 'double');
+for i = 1:numel(root), rmap(root(i)) = root(i); end
+if ~isempty(pairs)
+    lohi = sort(pairs(:, 1:2), 2);
+    [u, ~, ic] = unique(lohi, 'rows');
+    sad = accumarray(ic, pairs(:, 3), [], @max);
+    [sad, o] = sort(sad, 'descend'); u = u(o, :);
+    for i = 1:size(u, 1)
+        ra = findroot(rmap, u(i, 1)); rb = findroot(rmap, u(i, 2));
+        if ra == rb, continue, end
+        if sad(i) >= p.merge * min(f(ra), f(rb))
+            if f(ra) >= f(rb), rmap(rb) = ra; else, rmap(ra) = rb; end
+        end
+    end
+end
+fin = zeros(size(lab));
+for i = 1:numel(root), fin(lab == root(i)) = findroot(rmap, root(i)); end
+pk = unique(fin);
+ix = discretize(x, xe); iy = discretize(y, ye);
+cix = sub2ind([nx ny], ix, iy);
+pb = fin(cix);
+[~, b] = ismember(pb, pk); ball = b;
+below = f(cix) < p.floor * f(pk(b));
+b(below) = 0;
+[pki, pkj] = ind2sub([nx ny], pk);
+xc = (xe(1:end - 1) + xe(2:end)) / 2; yc = (ye(1:end - 1) + ye(2:end)) / 2;
+B = table(xc(pki(:))', yc(pkj(:))', f(pk(:)), accumarray(b(b > 0), 1, [numel(pk) 1]), 'VariableNames', {'x' 'y' 'f' 'n'});
+end
+
+function r = findroot(m, k)
+r = m(k);
+while r ~= k
+    k = r; r = m(k);
+end
+end
+
+
+function d = basin_dist(xs, ys, B, kb, nope)
+% distance of events from Pro basin peaks in units of the basin's spread: Mahalanobis on the
+% basin's robust covariance (nope.pro_mahal), else per-axis robust SDs (axis-aligned ellipse).
+% kb: one basin row, or one row per event
+kb = kb(:); xs = xs(:); ys = ys(:);
+if isscalar(kb), kb = repmat(kb, size(xs)); end
+dx = xs - B.x(kb); dy = ys - B.y(kb);
+d = hypot(dx ./ B.sd_size(kb), dy ./ B.sd_chl(kb));
+if isfield(nope, 'pro_mahal') && nope.pro_mahal && ismember('c11', B.Properties.VariableNames)
+    a = B.c11(kb); c = B.c12(kb); e = B.c22(kb); dt = a .* e - c .^ 2;
+    ok = isfinite(dt) & dt > 0;
+    d(ok) = sqrt((e(ok) .* dx(ok) .^ 2 - 2 * c(ok) .* dx(ok) .* dy(ok) + a(ok) .* dy(ok) .^ 2) ./ dt(ok));
+end
+end
+
+
+function C = basin_cov(x, y, px, py, edge, sb, nope)
+% robust 2x2 covariance of a basin's events about its peak (fast MCD). If the chl trigger cuts
+% the cloud within nope.mahal_trunc_sd x the chl SD below the peak, the half above the peak is
+% point-reflected through it (keeps the size-chl correlation, drops the cut half)
+C = [];
+ok = isfinite(x) & isfinite(y); x = x(ok); y = y(ok);
+trunc = isfield(edge, 'BL3') && py - edge.BL3 < nope.mahal_trunc_sd * sb;
+if trunc
+    u = y >= py; x = [x(u); 2 * px - x(u)]; y = [y(u); 2 * py - y(u)];
+end
+if numel(x) < 30, return, end
+if numel(x) > 6000, r = RandStream('mt19937ar', 'Seed', 1); i = randperm(r, numel(x), 6000); x = x(i); y = y(i); end
+try
+    [C, ~] = robustcov([x y], 'Method', 'fmcd', 'OutlierFraction', 0.25);
+catch
+    C = [];
+end
+end
+
+
+function C = group_cov(X)
+% robust 2x2 covariance of one group (fast MCD from 30 events; sample covariance below that)
+X = X(all(isfinite(X), 2), :);
+C = cov(X);
+if size(X, 1) >= 30
+    try, C = robustcov(X, 'Method', 'fmcd', 'OutlierFraction', 0.25); catch, end
 end
 end

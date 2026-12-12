@@ -81,6 +81,8 @@ cfg.sig.euk_chl_in_v2 = false;        %the cut is applied here after the discret
 cfg.sig.euk_chl.pile_gate = false;    %per-run Euk chl:size cut (euk_chl_cut, settings as classifier_config) without the live trigger-pile gate
 cfg.sig.pro_in_euk_runs = false;      %v2 Pro at the chl edge in runs without Pro settings: off, Pro in CHL runs is assigned here (pro_in_chl_runs)
 cfg.sig.dim_euk_class = false;        %v2 class 10 (small, low chl:size Euk-like cells): off until tested on the preserved hand gates
+cfg.sig.nope.pro_max_size_rel_syn = 0.05; %no-PE density rules: preserved Pro basin peak may be as large as Syn (EN655 C15N09: Pro -1.25, Syn -1.24)
+cfg.sig.nope.lp_route = true;          %no-PE density rules: compact basins too large for the Pro size rules are Pro on the Pro side of lp_lda (deep large Pro, HB1907 C04N02)
 cfg.sig.cryptokeep = struct('on', true, 'PEchl_above_euk', 0.5);  %events v2 had as crypto before its event-level PE test keep it with a crypto spectrum, size > Syn + peeuk_size_above_syn and PE:chl this far above the clear Euks (assign_class_discrete; EN649 C21N18)
 cfg.sig.lowpe_crypto = struct('on', true, 'min_n', 100, 'min_rejected_frac', 0.8, 'size_above_syn', 1.0, 'PEchl_above_euk', 0.5, 'PEchl_below_syn', 0.5, 'chlSSC_below_euk', 0.4, 'max_sd_size', 0.35, 'max_sd_PEchl', 0.35);  %Syn-named components the Syn check rejected that are low-PE crypto (assign_class_discrete; EN727 C20N02)
 cfg.sig.euk_restore_margin = 0.5;  %v2 Pro-like small Euks back to Euk where the Pro-vs-Euk score (lp_lda) is below -this (Euk side, with a margin)
@@ -195,4 +197,20 @@ cfg.sig.syn_GL2GL3_default = 0.37; %live 0.35
 % kept (preserved Syn are ~0.3 brighter, so almost none fall short of it)
 cfg.sig.syn_type_edges = cfg.sig.syn_type_edges + 0.06; %[-0.34 -0.04 0.25]
 cfg.sig.syn_mix.mu0 = cfg.sig.syn_mix.mu0 + 0.06; %mixture type positions shifted the same way (band noise as live; preserved Syn are brighter)
+% Dec 2026 redesign, preserved runs (test-bed variant t, 12 Dec 2026). Live-only parts off:
+cfg.sig = rmfield(cfg.sig, {'euk_af_in_v2' 'syn_comp_low'}); %the wrapper sets the Euk autofluorescence cut itself; live dim-Syn rescue
+cfg.sig.split = rmfield(cfg.sig.split, 'peeuk_fit_max_above_floor'); %live PE euk fit fix
+cfg.sig.euk_low = rmfield(cfg.sig.euk_low, 'max_share'); %live AR77 dim Euk branch
+cfg.sig.euk_low.gl2gl3_test = true;   %low-chl Euk cloud also needs a red (particle-like) spectrum
+cfg.sig.split.min_GL2 = -1.3;         %PE fit: GL2 above this where Pro are assigned (dim Pro cross the PE:chl cut; TN368 C38N24)
+cfg.sig.split.detritus_basin_unas = true; %a non-Pro basin of 50+ events peaking below the detritus cut is the particle cloud: unassigned (EN727 C06N01)
+cfg.sig.split.claim_fallback_euk = true;  %claimed events the Syn check rejects go back to Euk, not PE runs (EN706 C20N22)
+cfg.sig.nope.noise_max_GL2GL3 = 0.1;  %noise basins: non-Pro basins with median GL2:GL3 below this ...
+cfg.sig.nope.noise_max_above_edge = 0.4; %... peaking less than this above the chl trigger are unassigned
+cfg.sig.prolike_off_pe = true;        %no Pro-like Euk cut in PE runs
+cfg.sig.lp_skip_if_basin = true;      %no large-Pro fit when a Pro basin is found
+cfg.sig.catchall_syn_min_above_band = 0.2; %catch-all Syn at least this above the no-chl band ...
+cfg.sig.catchall_syn_band_pe_only = true;  %... in PE runs only (the wrapper drops it elsewhere; EN720 C16N19(1) dim Syn)
+cfg.sig.catchall_skip_det_comp = true;     %detritus-component events out of the catch-all, CHL runs only (the wrapper turns it off elsewhere; EN655 C10N13)
+cfg.sig.syn_comp_nonpe = struct('max_dPEchl', 0.3, 'min_GL2_above_floor', 0.5); %Pro and CHL runs: Syn-spectrum components below the detritus cut are Syn (EN706 C10N07 dim Syn)
 end

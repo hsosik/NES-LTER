@@ -69,7 +69,7 @@ writetable(S, fullfile(outdir, 'summary.csv'));
 end
 
 function r = score_one(Li, sigover, gc)
-root = '\\sosiknas1\lab_data\Attune\cruise_data\';
+root = '\\sosiknas1\lab_data\Attune\cruise_data\'; if ~isempty(getenv('ATTUNE_DATA_ROOT')), root = getenv('ATTUNE_DATA_ROOT'); end %local test-bed mirror (Dec 2026)
 cd0 = char(Li.cruisedir); fn = char(Li.file);
 P = cruise_paths(cd0, Root=root);
 cfg = classifier_config(); cfg.cruise = extractAfter(cd0, '_'); cfg.gmm_cache_dir = gc;

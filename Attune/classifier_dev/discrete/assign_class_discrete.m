@@ -45,7 +45,19 @@ end
 runtype = char(runtype);
 pro_run = strcmp(runtype, 'pro');
 assign_pro = pro_run || (strcmp(runtype, 'CHL') && cfg.sig.pro_in_chl_runs);
-[cfg.sig.pe_min_PEchl, info_pe] = euk_autofluor_cut(fcsdat, fcshdr, ref, cfg, runtype);
+[cfg.sig.pe_min_PEchl, info_pe] = euk_af_cut(attune_features(fcsdat, fcshdr, ref), cfg.sig, runtype); %shared with live (euk_af_cut.m)
+if isfield(cfg.sig, 'nope') && strcmp(runtype, 'PE'), cfg.sig.nope.no_pro = true; end %no density-basin Pro in PE runs
+cfg.sig.no_pro_runtype =strcmp(runtype, 'PE') && isfield(cfg.sig, 'prolike_off_pe') && cfg.sig.prolike_off_pe; %no Pro-like Euk cut in PE runs (dev Dec 2026)
+% catch-all Syn band margin (dev, Dec 2026) in PE runs only: there the low-chl PE events near the
+% no-chl band are particles (EN668 C002N17, TN368 15N24(1)); in Pro and CHL runs they are dim Syn
+% (EN720 C16N19(1) 336 hand Syn of 349 rejected, EN687 C10N10, EN706 C10N07)
+if ~strcmp(runtype, 'PE') && isfield(cfg.sig, 'catchall_syn_min_above_band') && isfield(cfg.sig, 'catchall_syn_band_pe_only') && cfg.sig.catchall_syn_band_pe_only
+    cfg.sig = rmfield(cfg.sig, 'catchall_syn_min_above_band');
+end
+% detritus-component events kept out of the catch-all in CHL runs only (catchall_skip_det_comp,
+% dev Dec 2026): helped every CHL run tested (EN655 C10N13 0.965 -> 0.970); in Pro runs it cost
+% hand Syn (EN687 C10N10 ~300) and in PE runs it was mixed (EN617 C21N20 0.978 -> 0.969)
+if ~strcmp(runtype, 'CHL') && isfield(cfg.sig, 'catchall_skip_det_comp'), cfg.sig.catchall_skip_det_comp = false; end
 [class, info] = assign_class_v2(fcsdat, fcshdr, ref, cfg, assign_pro);
 info.euk_autofluor = info_pe;
 G = []; if isfield(info, 'rule_ref'), G = info.rule_ref; end %class_rules references; this wrapper's routes are marked in it
@@ -74,10 +86,17 @@ end
 info.runtype = runtype;
 info.large_pro = struct('accepted', false, 'n', 0, 'method', '', 'mu', [], 'sep', NaN, 'ncand', 0, 'lda_n', 0, 'lda_median', NaN, 'lda_frac', NaN, 'n_extended', 0); %(same fields as large_pro returns)
 info.pro_swap = struct('applied', false, 'n_to_pro', 0, 'n_to_0', 0);
-if pro_run
+nope = isfield(cfg.sig, 'nope') && cfg.sig.nope.on; %no-PE density rules (Dec 2026 prototype): v2 finds Pro from density basins, so the component-based Pro steps below are off
+if pro_run && ~nope
     [class, info.pro_swap] = pro_component_swap(class, info, cfg);
 end
-if assign_pro && ~info.pro_swap.applied %(the swap has already found the file's Pro cluster)
+% ... nor when the density rules found a Pro basin (lp_skip_if_basin, dev Dec 2026): the
+% file's Pro cluster is known, and in split mode the no-PE "Euks" large_pro works on
+% include the trigger-edge noise (AR39B C14N11 pro: its group fit took a 377-event
+% hand-none patch at size -2.3, chl -1.3 next to the real Pro basin)
+basin_pro = isfield(info, 'nope') && isfield(info.nope, 'pro_basins') && ~isempty(info.nope.pro_basins) && ...
+    isfield(cfg.sig, 'lp_skip_if_basin') && cfg.sig.lp_skip_if_basin;
+if assign_pro && ~info.pro_swap.applied && ~basin_pro %(the swap has already found the file's Pro cluster)
     [class, info.large_pro] = large_pro(class, info, cfg, pro_run);
 end
 % v2 components named Euk that are large Pro by their mean: v2 can find a deep sample's
@@ -92,7 +111,7 @@ end
 % weight >= lp_comp_min_weight (deep Pro comps 0.11, 0.46; small comps of half hand Euks,
 % half unassigned, 0.024-0.051, in surface CHL runs: AR92 C01N02, MVCO MV418N01, EN668 C001N01)
 info.n_pro_comp_euk = 0; info.pro_comp_sib = [];
-if assign_pro && ~info.pro_swap.applied && ~info.large_pro.accepted && isfinite(cfg.sig.lp_comp_min_score) ...
+if assign_pro && ~nope && ~info.pro_swap.applied && ~info.large_pro.accepted && isfinite(cfg.sig.lp_comp_min_score) ...
         && isfield(info, 'gmm') && ~isempty(info.gmm) && isfield(info, 'comp') && istable(info.comp) && isfield(info.trace, 'has_chl')
     F = info.features; mu = info.comp;
     syn_size = wrapper_syn_size(info, cfg.sig);
@@ -133,7 +152,7 @@ end
 % components within lp_comp_sib_tol of a component that is mostly Pro after large_pro,
 % small, dim and with chl:size >= lp_comp_min_chlSSC, become Pro (Nov 2026)
 info.n_pro_sib_after_lp = 0; info.pro_sib_after_lp = [];
-if info.large_pro.accepted && cfg.sig.lp_sib_after_large && isfinite(cfg.sig.lp_comp_sib_tol) ...
+if info.large_pro.accepted && ~nope && cfg.sig.lp_sib_after_large && isfinite(cfg.sig.lp_comp_sib_tol) ...
         && isfield(info, 'gmm') && ~isempty(info.gmm) && isfield(info, 'comp') && istable(info.comp) && isfield(info.trace, 'has_chl')
     F = info.features; mu = info.comp; t = cfg.sig.lp_comp_sib_tol;
     syn_size = wrapper_syn_size(info, cfg.sig);
@@ -266,6 +285,12 @@ if isfield(info.trigger_edges, 'BL3')
     info.n_euk_lowchl = ci.n_lowchl; info.n_euk_dim = ci.n_dim; info.n_euk_highpe = ci.n_highpe;
     class(low) = 0;
     if isfield(info, 'label_ref'), info.label_ref.euk_chl_low = info.label_ref.euk_chl_low | low; end %flag 5 (class_labels)
+end
+info.euk_low = struct('ref', NaN, 'n', 0, 'basins', table);
+if isfield(cfg.sig, 'euk_low') && cfg.sig.euk_low.on && isfield(info.trigger_edges, 'BL3')
+    [lw, info.euk_low] = euk_low_cloud(class, info.features, cfg.sig, info.trigger_edges.BL3);
+    class(lw) = 0;
+    if isfield(info, 'label_ref'), info.label_ref.euk_chl_low = info.label_ref.euk_chl_low | lw; end
 end
 % v2's wide-pulse rule (Pro-setting files, Nov 2026): events whose BL3 pulse is
 % wider than the file's Syn-referenced A/H (info.trace.wide_pulse) are not Pro; the
@@ -455,7 +480,12 @@ sc = g.lp_lda(1) * F.chlSSC(cand) + g.lp_lda(2) * F.GL2GL3(cand) + g.lp_lda(3);
 side = sc > 0;
 s.lda_n = sum(side); s.lda_median = median(sc(side)); s.lda_frac = mean(side);
 dominant = s.lda_frac >= g.lp_lda_dominant(1) && s.lda_median >= g.lp_lda_dominant(2);
-if s.lda_n < g.lp_min_group_n || ~(s.lda_median >= g.lp_lda_min_median || dominant), return, end
+% only the dominant route (dev Dec 2026): the median-score route (lp_lda_min_median, from
+% Euk-only files up to 1.8) no longer filters anything, since v2's no-PE rules leave small
+% dim no-PE events below Syn in the candidate pool, which score 2.6-7.2; in 46 preserved
+% runs it took 6,075 false Pro (hand-none bands below Syn in Pro runs without hand Pro:
+% AR38 C14N03, EN687 C26N05, EN644 C02N17, EN706 C02N10), and no usable hand Pro
+if s.lda_n < g.lp_min_group_n || ~dominant, return, end
 n_pro_before = sum(class == 7);
 class(cand(side)) = 7;
 % the fixed boundary is applied event by event and can cut through the Pro cluster: its
@@ -614,58 +644,6 @@ p.peak_above_edge = g(k);
 p.frac_near_edge = mean(x < cfg.sig.pro_edge_band);
 p.lower_bound = p.peak_above_edge < cfg.sig.pro_lb_min_peak_above_edge | p.frac_near_edge > cfg.sig.pro_lb_max_frac_near_edge;
 end
-
-function [cut, s] = euk_autofluor_cut(fcsdat, fcshdr, ref, cfg, runtype)
-% PE detected = PE:chl above the file's Euk autofluorescence: the Euks form the
-% main low mode of PE:chl among cell-like events (chl:size above the
-% detritus cut); the cut is that mode + cfg.sig.euk_af_above_mode. CHL runs: mode
-% ~ -2.05, cut ~ -1.3; PE-triggered runs record only the brightest Euks (EN668
-% C002N17: mode ~ -1.2, which the fixed cut called Syn). Without a clear Euk
-% mode, cfg.sig.pe_min_PEchl.
-s = struct('mode', NaN, 'n', 0, 'size_restricted', false); m = NaN; n = 0;
-cut = cfg.sig.pe_min_PEchl;
-F = attune_features(fcsdat, fcshdr, ref);
-pechl = F.GL2 - F.BL3;
-cell_like = F.BL3 - F.SSC > cfg.sig.detritus_max_chlSSC & isfinite(pechl) & F.BL3 > prctile(F.BL3, 10);
-% Pro and PE runs: mode among events larger than euk_af_min_size, falling back to all
-% cell-like events without a clear mode there. In Pro runs Pro can far outnumber the
-% Euks, and preserved Pro carry more green autofluorescence (PE:chl ~ -0.84 in TN368
-% C38N24 hi vs Euks -1.38), so their peak was taken for the Euk mode and the cut
-% (-0.09) fell inside the Syn (Syn 972 of 2307 hand). In PE runs the Syn (SSC ~ -1.3)
-% swamped the Euk peak (no mode; AR92 C16N08, C20N18, C21N19, EN687 C15N05 PE: 0 Euks
-% of 815-997 hand). Not in CHL runs: small Euk-poor runs lost all Euks (EN668
-% C015N02, EN715 C14N02) and AR92 C25N02 overcounted.
-if ismember(runtype, {'pro' 'PE'})
-    [m, n] = af_mode(pechl(cell_like & F.SSC > cfg.sig.euk_af_min_size), cfg);
-    s.size_restricted = isfinite(m);
-end
-if ~isfinite(m)
-    [m, n] = af_mode(pechl(cell_like), cfg);
-end
-s.n = n;
-if ~isfinite(m), return, end
-s.mode = m;
-cut = s.mode + cfg.sig.euk_af_above_mode;
-end
-
-function [m, n] = af_mode(x, cfg)
-% Euk PE:chl mode among cell-like events x (euk_autofluor_cut); NaN without a clear one
-m = NaN; n = numel(x);
-if n < cfg.sig.euk_af_min_n, return, end
-g = linspace(-3.5, 1, 226);
-d = ksdensity(x, g, 'bandwidth', 0.08);
-pk = find(d(2:end-1) > d(1:end-2) & d(2:end-1) >= d(3:end)) + 1;
-pk = pk(d(pk) >= cfg.sig.euk_af_min_peak * max(d) & g(pk) < cfg.sig.euk_af_max_mode);
-if isempty(pk), return, end
-% the Euk mode: the strongest qualifying peak within euk_af_above_mode of the lowest
-% one (not simply the lowest: in AT46 C17N02 a minor bump at -2.36 put the cut at
-% -1.61, inside the main Euk mode at -1.8, and all Euks were lost; the window keeps a
-% PE-euk peak further up, e.g. -0.84 there, from being taken)
-w = pk(g(pk) < g(pk(1)) + cfg.sig.euk_af_above_mode);
-[~, b] = max(d(w));
-m = g(w(b));
-end
-
 
 function s = wrapper_syn_size(info, sig)
 % Syn size for the wrapper's steps: v2's Syn reference (info.rule_ref.syn_size: peak of

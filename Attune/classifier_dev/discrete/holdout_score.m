@@ -22,8 +22,8 @@ function H = holdout_score(setname, rtonly, gmm_cache)
 here = fileparts(mfilename('fullpath'));
 addpath(fileparts(here), fileparts(fileparts(here)))
 od = fullfile(fileparts(here), 'output', 'discrete');
-root = '\\sosiknas1\lab_data\Attune\cruise_data\';
-lab = load(fullfile(od, 'lab_beadstat.mat')).beadstat;
+root = '\\sosiknas1\lab_data\Attune\cruise_data\'; if ~isempty(getenv('ATTUNE_DATA_ROOT')), root = getenv('ATTUNE_DATA_ROOT'); end %local test-bed mirror (Dec 2026)
+lab =load(fullfile(od, 'lab_beadstat.mat')).beadstat;
 if strcmp(setname, 'tuning')
     L = tuning_list(root);
 else
@@ -48,8 +48,20 @@ for i = 1:height(L)
     % polygons miss the Pro run's populations (EN712 C10N06: 78 of ~1,800 Syn inside the
     % Syn gate); not a valid hand reference (workspace_mismatch.csv, 22 Nov 2026)
     if r == "pro" && contains(fn, ["EN712_Feb2024_preserved(1)_phyto_CHL_SSC_pro_C10N06" "EN627_Feb2019_preserved(1)_phyto_CHL_SSC_pro_C17N08"]), continue, end
+    % suspect sample, left out (9 Dec 2026): EN644 C09N18 (L8, 4.7 m), a dense cloud of
+    % no-PE events between Syn and the Euks down to the chl trigger, PE not tracking chl,
+    % 61% hand-unassigned (other near-surface EN644 CHL runs ~20%, same cast at 15 m 22%);
+    % no other EN644 run looks like it. Debris or a preservation problem
+    if contains(fn, "EN644_Aug2019_preserved(1)_phyto_") && contains(fn, "C09N18"), continue, end
+    % runs with no hand-labelled events (deep, nearly empty Niskin 2 bottles: EN706 C10N02
+    % 445 m, EN695 C05N02, EN720 pro C08N02); left out of scoring (user, 11 Dec 2026)
+    if contains(fn, ["EN706_Aug2023_preserved(1)_phyto_CHL_SSC_C10N02" "EN695_Jan2023_preserved(1)_phyto_CHL_SSC_C05N02" "EN720_Sept2024_preserved(2)_phyto_CHL_SSC_pro_C08N02"]), continue, end
+    % check the file first: fca_readfcs opens a dialog for a missing file, or in batch mode
+    % returns an empty header (6 MVCO CHL files missing from the test bed, 12 Dec 2026)
+    ffn = fullfile(root, cdir, 'preserved', 'FCS', fn);
+    if ~isfile(ffn), fprintf('%s: file not found, skipped\n', fn); continue, end
     try
-        [dat, hdr] = fca_readfcs(fullfile(root, cdir, 'preserved', 'FCS', fn));
+        [dat, hdr] = fca_readfcs(ffn);
     catch err
         fprintf('%s: read failed (%s)\n', fn, err.message); continue
     end
@@ -95,6 +107,24 @@ for i = 1:height(L)
         % group at Syn size has chl:size 0.03-1.28 (median 0.65), half below the Pro floor.
         % Not usable for quantifying Pro: Pro left out of both labellings (user, 25 Nov 2026)
         if contains(fn, ["EN687_Aug2022_preserved(2)_phyto_CHL_SSC_pro_C05N08" "EN687_Aug2022_preserved(2)_phyto_CHL_SSC_pro_C10N10"]), h(h == 7) = 0; a(a == 7) = 0; end
+        % EN668 C014N03 CHL (L9, 96 m, high-salinity offshore water; EN668 has no Pro runs):
+        % the hand "Euk" cluster (size -0.93, chl 0.21, chl:size 1.17, PE:chl -1.89, GL2:GL3
+        % 0.04) matches hand deep Pro in HB1907 C04N02 and EN720 C07N02 within ~0.1 in every
+        % spectral ratio, not small Euks (chl:size 1.7-2.0, GL2:GL3 +0.2-0.4): deep Pro gated
+        % Euk. Pro and Euk left out of both labellings (user, 9 Dec 2026)
+        if contains(fn, "EN668_July2021_preserved_phyto_CHL_SSC_C014N03"), h(h == 7 | h == 1) = 0; a(a == 7 | a == 1) = 0; end
+        % EN668 C008N13 CHL (35.5 m): gated in a workspace with no Pro gate (Euk, Euk_sub1,
+        % HighP/LowP_Euk, LowP_Euk_plus, Phyto, Syn); its dense Pro cluster (3,797 events, peak
+        % 6.7) is hand-unassigned, while the same cast's C008N15/N11/N08 have 8,000/3,000/1,500
+        % hand Pro. Pro left out of both labellings (user, 9 Dec 2026)
+        if contains(fn, "EN668_July2021_preserved(2)_phyto_CHL_SSC_C008N13"), m = h == 7 | a == 7; h(m) = 0; a(m) = 0; end
+        % CHL runs with a paired Pro run (same cast/niskin): Pro is counted from the Pro run, and
+        % gaters often left the CHL run's Pro (its bright tail above the chl trigger) ungated or
+        % in Euk/unassigned (TN368 C81N18 30 m: 853 rule Pro at the trigger edge = top of the Pro
+        % run's 9,827 hand Pro). Events either labelling calls Pro are left out of both (user, 9 Dec 2026)
+        if r == "CHL" && has_pro_pair(fn, G.fcslist)
+            m = h == 7 | a == 7; h(m) = 0; a(m) = 0;
+        end
     end
     if any(h ~= 0)
         late = dat(:, 1) >= min(dat(h ~= 0, 1)); h(~late) = 0; a(~late) = 0;
@@ -141,4 +171,10 @@ for ci = 1:numel(tuning)
             'VariableNames', {'set' 'cruisedir' 'file' 'runtype' 'depth_m'})]; %#ok<AGROW>
     end
 end
+end
+
+function tf = has_pro_pair(fn, fcslist)
+% true when the cruise has a Pro run for the same cast/niskin as CHL run fn
+tag = regexp(fn, 'C\d+N\d+(?=(\(\d+\))?\.fcs$)', 'match', 'once', 'ignorecase'); %also C12N07(1).fcs
+tf = ~isempty(tag) && any(~cellfun(@isempty, regexpi(cellstr(fcslist), ['pro_' tag '(\(\d+\))?\.fcs$'], 'once')));
 end
