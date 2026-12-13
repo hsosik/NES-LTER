@@ -34,7 +34,8 @@ fl = zeros(size(cls)); if isfield(info, 'flag'), fl = double(info.flag(:)); end
 
 nv = size(R.views, 1); W = R.px; g = R.gap;
 % Syn type views: listed in R.type_views (older configs: the last view only)
-if isfield(R, 'type_views'), tv = ~cellfun(@isempty, R.type_views(:))'; else, tv = (1:nv) == nv; end
+if isfield(R, 'type_views'), tv = ismember(R.type_views(:)', {'diag' 'vbox'}); else, tv = (1:nv) == nv; end
+if isfield(R, 'type_views'), tview = strcmp(R.type_views(:)', 'time'); else, tview = false(1, nv); end % timing panel
 if isempty(old) || ~R.compare_rows, rows = {'v2'}; else, rows = {'old' 'v2' 'diff'}; end
 nrow = numel(rows);
 img = ones(nrow * W + (nrow - 1) * g, nv * W + (nv - 1) * g, 3);
@@ -44,6 +45,11 @@ end
 for r = 1:nrow
     for v = 1:nv
         lx = R.lim.(R.views{v, 1}); ly = R.lim.(R.views{v, 2});
+        if tview(v) % timing panel: event rate against run time (same in every row)
+            y0 = (r - 1) * (W + g); x0 = (v - 1) * (W + g);
+            img(y0 + (1:W), x0 + (1:W), :) = timing(fcsdat, pn, cls, info, lx, ly, W, R);
+            continue
+        end
         if isfield(R, 'view_lim') && ~isempty(R.view_lim{v}), lx = R.view_lim{v}(1, :); ly = R.view_lim{v}(2, :); end
         [ix, ok] = binxy(F.(R.views{v, 1}), F.(R.views{v, 2}), lx, ly, W);
         P = ones(W, W, 3);
@@ -148,4 +154,61 @@ W = size(P, 1);
 rr = min(max(r + dr(:)', 1), W); cc = min(max(c + dc(:)', 1), W);
 k = rr(:) + (cc(:) - 1) * W;
 for ch = 1:3, P(k + (ch - 1) * W * W) = col(ch); end
+end
+
+function P = timing(fcsdat, pn, cls, info, lx, ly, W, R)
+% timing panel: events per time-burst bin (assign_class_v2 info.time_burst) relative to
+% the median bin, log10, against run time as % of acquisition (from info.time_burst.t0:
+% acquisition start for preserved runs, whose bins cover only the time gate; the first
+% event for live runs). Bars: all events, grey, burst bins in R.burst_col; lines: Euk, Syn,
+% Pro and unassigned (burst events left out) per bin in their class colours
+P = ones(W, W, 3);
+tb = struct(); if isfield(info, 'time_burst'), tb = info.time_burst; end
+jt = find(strcmp(pn, 'Time'), 1);
+if isempty(jt), return, end
+tt = double(fcsdat(:, jt));
+if isfield(tb, 'edges') && numel(tb.edges) > 1
+    be = tb.edges; t0 = be(1); if isfield(tb, 't0'), t0 = tb.t0; end
+else
+    be = linspace(min(tt), max(tt), 101); t0 = be(1); % pages built before the edges were saved
+end
+[hc, ~, bi] = histcounts(tt, be);
+mh = median(hc); if ~(mh > 0), mh = max(1, mean(hc)); end
+bb = []; if isfield(tb, 'bins'), bb = tb.bins(:)'; end
+X = @(t) 1 + floor((100 * (t - t0) / max(eps, be(end) - t0) - lx(1)) / diff(lx) * W); % pixel column
+Y = @(v) W - floor((v - ly(1)) / diff(ly) * W);                                     % pixel row
+nb = numel(hc);
+for i = 1:nb
+    if hc(i) == 0, continue, end
+    c1 = min(max(X(be(i)), 1), W); c2 = min(max(X(be(i + 1)) - 1, c1), W);
+    r1 = min(max(Y(log10(hc(i) / mh)), 1), W);
+    if ismember(i, bb), col = R.burst_col; else, col = [.86 .86 .86]; end
+    for ch = 1:3, P(r1:W, c1:c2, ch) = col(ch); end
+end
+% median line drawn by the viewer; class rates as lines through the bin centres
+xc = arrayfun(@(i) (X(be(i)) + X(be(i + 1))) / 2, 1:nb);
+ok = bi > 0;
+burst = false(size(cls)); if isfield(info, 'trace') && isfield(info.trace, 'time_burst') && numel(info.trace.time_burst) == numel(cls), burst = info.trace.time_burst(:); end
+cl = {cls == 0 & ~burst, R.col0 * .7; cls == 1, R.cols(R.codes == 1, :); cls == 2, R.cols(R.codes == 2, :); cls == 7, R.cols(R.codes == 7, :)};
+for k = 1:size(cl, 1)
+    m = cl{k, 1}(:) & ok;
+    if ~any(m), continue, end
+    n = accumarray(bi(m), 1, [nb 1])';
+    y = nan(1, nb); y(n > 0) = log10(n(n > 0) / mh);
+    for i = 1:nb - 1
+        if ~isfinite(y(i)) || ~isfinite(y(i + 1)), continue, end
+        P = seg(P, xc(i), Y(y(i)), xc(i + 1), Y(y(i + 1)), cl{k, 2});
+    end
+    if nb == 1 || all(~isfinite(y(2:end))), i = find(isfinite(y), 1); P = seg(P, xc(i) - 1, Y(y(i)), xc(i) + 1, Y(y(i)), cl{k, 2}); end
+end
+end
+
+function P = seg(P, x1, y1, x2, y2, col)
+% one-pixel line from (x1, y1) to (x2, y2), pixel columns and rows
+W = size(P, 1);
+n = max(1, ceil(max(abs(x2 - x1), abs(y2 - y1))));
+c = round(linspace(x1, x2, n + 1)); r = round(linspace(y1, y2, n + 1));
+k = c >= 1 & c <= W & r >= 1 & r <= W;
+ix = r(k) + (c(k) - 1) * W;
+for ch = 1:3, P(ix + (ch - 1) * W * W) = col(ch); end
 end

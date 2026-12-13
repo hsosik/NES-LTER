@@ -35,6 +35,14 @@ R.lim = struct('size', [-2.6 2.8], 'BL3', [-1.3 3.2], 'GL2', [-3.5 1.7], 'GL3', 
 R.view_lim = cell(size(R.views, 1), 1);
 R.view_lim{end - 1} = [-2.2 1.8; -1.7 2.3]; % GL2 vs BL2: [x; y], equal spans so type edges (y = x + e) run at 45 degrees; low enough to show dim Syn and the type-A brightness limit (floor + 2, about GL2 -1.5, BL2 -1.0)
 R.view_lim{end} = [-1.0 1.1; -1.3 1.5];      % BL2-GL2 vs PE:chl: Syn region (preserved B core near PE:chl +0.2)
+% timing panel (Dec 2026): event rate against run time, in the time-burst bins of
+% assign_class_v2 (sig.time_burst): all events per bin grey, burst bins magenta, Euk / Syn /
+% Pro / unassigned rates as lines in their class colours; y = log10(events per bin / median
+% bin of all events). The viewer marks the median and, for preserved runs, the time gate
+R.views(end + 1, :) = {'runtime' 'rate' 'run time (% of acquisition)' 'events per time bin / median bin (log10)'};
+R.type_views{end + 1} = 'time'; R.view_lim{end + 1} = [];
+R.lim.runtime = [0 100]; R.lim.rate = [-2.5 2];
+R.burst_col = [.85 0 .65]; % burst bins
 R.px = 240;       % panel width and height in pixels
 R.gap = 4;        % white pixels between panels
 R.compare_rows = false; % true: add old-class and disagreement rows when old classes are given

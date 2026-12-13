@@ -32,7 +32,7 @@ R.views = {'SSC' 'BL1' 'size (log10 SSC rel. 1 um bead)' 'SYBR (BL1)'; ...
     'chlSSC' 'BL3' 'chl:size (BL3 - SSC)' 'chl (BL3)'};          % large deep Pro (dim, low chl:size) vs Euks
 R.lim = struct('SSC', [-3.2 1.2], 'BL1', [-2.4 1.6], 'BL3', [-1.6 3.0], 'GL2', [-3.2 2.0], 'hnay', [-2.4 0.4], 'hist', [0 1.05], ...
     'dS', [-2.5 2.0], 'chlSSC', [-1 3]);
-R.view_lim = cell(size(R.views, 1), 1);
+R.view_lim = cell(size(R.views, 1), 1); R.type_views = repmat({''}, size(R.views, 1), 1);
 R.codes = [91 92 1 2 7];
 R.names = {'LNA bacteria' 'HNA bacteria' 'Euk' 'Syn' 'Pro'};
 R.cols = [.55 .35 .85; .85 .1 .3; 0 .6 0; 1 .55 0; 0 .35 1];

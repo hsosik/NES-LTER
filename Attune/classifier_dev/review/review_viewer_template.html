@@ -173,6 +173,10 @@ const METRICS_PH = [
   { key: 'pegap', label: 'Syn PE gap (blank = none)', f: q => q.syn_PE_gap, floor: .08, gap: 'Syn PE gap' },
   { key: 'agree', label: 'agreement with old classes', f: q => q.agreement, floor: .03 },
   { key: 'dropout', label: 'laser-dropout share of Syn', f: q => q.dropout_frac_syn === undefined ? NaN : q.dropout_frac_syn, floor: .03 }, // split blue/green Syn events (class_meta.dropout_frac_syn)
+  // time burst (assign_class_v2 sig.time_burst): any burst makes a file unusual; its events are unassigned and its share
+  // of run time is taken out of the volume (AttuneTable TimeBurst_frac). Blank on pages built before Dec 2026
+  { key: 'burst', label: 'time burst: share of run time removed', f: q => q.burst_frac_time === undefined ? NaN : q.burst_frac_time, floor: .02, abs: v => v > 0,
+    absTxt: (v, q) => `time burst: ${q.burst_bins} of 100 time bins (${Math.round(v * 100)}% of run time) removed, ${q.burst_n} events (${(100 * q.burst_share).toFixed(1)}% of the file) unassigned` },
 ];
 // flow QC (flow_qc, as FCSfileinfo QC_flowrates / QC_dataintegrity / QC_flag): SSC pulse
 // area over height, median and std, and event times running backwards. The FCSfileinfo
@@ -238,6 +242,8 @@ function stats() {
           if (!Number.isFinite(v) && found > .7) q.why.push({ m, z: 9, minor: true, txt: `${m.gap} not found (found in ${Math.round(found * 100)}% of neighbours)` });
         }
       }
+      // fixed limits (flow QC, time burst) apply whatever the neighbours
+      if (m.abs && Number.isFinite(v) && m.abs(v)) q.why.push({ m, z: 9, txt: m.absTxt ? m.absTxt(v, q) : `${m.label} high: ${fmt(v)}` });
       if (nb.length < 4) { m.med.push(NaN); m.sc.push(NaN); return; }
       const md = median(nb), mad = 1.4826 * median(nb.map(x => Math.abs(x - md)));
       const sc = Math.max(mad, m.floor);
@@ -247,7 +253,6 @@ function stats() {
         if (Math.abs(z) > zthr) q.why.push({ m, z, minor: !!(m.gap || m.minor), txt: `${m.label} ${fmt(v)} vs ${fmt(md)} nearby (z ${z.toFixed(1)})` });
       }
       if (m.burst && Number.isFinite(v) && 10 ** (v - md) >= m.burst) q.why.push({ m, z: 9, txt: `detritus burst: unassigned ${(10 ** (v - md)).toFixed(1)}x nearby (small Euk counts may be too high)` });
-      if (m.abs && Number.isFinite(v) && m.abs(v)) q.why.push({ m, z: 9, txt: m.absTxt ? m.absTxt(v) : `${m.label} high: ${fmt(v)}` });
     });
   }
   F.forEach(q => q.unusual = q.why.some(counts));
@@ -372,7 +377,7 @@ for (const id of ['ts1', 'ts2']) {
 
 // ---------- frame with axes overlay ----------
 const GRIDC = 4, P = R.px, G = R.gap, ML = 40, MB = 30, MT = 6, PW = P + ML + 6, PH = P + MB + MT;
-function ticks(lim) { const out = []; for (let v = Math.ceil(lim[0]); v <= lim[1]; v++) out.push(v); return out; }
+function ticks(lim) { const st = 10 ** Math.max(0, Math.ceil(Math.log10((lim[1] - lim[0]) / 10))), out = []; for (let v = Math.ceil(lim[0] / st) * st; v <= lim[1]; v += st) out.push(v); return out; } // integers; every 10 on the timing panel (0-100%)
 function drawFrame() {
   const f = F[cur], nv = R.views.length, rows = f.nrow === 3 ? ['old classes', 'v2 classes', 'disagreements'] : ['v2 classes'];
   const iw = nv * P + (nv - 1) * G, ih = rows.length * P + (rows.length - 1) * G;
@@ -395,6 +400,10 @@ function drawFrame() {
       let L = '';
       const hl = (y, col, dash) => { if (Number.isFinite(y) && y > ly[0] && y < ly[1]) L += `<line x1="${x0}" x2="${x0 + P}" y1="${sy(y)}" y2="${sy(y)}" stroke="${col}" stroke-dasharray="${dash}" stroke-width="1"/>`; };
       const vl = (x, col, dash) => { if (Number.isFinite(x) && x > lx[0] && x < lx[1]) L += `<line x1="${sx(x)}" x2="${sx(x)}" y1="${y0}" y2="${y0 + P}" stroke="${col}" stroke-dasharray="${dash}" stroke-width="1"/>`; };
+      if (v.type === 'time') { // timing panel: median bin (0) and, for preserved runs, the start of the time gate
+        hl(0, '#555', '3 2');
+        if (f.burst_gate > 0.5) L += `<line x1="${sx(f.burst_gate)}" x2="${sx(f.burst_gate)}" y1="${y0}" y2="${y0 + P}" stroke="#1f6feb" stroke-width="1.2"><title>time gate: only events after ${fmt(f.burst_gate)}% of acquisition are analysed</title></line>`;
+      }
       const tr = f.trig || {};
       if (tr[v.x] !== undefined) vl(tr[v.x], '#000', '4 3');
       if (tr[v.y] !== undefined) hl(tr[v.y], '#000', '4 3');
@@ -481,6 +490,7 @@ function legend() {
   }
   let h = sw(R.col0, 'unassigned') + R.codes.map((k, i) => sw(R.cols[i], R.names[i] + (R.rare.includes(k) ? (R.rare_pts_max ? ` (points; density above ${R.rare_pts_max})` : ' (points)') : ''))).join('');
   h += '<span style="color:#333">Syn type panel (Syn, Euk with Syn, Syn on particle):</span>' + ['A', 'B', 'C', 'D'].map((t, i) => R.syn_type_cols[i] ? sw(R.syn_type_cols[i], 'type ' + t) : '').join('') + sw(R.syn_untyped_col, 'untyped or ambiguous') + sw([.6, .6, .6], 'other');
+  if (R.views.some(v => v.type === 'time')) h += '<span>timing panel: ' + sw([.86, .86, .86], 'events per time bin') + sw(R.burst_col || [.85, 0, .65], 'time burst (events unassigned, time out of the volume)') + 'lines: Euk, Syn, Pro, unassigned in their colours; - - median bin; <span style="color:#1f6feb">— time gate (preserved runs)</span></span>';
   if (R.show_flags) h += R.flag_names.map((t, i) => sw(R.flag_cols[i], 'flag: ' + t)).join(''); // frames built with flag colours only
   if (F.some(f => f.nrow === 3)) h += sw(R.diff_cols[0], 'v2 adds') + sw(R.diff_cols[1], 'v2 drops') + sw(R.diff_cols[2], 'relabelled');
   h += '<span>lines: <b>- -</b> trigger edge, <span style="color:' + rgb(colOf(1)) + '">··· Euk chl gap, — Euk chl-size line, -·- Euk min size</span>, <span style="color:' + rgb(colOf(5)) + '">- - Euk with Syn cut (below: unassigned, flag 1)</span>, <span style="color:' + rgb(colOf(2)) + '">··· Syn PE floor</span>, <span style="color:' + rgb(colOf(7)) + '">- - Pro wide-pulse cut (pulse-shape panel)</span>, crypto panel (PE vs BL2:GL3): <span style="color:' + rgb(colOf(2)) + '">— Syn reference</span>, <span style="color:' + rgb(colOf(4)) + '">- - crypto cut, ··· crypto low cut (every Syn type; left of it crypto whatever the PE)</span>, <span style="color:' + rgb(colOf(3)) + '">- - red cut (left: low-PE crypto)</span>' + (R.views.some(v => v.type === 'diag' || v.type === 'vbox') ?
@@ -516,7 +526,8 @@ function side() {
     ['Syn types A / B / C / D', `${fmt(f.syn_type1)} / ${fmt(f.syn_type2)} / ${fmt(f.syn_type3)} / ${fmt(f.syn_type4)}`], ['untyped Syn (share)', `${fmt(f.syn_untyped)} (${fmt(f.syn_untyped_share)})`],
     ['Syn typing', f.syn_mix_method ? `${f.syn_mix_method}, types ${f.syn_mix_keep}` + (f.syn_mix_method === 'mixture' ? `; ambiguous ${fmt(f.syn_ambiguous)} (${fmt(f.syn_ambiguous_share)})` : '') : '–'],
     ['flags: ' + R.flag_names.join(' / '), R.flag_names.map((_, i) => fmt(f['flag' + (i + 1)])).join(' / ')], ['crypto-type events, split', `${fmt(f.crypto_n)}, ${f.crypto_split_accepted ? 'two groups' : 'PE floor'}`],
-    ['mixture components', f.ncomp], ['trigger-edge pile', f.edge_pile_frac, 3], ['laser-dropout share of Syn', f.dropout_frac_syn, 3], flowRow(f)];
+    ['mixture components', f.ncomp], ['trigger-edge pile', f.edge_pile_frac, 3], ['laser-dropout share of Syn', f.dropout_frac_syn, 3],
+    ['time burst: bins / run time / events', f.burst_frac_time === undefined ? '–' : f.burst_n > 0 ? `${f.burst_bins} of 100 / ${Math.round(100 * f.burst_frac_time)}% / ${f.burst_n} (${(100 * f.burst_share).toFixed(1)}%)` : 'none'], flowRow(f)];
   for (const [k, v, d] of rows) if (!(k.startsWith('agreement') && f.old_n1 === undefined)) h += `<tr><td>${k}</td><td>${fmt(v, d || 2)}</td></tr>`;
   h += '</table><h3>Keys</h3><div class="mut"><kbd>←</kbd><kbd>→</kbd> step, <kbd>Shift</kbd> ×10, <kbd>n</kbd>/<kbd>p</kbd> next/previous unusual, <kbd>Home</kbd>/<kbd>End</kbd>; review status: <kbd>o</kbd> OK, <kbd>x</kbd> problem, <kbd>e</kbd> exclude, <kbd>?</kbd> needs another look (same key again clears), <kbd>m</kbd> note (<kbd>Esc</kbd> to leave it)</div>';
   h += `<div class="mut" style="margin-top:8px">viewer made ${D.made}</div>`;

@@ -69,6 +69,19 @@ q.edge_pile_frac = fieldor(info, 'edge_pile_frac', NaN);
 % laser dropout: share of Syn recorded as split blue/green events, (merged pairs +
 % unpaired green, flag 7) / (Syn + flag 7) (class_labels; class_meta.dropout_frac_syn)
 q.dropout_frac_syn = finite_or_nan(fieldor(info, 'dropout_frac_syn', NaN));
+% time burst (assign_class_v2 sig.time_burst): events in burst bins are unassigned and their
+% share of run time comes out of the volume (AttuneTable TimeBurst_frac). burst_gate: where
+% the bins start, % of acquisition (preserved runs: the time gate; live runs 0)
+tb = fieldor(info, 'time_burst', struct());
+q.burst_n = fieldor(tb, 'n', NaN);
+q.burst_bins = NaN; if isstruct(tb) && isfield(tb, 'bins'), q.burst_bins = numel(tb.bins); end
+q.burst_frac_time = fieldor(tb, 'frac_time', NaN);
+q.burst_share = q.burst_n / max(1, q.n_events);
+q.burst_median = fieldor(tb, 'median', NaN);
+q.burst_gate = NaN;
+if isstruct(tb) && isfield(tb, 'edges') && numel(tb.edges) > 1 && isfield(tb, 't0')
+    q.burst_gate = 100 * (tb.edges(1) - tb.t0) / max(eps, tb.edges(end) - tb.t0);
+end
 q.ncomp = fieldor(info, 'ncomp', NaN);
 cs = fieldor(info, 'crypto_split', struct('n', 0, 'accepted', false));
 q.crypto_n = fieldor(cs, 'n', 0);

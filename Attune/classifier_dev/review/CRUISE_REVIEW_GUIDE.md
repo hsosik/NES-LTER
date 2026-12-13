@@ -201,10 +201,13 @@ the class has too few events (50 for Syn and Euk, 20 for each crypto class).
 | Syn PE gap \* | 0.08 | PE of the valley between Syn and no-PE events (blank = none) | As above |
 | agreement with old classes | 0.03 | Share of events with the same class in the old (pre-v2) classification; only when old class files exist | v2 and the old gates diverge |
 | laser-dropout share of Syn | 0.03 | Share of Syn recorded as split blue/green events (laser dropout: merged pairs and unpaired green parts, flags 6 and 7). Blank on pages built before 3 Dec 2026 | Laser delay or alignment trouble; Syn chl and FSC read low. In TN368 it rose to ~0.6 in the same files that failed the flow QC on SSC A/H median |
+| time burst: share of run time removed ‡ | 0.02 | Share of the run's 100 equal-time bins that `assign_class_v2` called a junk burst (bins with many times the usual event rate, grown into the washout around them). Its events are unassigned and its time is taken out of the volume (AttuneTable `TimeBurst_frac`). Blank on pages built before 13 Dec 2026 | Junk passing through (a flat PE:chl band across sizes), start-of-run carryover and washout, or a burst of one cell type. Check the timing panel |
 | flow QC: SSC A/H median, std † | 0.05, 0.1 | The FCSfileinfo flow QC (`flow_qc`; `QC_flowrates`): median and std of SSC-A/SSC-H for events with both above 200. Blank on pages built before 3 Dec 2026 | Slow or disturbed flow, bubbles, clogging; or laser timing (wide or split pulses) |
 | flow QC: event times run backwards † | 1 | Event times that decrease (`QC_dataintegrity` < 0) | Corrupt or concatenated data |
 
 † The FCSfileinfo `QC_flag` limits always make a file unusual, whatever its neighbours: SSC A/H median 1.5 or more, std 2 or more, or event times running backwards ("flow QC failed: ..."). The side panel shows the median / std and whether the file passed. These come from the FCS file itself, so they match FCSfileinfo `QC_flag`; classify does not skip files that fail it.
+
+‡ Any time burst makes a file unusual. The last panel (timing) shows events per time bin against run time (% of acquisition) on a log scale relative to the median bin: grey bars, burst bins magenta, Euk / Syn / Pro / unassigned rates as lines, the median dashed and, for preserved runs, the start of the time gate in blue (bins cover only the gate).
 
 Flags 4 and 5 are blank on pages built before 25 Nov 2026. Flags 6–9 (split-Syn parts)
 are not shown.

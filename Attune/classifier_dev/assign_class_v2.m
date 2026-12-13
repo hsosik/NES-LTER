@@ -170,11 +170,13 @@ if isfield(sig, 'time_burst') && any(strcmp(pn, 'Time'))
     if isfield(TB, 'gate_frac') && TB.gate_frac < 1 % preserved: bins over the time gate only (last gate_frac of acquisition, as process_cruise time_gate)
         full = 1000 * etime(datevec([fcshdr.date ' ' fcshdr.stoptime]), datevec([fcshdr.date ' ' fcshdr.starttime]));
         be = linspace(full * (1 - TB.gate_frac), full, TB.n_bins + 1);
+        info.time_burst.t0 = 0; %run start (acquisition start) for the review's timing panel; live runs: the first event
     else
-        be = linspace(min(tt), max(tt), TB.n_bins + 1);
+        be = linspace(min(tt), max(tt), TB.n_bins + 1); info.time_burst.t0 = be(1);
     end
     [hc, ~, bi] = histcounts(tt, be);
     mh = median(hc); info.time_burst.median = mh;
+    info.time_burst.edges = be; info.time_burst.counts = hc; %bin edges (Time-channel units) and counts, for the review's timing panel (review_frame)
     if mh >= TB.min_median
         bb = find(hc > TB.ratio * mh & hc > mh + TB.z * sqrt(mh));
         bb = bb(bb > TB.edge_bins & bb <= TB.n_bins - TB.edge_bins); %edge_bins 0: the run's start counts too (AR92 14Aug2025(9) Sample(41): 6,917 junk events in the first 4%)
