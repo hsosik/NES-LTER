@@ -504,7 +504,7 @@ parfor (k = 1:n, M)
             o.class_meta.sample_label = string(m.sample_label); o.class_meta.repeat = m.repeat;
             o.class_meta.sizefrac = string(m.sizefrac);
             o.class_meta.time_gate_fraction = tgf;
-            o.class_meta.vol_analyzed_ml = tgf * m.vol_analyzed / 1e6;
+            o.class_meta.vol_analyzed_ml = tgf * m.vol_analyzed / 1e6 * (1 - o.class_meta.time_burst_frac); % junk bursts in the gate (assign_class_v2 time_burst, gate_frac): their share of the gated time is not analyzed
             o.class_meta.bead_fallback_days = field_or(ref, 'fallback', struct());
             o.class_meta.pro = field_or(info, 'pro', struct()); % lower_bound used from CHL runs only (n: Pro count)
             o.class_meta.large_pro = field_or(info, 'large_pro', struct());

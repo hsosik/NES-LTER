@@ -238,7 +238,6 @@ cfg.sig.euk_low = struct('on', true, 'min_n', 50, 'min_basin_n', 50, 'below_main
     'max_above_edge', 0.3, 'gl2gl3_test', false, 'max_share', 0.5); %... not a cloud holding over max_share of the no-PE Euks (AR77 dim Euk branch, 66-80%)
 cfg.sig.split = struct('on', true, 'min_PEchl', -1.0, 'syn_claim_p', 0.99, 'claim_excl_pro_sd', 4, 'claim_pro_spec', 'PEchl', ... %split mode: mixture fit on PE events, no-PE events by density rules ...
     'peeuk_fit_max_above_floor', 0.5); %... Syn components claim no-PE events within chi2(syn_claim_p), not those within claim_excl_pro_sd of a Pro basin and nearer Pro in PE:chl
-cfg.sig.split.mid_pe_detritus_size_above_syn = Inf; %live: no-PE pool events with PE:chl above the Euk AF cut but below the PE fit (min_PEchl) are detritus at any size (AR92 14Aug2025(9) Sample(41) band at PE:chl -1.5, user call 12 Dec 2026); not in discrete_config
 cfg.sig.syn_comp_min_chlSSC = 0.3;     %Syn components: chl:size above this (below the 0.6 detritus cut) ...
 cfg.sig.syn_comp_rule = true;          %... if Syn-sized (syn_comp_max_size above the Syn reference) and clear of the no-chl band by syn_comp_min_above_band
 cfg.sig.syn_comp_max_size = -0.9;

@@ -167,7 +167,13 @@ info.time_burst = struct('n', 0, 'bins', [], 'median', NaN, 'frac_time', 0); %fr
 time_burst = false(n, 1);
 if isfield(sig, 'time_burst') && any(strcmp(pn, 'Time'))
     TB = sig.time_burst; tt = fcsdat(:, find(strcmp(pn, 'Time'), 1));
-    be = linspace(min(tt), max(tt), TB.n_bins + 1); [hc, ~, bi] = histcounts(tt, be);
+    if isfield(TB, 'gate_frac') && TB.gate_frac < 1 % preserved: bins over the time gate only (last gate_frac of acquisition, as process_cruise time_gate)
+        full = 1000 * etime(datevec([fcshdr.date ' ' fcshdr.stoptime]), datevec([fcshdr.date ' ' fcshdr.starttime]));
+        be = linspace(full * (1 - TB.gate_frac), full, TB.n_bins + 1);
+    else
+        be = linspace(min(tt), max(tt), TB.n_bins + 1);
+    end
+    [hc, ~, bi] = histcounts(tt, be);
     mh = median(hc); info.time_burst.median = mh;
     if mh >= TB.min_median
         bb = find(hc > TB.ratio * mh & hc > mh + TB.z * sqrt(mh));
