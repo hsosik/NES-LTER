@@ -497,12 +497,6 @@ if split_on
     k = sp_pe(has_chl);
     if isfield(sig.split, 'syn_claim_p')
         cl = ~k & mu.label(comp) == 2 & d2own <= chi2inv(sig.split.syn_claim_p, size(X, 2));
-        % edge band (split.syn_claim_edge_p): the low-PE:chl edge of the Syn cluster lies below
-        % the PE cut, so the fitted Syn spread is too narrow there (AR92 C17N20 PE: 26 hand
-        % Syn at d2 13.4-18.5; live AR92 14Aug2025(9) Sample(41): 240 more at 13.3-18.5)
-        if isfield(sig.split, 'syn_claim_edge_p') && sig.split.syn_claim_edge_p > sig.split.syn_claim_p
-            cl = cl | (~k & mu.label(comp) == 2 & d2own <= chi2inv(sig.split.syn_claim_edge_p, size(X, 2)) & X(:, 3) < mu.PEchl(comp));
-        end
         k = k | cl; info.split.n_syn_claim = sum(cl); sp_claim(has_chl) = cl;
     end
     lab(~k) = 0; sp_keep(has_chl) = k;
