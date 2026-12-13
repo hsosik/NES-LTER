@@ -554,6 +554,12 @@ end
 % labels sent to Euk (the later Euk rules decide). The later event checks still apply
 info.nope = struct('on', sig.nope.on, 'n_pro', 0, 'basins', table, 'pro_basins', zeros(0, 1));
 nope_tail = false(n, 1); %a Pro basin's sparse edge: unassigned, and kept out of the catch-all
+% runs without Pro settings (nope.pro_basin_only_chl_runs, live; user call 13 Dec 2026): Pro
+% only where a density basin stands clearly apart (nope.pro_max_saddle_chl_runs); none of
+% the rescues (sub-basins, claim, tail, below-pool, large tail, Pro in Euk runs) add to it.
+% Pro near the chl trigger that is not countable apart from the noise is left out
+% (AR104 21Oct2026(3) Sample(31): 328 Pro in a basin at the trigger, its neighbours none)
+basin_only = ~pro_measured && isfield(sig.nope, 'pro_basin_only_chl_runs') && sig.nope.pro_basin_only_chl_runs;
 if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') && sig.nope.all_runs && isfield(edge, 'BL3'))))
     glab = zeros(n, 1); glab(has_chl) = mu.label(comp);
     outl = false(n, 1); outl(has_chl) = d2own > chi2inv(cfg.outlier_p, size(X, 2));
@@ -647,6 +653,7 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
             ss_lim = sig.nope.pro_max_sd_size;
             if isfield(sig.nope, 'pro_sd_dominant_frac') && B.share(k) >= sig.nope.pro_sd_dominant_frac && numel(m) >= sig.nope.pro_sd_dominant_min_n, ss_lim = sig.nope.pro_max_sd_size_dominant; end
             compact = sb <= sig.nope.pro_max_sd_chl && ss <= ss_lim && ~B.pile(k) && B.f(k) >= pk_min;
+            if basin_only && isfield(sig.nope, 'pro_max_saddle_chl_runs') && B.sad(k) > sig.nope.pro_max_saddle_chl_runs * B.f(k), compact = false; end
             B.pro(k) = px < syns + sig.nope.pro_max_size_rel_syn && px <= sig.pro_max_size_abs && px >= syns - sig.pro_max_size_below_syn && ...
                 py < sig.pro_max_BL3 && pc <= sync + sig.pro_max_chlSSC_above_syn && pc >= sync - chl_lim && compact;
             % large Pro (preserved deep samples, nope.lp_route): a compact basin too large
@@ -669,7 +676,7 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
         % sub_min_above_edge above the edge get their own density basins; a sub-peak that
         % passes the Pro rules becomes a new Pro basin, and the rest stays with the pile
         info.nope.n_sub_pro = 0; info.nope.sub_rows = [];
-        if isfield(sig.nope, 'sub_min_above_edge') && isfield(edge, 'BL3')
+        if isfield(sig.nope, 'sub_min_above_edge') && isfield(edge, 'BL3') && ~basin_only
             nb0 = height(B);
             for k = 1:nb0
                 if B.pro(k), continue, end
@@ -726,7 +733,7 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
         % spread can reach into the Pro cluster (AR39B C14N11 pro: 3,734 hand Pro claimed,
         % then rejected by the Syn checks and left unassigned)
         info.split.n_claim_to_pro = 0;
-        if isfield(sig, 'split') && isfield(sig.split, 'claim_excl_pro_sd') && any(sp_claim) && any(B.pro)
+        if isfield(sig, 'split') && isfield(sig.split, 'claim_excl_pro_sd') && any(sp_claim) && any(B.pro) && ~basin_only
             ic = find(sp_claim & class == 2); dmin = Inf(size(ic));
             for kk = find(B.pro)'
                 dmin = min(dmin, basin_dist(F.size(ic), F.BL3(ic), B, kk, sig.nope));
@@ -762,7 +769,7 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
             tl = tl(dz <= sig.nope.tail_max_sd);
         end
         info.nope.n_tail_pro = 0;
-        if isfield(sig.nope, 'tail_pro_sd') && ~isempty(tl)
+        if isfield(sig.nope, 'tail_pro_sd') && ~isempty(tl) && ~basin_only
             % ... and kept as Pro within nope.tail_pro_sd of the peak (dev Dec 2026): the sparse
             % edge next to the cluster is Pro in the old classes and in k's Pro components
             % (AR92 17Aug2025 ProAlt(7) Pro(24) live: 916 old Pro at size -1.33, chl -1.35,
@@ -778,7 +785,7 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
         % AR92 17Aug2025 ProAlt(7) Pro(24): 916 old Pro at size -1.33, chl -1.35, chl:size
         % -0.02, 1.4-2.5 SD from the peak, unassigned; k's Pro components keep them)
         info.nope.n_below_pool_pro = 0;
-        if isfield(sig.nope, 'below_pool_pro_sd') && any(B.pro)
+        if isfield(sig.nope, 'below_pool_pro_sd') && any(B.pro) && ~basin_only
             cnd = has_chl & ~has_pe & ~pile_ev & class == 0 & ~nope_tail & F.chlSSC <= sig.detritus_max_chlSSC_pro & isfinite(F.size) & isfinite(F.BL3);
             if split_on, cnd = cnd & ~sp_keep; end
             cnd = find(cnd); dz = inf(size(cnd));
@@ -798,7 +805,7 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
         % 1.77; size -1.05, Syn -1.27). HB1907 C19N08's small Euks in the Pro catchment sit at
         % chl:size 1.29 against that Pro peak's 0.36 and stay Euk
         info.nope.n_large_tail_pro = 0;
-        if isfield(sig.nope, 'large_tail_max_dchlSSC') && any(B.pro)
+        if isfield(sig.nope, 'large_tail_max_dchlSSC') && any(B.pro) && ~basin_only
             [~, kb_] = max(B.n .* B.pro); pcs = B.y(kb_) - B.x(kb_);
             ebm = info.nope.ev_basin_tmp;
             cnd = class == 1 & has_chl & ~has_pe & ~pile_ev & (ismember(ebm, find(B.pro)) | ebm == 0) & F.size > B.x(kb_) & ...
@@ -1131,8 +1138,25 @@ info.pro_GL2_max = pro_GL2_max;
 pro = class == 7;
 pro_AH_max = info.pulse_ref_AH + sig.pro_max_AH_above_ref;
 if any(pro) && isfinite(pro_AH_max)
-    a = F.BL3_AH(pro); am = median(a);
-    pro_AH_max = max(pro_AH_max, am + sig.pro_AH_sd * (am - prctile(a, 15.87)));
+    a = F.BL3_AH(pro); a = a(isfinite(a)); valley = Inf;
+    % a separate wide-pulse group above the fixed cut (log A/H ~+0.35, same heights as Pro) is
+    % not Pro (user call 13 Dec 2026, AR104 21Oct2026(3) Sample(31): 360 of 691): when the Pro
+    % A/H density has a clear valley above the fixed cut, the spread comes from the narrow
+    % group alone and the cut stays below the valley (else the wide group pulls the median up)
+    if isfield(sig, 'pro_AH_valley_depth') && numel(a) >= sig.min_ref_n
+        g_ = linspace(min(a), max(a), 200); d_ = ksdensity(a, g_, 'Bandwidth', 0.03);
+        pk_ = find(d_(2:end-1) > d_(1:end-2) & d_(2:end-1) >= d_(3:end)) + 1;
+        if numel(pk_) >= 2
+            [~, o_] = sort(d_(pk_), 'descend'); p2 = sort(pk_(o_(1:2)));
+            [dv, iv] = min(d_(p2(1):p2(2))); iv = iv + p2(1) - 1;
+            if g_(iv) > pro_AH_max - sig.pro_max_AH_above_ref / 2 && dv < sig.pro_AH_valley_depth * min(d_(p2)) && g_(p2(2)) > pro_AH_max
+                valley = g_(iv); a = a(a < valley);
+            end
+        end
+    end
+    am = median(a);
+    pro_AH_max = min(max(pro_AH_max, am + sig.pro_AH_sd * (am - prctile(a, 15.87))), valley);
+    info.pro_AH_valley = valley;
 end
 info.pro_AH_max = pro_AH_max;
 pro_wide_pulse = F.BL3_AH > pro_AH_max; %false where pro_AH_max is NaN
@@ -2023,7 +2047,7 @@ end
 info.pro_eukrun = struct('n_cand', 0, 'pile', false, 'n_pro', 0, 'n_from_euk', 0, 'broad', false, 'stats', {[]});
 info.pro_lower_bound = false;
 pro_eukrun_pile = false(n, 1); pro_comp_take = false;
-if ~pro_measured && sig.pro_in_euk_runs && isfield(edge, 'BL3') && any(class == 2) && ~info.edge_pile_capped
+if ~pro_measured && ~basin_only && sig.pro_in_euk_runs && isfield(edge, 'BL3') && any(class == 2) && ~info.edge_pile_capped
     pe_c = class == 0 & ~has_pe & F.BL3 >= edge.BL3 & F.size <= syn_size + sig.pro_eukrun_size_above & ...
         F.size >= syn_size - sig.pro_eukrun_size_below & F.chlSSC > sig.detritus_max_chlSSC & F.chlSSC < sig.pro_eukrun_max_chlSSC & ...
         ~info.trace.wide_pulse & ~pile_ev;
@@ -2201,6 +2225,18 @@ if info.greenloss && sum(class == 2 & ~gl_cand) >= sig.min_ref_n
     greenloss_syn = gl_cand & all(abs(Z - zc) <= G.syn_sd * zs, 2);
     class(greenloss_syn) = 2; nogreen(greenloss_syn) = false;
     info.n_syn_greenloss = sum(greenloss_syn); info.greenloss_frac_syn = sum(greenloss_syn) / sum(class == 2);
+end
+% PE in the no-PE pool (split.pe_pool_euk_unas, live; user call 13 Dec 2026): events with PE
+% above the Euk AF line whose PE:chl fell below the split cut went to the density pool and
+% stayed Euk by default; the PE euk rules (unchanged) did not take them. Not plain Euks:
+% unassigned (AR104 21Oct2026(3) Sample(31): 121, half on the PE floor line; HRS2609 and
+% AR92 dim PE particles too small for PE euk, 0.1-0.5% of Euk). This includes those the
+% Euk-with-Syn PE floor returned to Euk (faint PE); held-out live 3,519 of 909,816 Euk, up to
+% 13% in Syn-rich runs with few Euks (EN706 07Aug2023(9) Syn(3)); user call: keep unassigned
+info.n_pe_pool_euk_unas = 0;
+if split_on && isfield(sig.split, 'pe_pool_euk_unas') && sig.split.pe_pool_euk_unas && isfield(info.trace, 'pool')
+    pq = class == 1 & has_pe & info.trace.pool(:);
+    class(pq) = 0; info.n_pe_pool_euk_unas = sum(pq);
 end
 class(info.trace.time_burst) = 0; %time-burst events: unassigned, whatever a later rule made them
 L = struct();
@@ -2616,6 +2652,16 @@ b(below) = 0;
 [pki, pkj] = ind2sub([nx ny], pk);
 xc = (xe(1:end - 1) + xe(2:end)) / 2; yc = (ye(1:end - 1) + ye(2:end)) / 2;
 B = table(xc(pki(:))', yc(pkj(:))', f(pk(:)), accumarray(b(b > 0), 1, [numel(pk) 1]), 'VariableNames', {'x' 'y' 'f' 'n'});
+% sad: each final basin's highest saddle with any other final basin (0 if none), so
+% sad / f says how clearly the basin stands apart (nope.pro_max_saddle_chl_runs)
+B.sad = zeros(height(B), 1);
+if ~isempty(pairs)
+    [~, pa] = ismember(fin(pairs(:, 1)), pk); [~, pc_] = ismember(fin(pairs(:, 2)), pk);
+    dd = pa ~= pc_ & pa > 0 & pc_ > 0;
+    if any(dd)
+        B.sad = max(accumarray(pa(dd), pairs(dd, 3), [numel(pk) 1], @max), accumarray(pc_(dd), pairs(dd, 3), [numel(pk) 1], @max));
+    end
+end
 end
 
 function r = findroot(m, k)

@@ -199,6 +199,8 @@ cfg.sig.syn_type_edges = cfg.sig.syn_type_edges + 0.06; %[-0.34 -0.04 0.25]
 cfg.sig.syn_mix.mu0 = cfg.sig.syn_mix.mu0 + 0.06; %mixture type positions shifted the same way (band noise as live; preserved Syn are brighter)
 % Dec 2026 redesign, preserved runs (test-bed variant t, 12 Dec 2026). Live-only parts off:
 cfg.sig = rmfield(cfg.sig, {'euk_af_in_v2' 'syn_comp_low' 'euk_af_near_syn_mode'}); %the wrapper sets the Euk autofluorescence cut itself; live dim-Syn rescue
+cfg.sig.nope = rmfield(cfg.sig.nope, {'pro_basin_only_chl_runs' 'pro_max_saddle_chl_runs'}); %live only: preserved CHL runs keep their Pro steps
+cfg.sig.split = rmfield(cfg.sig.split, 'pe_pool_euk_unas'); %live only
 cfg.sig.time_burst.gate_frac = 0.8; %preserved: junk bursts within the time gate (last 80% of acquisition; process_cruise tgf); 5 of ~9,000 sample runs (TN368 C50N24(1)/C66N24(2), HB1907 C02N06 just past the gate; EN644 C01N07, EN608 C014N22 mid-run), 13 Dec 2026
 cfg.sig.split = rmfield(cfg.sig.split, 'peeuk_fit_max_above_floor'); %live PE euk fit fix
 cfg.sig.euk_low = rmfield(cfg.sig.euk_low, 'max_share'); %live AR77 dim Euk branch

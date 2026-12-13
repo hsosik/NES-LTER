@@ -223,6 +223,8 @@ cfg.sig.nope.lp_min_score = 0.3;       %... basin mean score at least this (HB19
 % tilted (Mahalanobis) spread
 cfg.sig.nope.all_runs = true;          %density-basin Pro in every run, not only Pro runs ...
 cfg.sig.nope.pro_min_peak_chl_runs = 1; %... with a denser peak needed in runs without Pro settings
+cfg.sig.nope.pro_basin_only_chl_runs = true; %... (live) in runs without Pro settings, Pro only from basins that stand apart: no sub-basin, claim, tail, below-pool, large-tail or Euk-run Pro (user call 13 Dec 2026); not in discrete_config
+cfg.sig.nope.pro_max_saddle_chl_runs = 0.3;  %... and the basin's highest saddle with another basin at most this x its peak: AR104 21Oct2026(3) Sample(31) 0.58 at the chl trigger, held-out Pro basins 0.00-0.06
 cfg.sig.nope.pro_sd_dominant_frac = 0.75;   %a basin holding this share of the no-PE events ...
 cfg.sig.nope.pro_sd_dominant_min_n = 1000;  %... and at least this many ...
 cfg.sig.nope.pro_max_sd_size_dominant = 0.31; %... may be this wide in size (AR39B HV C14N07)
@@ -238,6 +240,7 @@ cfg.sig.euk_low = struct('on', true, 'min_n', 50, 'min_basin_n', 50, 'below_main
     'max_above_edge', 0.3, 'gl2gl3_test', false, 'max_share', 0.5); %... not a cloud holding over max_share of the no-PE Euks (AR77 dim Euk branch, 66-80%)
 cfg.sig.split = struct('on', true, 'min_PEchl', -1.0, 'syn_claim_p', 0.99, 'claim_excl_pro_sd', 4, 'claim_pro_spec', 'PEchl', ... %split mode: mixture fit on PE events, no-PE events by density rules ...
     'peeuk_fit_max_above_floor', 0.5); %... Syn components claim no-PE events within chi2(syn_claim_p), not those within claim_excl_pro_sd of a Pro basin and nearer Pro in PE:chl
+cfg.sig.split.pe_pool_euk_unas = true;      %live: events with PE (has_pe) left Euk in the no-PE pool are unassigned (user call 13 Dec 2026); not in discrete_config
 cfg.sig.syn_comp_min_chlSSC = 0.3;     %Syn components: chl:size above this (below the 0.6 detritus cut) ...
 cfg.sig.syn_comp_rule = true;          %... if Syn-sized (syn_comp_max_size above the Syn reference) and clear of the no-chl band by syn_comp_min_above_band
 cfg.sig.syn_comp_max_size = -0.9;
@@ -287,6 +290,7 @@ cfg.sig.pro_max_size_abs = -1.15;   %... and Pro component size no more than thi
 cfg.sig.pro_max_size_below_syn = 1.1; %... and no more than this far below (tiny high-chl artifacts 1.2-1.5 below: AR104 23Oct wPro(9), AR79)
 cfg.sig.pro_max_AH_above_ref = 0.2; %Pro-setting files: chl pulse shape log10(BL3 A/H) no more than this above the file's reference (median of small PE-bearing events, mostly Syn: their 99th percentile is 0.06-0.15 above); wider-pulse faint signals (0.3-0.4) are not Pro and stay out of the mixture fit
 cfg.sig.pro_AH_sd = 4;             %... and Pro A/H no more than this many SDs (narrow-side spread) above the Pro median (summer Pro: broad A/H, spread ~0.1)
+cfg.sig.pro_AH_valley_depth = 0.5; %... unless Pro A/H has a separate wide group above the fixed cut (valley below this x the smaller peak): cut at the valley, spread from the narrow group (wide group not Pro, user call 13 Dec 2026, AR104)
 cfg.sig.pulse_ref_size_above = 0.5; %... reference events no larger than syn_size_default + this
 cfg.sig.pro_max_chlSSC_above_syn = 0; %Pro component chl:scatter below the Syn components' (real Pro 0.1-1.0 below; the tiny artifacts at or above Syn)
 cfg.sig.pro_max_BL3 = -0.3;        %dimmer than Syn and Euks
