@@ -31,7 +31,12 @@ carbon = real(biovol2carbon(volume, 0)); % picograms per cell (real: values came
 r = struct();
 r.Num_particles = length(volume);
 r.Scatter_hv = NaN;
-if isfield(o, 'file_hv'), r.Scatter_hv = o.file_hv.SSC; end
+% share of the run time in junk bursts (class_meta.time_burst_frac; 0 for older class files):
+% generate_attune_table takes it out of VolAnalyzed_ml
+r.TimeBurst_frac = 0;
+if isfield(o, 'class_meta') && isfield(o.class_meta, 'time_burst_frac') && isfinite(o.class_meta.time_burst_frac), r.TimeBurst_frac = o.class_meta.time_burst_frac; end
+if isfield(o, 'file_hv') && isstruct(o.file_hv), r.Scatter_hv = o.file_hv.SSC;
+elseif isfield(o, 'file_hv') && isscalar(o.file_hv), r.Scatter_hv = o.file_hv; end % class files before 2023 kept SSC hv as a number (EN644 _test_ runs)
 
 nb = numel(EukSizes) + 1; % Syn, the Euk size bins, Pro
 r.Count = NaN(1, nb); r.Biovol = r.Count; r.Carbon = r.Count;

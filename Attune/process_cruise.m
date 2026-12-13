@@ -491,6 +491,7 @@ parfor (k = 1:n, M)
         o.class_meta.greenloss = field_or(info, 'greenloss', false); % green-laser signal loss (assign_class_v2 step 27): blue-only Syn counted as Syn (class 2, type 9) ...
         o.class_meta.greenloss_frac_syn = field_or(info, 'greenloss_frac_syn', 0); % ... their share of class 2 (no green PE: Syn PE and type unknown for them)
         o.class_meta.pro_lower_bound = field_or(info, 'pro_lower_bound', false); % class 7 in a file without Pro settings: Pro above the chl trigger only
+        o.class_meta.time_burst_frac = field_or(field_or(info, 'time_burst', struct()), 'frac_time', 0); % share of the run time in junk bursts (assign_class_v2 time_burst; events unassigned): AttuneTable and dashboard take it out of the analyzed volume
         o.class_meta.syn_mix = field_or(info, 'syn_mix', struct()); % Syn typing: method (mixture/windows), kept types, positions, soft counts (classes 2/5/8 x types A-D, all events)
         if pres
             o.time_gate = time_gate(fcsdat, fcshdr, tgf);

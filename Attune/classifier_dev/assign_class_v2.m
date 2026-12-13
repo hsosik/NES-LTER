@@ -154,6 +154,37 @@ has_pe = F.GL2 > pe_min & F.PEchl > sig.pe_min_PEchl & F.BL3 > sig.chl_min;
 % split-Syn parts (merged green parts, unpaired parts) are left out of every rule
 has_pe(noblue | nogreen | mergedg) = false;
 has_chl = (F.BL3 > chl_min | has_pe) & F.SSC > finfo.floor.SSC + 0.1 & ~noblue & ~nogreen & ~mergedg;
+% time burst (sig.time_burst, Dec 2026): a short stretch of the run with many times the
+% usual event rate is junk passing through (AR92 14Aug2025(11) Sample(41): 1,555 events, 11%
+% of the file, in 1.4% of the run time; a flat PE:chl -1.0 line of 'PE euks' and
+% 'Syn' across all sizes, user call 12 Dec 2026). Its events are left out of every rule
+% (unassigned). Bins: time_burst.n_bins over the run; a bin is a burst when its count
+% is above ratio x the median bin and median + z x sqrt(median), with median >= min_median,
+% and not among the first or last edge_bins; the removed share of run time comes out of the
+% volume (frac_time). Bursts of one cell type count too: HRS2303 2May2023(3) Sample(9) Euk
+% 7,798/mL with its burst, 1,720 without, neighbours 1,115-2,165 (10 held-out bursts, 13 Dec 2026)
+info.time_burst = struct('n', 0, 'bins', [], 'median', NaN, 'frac_time', 0); %frac_time: share of the run time removed (equal-time bins); process_cruise keeps it as class_meta.time_burst_frac and the tables take it out of the volume
+time_burst = false(n, 1);
+if isfield(sig, 'time_burst') && any(strcmp(pn, 'Time'))
+    TB = sig.time_burst; tt = fcsdat(:, find(strcmp(pn, 'Time'), 1));
+    be = linspace(min(tt), max(tt), TB.n_bins + 1); [hc, ~, bi] = histcounts(tt, be);
+    mh = median(hc); info.time_burst.median = mh;
+    if mh >= TB.min_median
+        bb = find(hc > TB.ratio * mh & hc > mh + TB.z * sqrt(mh));
+        bb = bb(bb > TB.edge_bins & bb <= TB.n_bins - TB.edge_bins); %edge_bins 0: the run's start counts too (AR92 14Aug2025(9) Sample(41): 6,917 junk events in the first 4%)
+        % washout (time_burst.ext_z): grow each burst into the neighbouring bins while their rate
+        % stays above median + ext_z x sqrt(median) (AR92 14Aug2025(9) Sample(41): the start-of-run
+        % burst fades over the next ~10% of the run, carrying 90% of the band left after it)
+        if isfield(TB, 'ext_z') && ~isempty(bb)
+            hi = hc > mh + TB.ext_z * sqrt(mh); kb = false(size(hc)); kb(bb) = true; grow = true;
+            while grow, nb_ = kb | [kb(2:end) false] | [false kb(1:end-1)]; nb_ = nb_ & (kb | hi); grow = any(nb_ ~= kb); kb = nb_; end
+            bb = find(kb);
+        end
+        time_burst = ismember(bi, bb); info.time_burst.n = sum(time_burst); info.time_burst.bins = bb; info.time_burst.frac_time = numel(bb) / TB.n_bins;
+    end
+    has_chl(time_burst) = false; has_pe(time_burst) = false;
+end
+info.trace.time_burst = time_burst;
 X = [F.size F.BL3 F.PEchl F.GL2GL3];
 X = X(has_chl, :);
 info.n_has_chl = sum(has_chl);
@@ -466,6 +497,12 @@ if split_on
     k = sp_pe(has_chl);
     if isfield(sig.split, 'syn_claim_p')
         cl = ~k & mu.label(comp) == 2 & d2own <= chi2inv(sig.split.syn_claim_p, size(X, 2));
+        % edge band (split.syn_claim_edge_p): the low-PE:chl edge of the Syn cluster lies below
+        % the PE cut, so the fitted Syn spread is too narrow there (AR92 C17N20 PE: 26 hand
+        % Syn at d2 13.4-18.5; live AR92 14Aug2025(9) Sample(41): 240 more at 13.3-18.5)
+        if isfield(sig.split, 'syn_claim_edge_p') && sig.split.syn_claim_edge_p > sig.split.syn_claim_p
+            cl = cl | (~k & mu.label(comp) == 2 & d2own <= chi2inv(sig.split.syn_claim_edge_p, size(X, 2)) & X(:, 3) < mu.PEchl(comp));
+        end
         k = k | cl; info.split.n_syn_claim = sum(cl); sp_claim(has_chl) = cl;
     end
     lab(~k) = 0; sp_keep(has_chl) = k;
@@ -534,6 +571,13 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
         syns = median(F.size(s2)); sync = median(F.chlSSC(s2));
     else
         syns = sig.syn_size_default; sync = sig.syn_BL3_default - sig.syn_size_default;
+    end
+    if split_on && isfield(sig.split, 'mid_pe_detritus_size_above_syn')
+        % PE:chl above the Euk autofluorescence cut (GL2 may be under pe_min) but below the PE fit, at Syn size or smaller:
+        % a mid PE:chl mode between Syn and the Euks is detritus (user call 12 Dec 2026, AR92
+        % 14Aug2025(9) Sample(41): PE:chl -1.6, Syn size and chl; was Euk, then Pro)
+        mid = pool & F.PEchl > sig.pe_min_PEchl & F.PEchl <= sig.split.min_PEchl & F.size < syns + sig.split.mid_pe_detritus_size_above_syn;
+        class(mid) = 0; pool(mid) = false; info.trace.mid_pe_det = mid;
     end
     class(pool & glab == 7) = 1; %Pro labels from components no longer count
     info.trace.pool = pool; info.trace.pile_ev = pile_ev; info.trace.has_pe = has_pe; %(trace only)
@@ -1296,6 +1340,12 @@ if any(pe3)
     crypto_spec = crypto;
     class(pe3 & ~crypto) = 5;
     class(cr) = 4;
+    if split_on && isfield(sig.split, 'mid_pe_detritus_size_above_syn')
+        % the same mid PE:chl detritus band, where the Syn claim took it in and the Syn rules
+        % passed it on as PE euk (AR92 14Aug2025(9) Sample(41): 361 at size -0.45, PE:chl -1.4)
+        mc = class == 5 & sp_claim & F.PEchl > sig.pe_min_PEchl & F.PEchl <= sig.split.min_PEchl & F.size < syn_size + sig.split.mid_pe_detritus_size_above_syn;
+        class(mc) = 0; info.trace.mid_pe_det(mc) = true;
+    end
     % dim (3) / bright (4) by spectrum (Nov 2026): in
     % live files the stable distinction is spectral, not PE amount. Within files and
     % across EN727, AR77 and AR95 the crypto-type events form a red-shifted group
@@ -1714,6 +1764,8 @@ if ~isfield(info.trace, 'euksyn_lowchl'), info.trace.euksyn_lowchl = false(n, 1)
 % catch-all made it Euk, AR78 01Nov2023(13) Sample(14): 112 of 1,485, most of the Euk excess)
 left = class == 0 & (cell_pe | cell_chl) & ~euk_below_gap & ~pile_ev & ~nope_tail & ~(info.trace.euksyn_lowchl & sig.euksyn_low_chl_class == 0);
 if isfield(info.trace, 'det_basin_ev'), left = left & ~info.trace.det_basin_ev; end
+if isfield(info.trace, 'mid_pe_det'), left = left & ~info.trace.mid_pe_det; end %split mid-PE detritus band stays unassigned (AR92 14Aug2025(9) Sample(41): 97 catch-all Euk)
+left = left & ~info.trace.time_burst;
 % events well inside a mixture component named detritus stay unassigned (catchall_skip_det_comp,
 % dev Dec 2026): the catch-all gave them their Syn or Euk neighbours' class along the edge of a
 % detritus streak (EN655 C10N13 CHL: component at chl:size 0.50, PE:chl -0.78, 610 of 746
@@ -1974,6 +2026,8 @@ if ~pro_measured && sig.pro_in_euk_runs && isfield(edge, 'BL3') && any(class == 
         F.size >= syn_size - sig.pro_eukrun_size_below & F.chlSSC > sig.detritus_max_chlSSC & F.chlSSC < sig.pro_eukrun_max_chlSSC & ...
         ~info.trace.wide_pulse & ~pile_ev;
     if isfield(info.trace, 'euksyn_lowchl'), pe_c = pe_c & ~info.trace.euksyn_lowchl; end
+    if isfield(info.trace, 'mid_pe_det'), pe_c = pe_c & ~info.trace.mid_pe_det; end %split mid-PE detritus stays
+    pe_c = pe_c & ~info.trace.time_burst; %time-burst events stay unassigned
     info.pro_eukrun.n_cand = sum(pe_c);
     if sum(pe_c) >= sig.pro_eukrun_min_n
         [isp, st] = edge_pop_is_pile(F, pe_c, edge.BL3, info.pulse_ref_AH, sig);
@@ -2146,6 +2200,7 @@ if info.greenloss && sum(class == 2 & ~gl_cand) >= sig.min_ref_n
     class(greenloss_syn) = 2; nogreen(greenloss_syn) = false;
     info.n_syn_greenloss = sum(greenloss_syn); info.greenloss_frac_syn = sum(greenloss_syn) / sum(class == 2);
 end
+class(info.trace.time_burst) = 0; %time-burst events: unassigned, whatever a later rule made them
 L = struct();
 L.noblue = noblue; L.nogreen = nogreen; L.mergedg = mergedg; L.greenloss_syn = greenloss_syn;
 L.euk_below_gap = euk_below_gap; L.pile_cut = pile_cut; L.pro_eukrun_pile = pro_eukrun_pile; L.euk_chl_low = euk_chl_low;

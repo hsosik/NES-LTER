@@ -198,8 +198,8 @@ cfg.sig.syn_GL2GL3_default = 0.37; %live 0.35
 cfg.sig.syn_type_edges = cfg.sig.syn_type_edges + 0.06; %[-0.34 -0.04 0.25]
 cfg.sig.syn_mix.mu0 = cfg.sig.syn_mix.mu0 + 0.06; %mixture type positions shifted the same way (band noise as live; preserved Syn are brighter)
 % Dec 2026 redesign, preserved runs (test-bed variant t, 12 Dec 2026). Live-only parts off:
-cfg.sig = rmfield(cfg.sig, {'euk_af_in_v2' 'syn_comp_low'}); %the wrapper sets the Euk autofluorescence cut itself; live dim-Syn rescue
-cfg.sig.split = rmfield(cfg.sig.split, 'peeuk_fit_max_above_floor'); %live PE euk fit fix
+cfg.sig = rmfield(cfg.sig, {'euk_af_in_v2' 'syn_comp_low' 'euk_af_near_syn_mode' 'time_burst'}); %the wrapper sets the Euk autofluorescence cut itself; live dim-Syn rescue
+cfg.sig.split = rmfield(cfg.sig.split, {'peeuk_fit_max_above_floor' 'mid_pe_detritus_size_above_syn'}); %live PE euk fit fix; live mid PE:chl detritus band
 cfg.sig.euk_low = rmfield(cfg.sig.euk_low, 'max_share'); %live AR77 dim Euk branch
 cfg.sig.euk_low.gl2gl3_test = true;   %low-chl Euk cloud also needs a red (particle-like) spectrum
 cfg.sig.split.min_GL2 = -1.3;         %PE fit: GL2 above this where Pro are assigned (dim Pro cross the PE:chl cut; TN368 C38N24)

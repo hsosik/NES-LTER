@@ -238,6 +238,7 @@ cfg.sig.euk_low = struct('on', true, 'min_n', 50, 'min_basin_n', 50, 'below_main
     'max_above_edge', 0.3, 'gl2gl3_test', false, 'max_share', 0.5); %... not a cloud holding over max_share of the no-PE Euks (AR77 dim Euk branch, 66-80%)
 cfg.sig.split = struct('on', true, 'min_PEchl', -1.0, 'syn_claim_p', 0.99, 'claim_excl_pro_sd', 4, 'claim_pro_spec', 'PEchl', ... %split mode: mixture fit on PE events, no-PE events by density rules ...
     'peeuk_fit_max_above_floor', 0.5); %... Syn components claim no-PE events within chi2(syn_claim_p), not those within claim_excl_pro_sd of a Pro basin and nearer Pro in PE:chl
+cfg.sig.split.mid_pe_detritus_size_above_syn = Inf; %live: no-PE pool events with PE:chl above the Euk AF cut but below the PE fit (min_PEchl) are detritus at any size (AR92 14Aug2025(9) Sample(41) band at PE:chl -1.5, user call 12 Dec 2026); not in discrete_config
 cfg.sig.syn_comp_min_chlSSC = 0.3;     %Syn components: chl:size above this (below the 0.6 detritus cut) ...
 cfg.sig.syn_comp_rule = true;          %... if Syn-sized (syn_comp_max_size above the Syn reference) and clear of the no-chl band by syn_comp_min_above_band
 cfg.sig.syn_comp_max_size = -0.9;
@@ -249,6 +250,8 @@ cfg.sig.euk_af_min_peak = 0.1;         %... mode = lowest KDE peak of cell-like 
 cfg.sig.euk_af_max_mode = -0.8;        %... and below this ...
 cfg.sig.euk_af_min_n = 200;            %... with at least this many cell-like events ...
 cfg.sig.euk_af_min_size = -1.0;        %... among events larger than this when there are enough
+cfg.sig.euk_af_near_syn_mode = -1.6;  %... live: a mode above this (near Syn; Pro peaks -1.9 to -2.1 stay) is searched again with Syn left out of the peak threshold (AR92 14Aug2025 Sample(41)); not in discrete_config
+cfg.sig.time_burst = struct('n_bins', 100, 'ratio', 4, 'z', 8, 'min_median', 20, 'edge_bins', 0, 'ext_z', 3); %live: time bins with far more events than usual are junk, left unassigned (AR92 14Aug2025(11) Sample(41)); not in discrete_config
 cfg.sig.dim_euk_from_unassigned = false; %class 10 candidates also from unassigned events in the window (Dec 2026 test; off)
 cfg.sig.syn_ref_max_size = -0.5;    %file's Syn reference from Syn-named events no larger than this (real Syn peak -1.5 to -0.75; broad large PE components named Syn otherwise move it) ...
 cfg.sig.syn_ref_min_n = 20;         %... when there are at least this many (else all Syn-named events)

@@ -147,7 +147,7 @@ ok = err == "";
 nf = D.groups.kind ~= "flag";
 gcols = [strcat("n_", D.groups.id); strcat("bv_", D.groups.id(nf)); strcat("pc_", D.groups.id(nf))];
 G = NaN(n, numel(gcols));
-mcols = ["vol_ml" "pro_measured" "pro_lower_bound" "pro_near_trigger_frac" "bead_fallback_days" "n_events"];
+mcols = ["vol_ml" "pro_measured" "pro_lower_bound" "pro_near_trigger_frac" "bead_fallback_days" "n_events" "burst_frac"];
 M = NaN(n, numel(mcols));
 ctag = strings(n, 1); cname = strings(n, 1);
 for k = find(ok & redo)'
@@ -188,7 +188,8 @@ T.qc_flag = double(F.QC_flag);
 T.review_status = review_status(T.file, outp);
 for j = 1:numel(mcols), T.(mcols(j)) = M(:, j); end
 nov = isnan(T.vol_ml); % underway class files carry no volume: FCS $VOL, as AttuneTable
-T.vol_ml(nov) = F.vol_analyzed(nov) / 1e6;
+bf = T.burst_frac; bf(isnan(bf)) = 0; % junk-burst share of the run time (class_meta.time_burst_frac), out of the volume
+T.vol_ml(nov) = F.vol_analyzed(nov) / 1e6 .* (1 - bf(nov)); T.burst_frac = [];
 T.storage_days = days(T.t_start - T.date_sampled);
 if sample == "underway", T.storage_days(:) = 0; end
 T.classifier = cname; T.classifier_tag = ctag;
@@ -268,7 +269,7 @@ try
     if isfield(m, 'bead_fallback_days') && isstruct(m.bead_fallback_days)
         x = struct2cell(m.bead_fallback_days); x = [x{:}]; if ~isempty(x), bfd = max(double(x)); end
     end
-    r.m = [vol field_or(m, 'pro_measured', NaN) plb field_or(m, 'pro_near_trigger_frac', NaN) bfd ne];
+    r.m = [vol field_or(m, 'pro_measured', NaN) plb field_or(m, 'pro_near_trigger_frac', NaN) bfd ne field_or(m, 'time_burst_frac', 0)];
     r.tag = string(field_or(m, 'classifier_tag', "")); r.classifier = string(field_or(m, 'classifier', ""));
     % size histograms
     nb = numel(D.edges) - 1;
