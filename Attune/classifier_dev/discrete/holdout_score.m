@@ -65,7 +65,10 @@ for i = 1:height(L)
     catch err
         fprintf('%s: read failed (%s)\n', fn, err.message); continue
     end
-    cfg = discrete_config(); cfg.cruise = cr; cfg.gl1_is_od2_scatter = true; cfg.gmm_cache_dir = gc;
+    % bead reference as process_cruise builds it for preserved runs: cruise 'LAB' (current layout, OD2 on GL1).
+    % With the cruise name, attune_config put OD2 on SSC/none for pre-Aug 2019 cruises and size lost GL1 (Dec 2026:
+    % EN608 preserved(2) C030N09 CHL scored with Syn on real Syn, production took the crypto cluster as Syn)
+    cfg = discrete_config(); cfg.cruise = 'LAB'; cfg.gl1_is_od2_scatter = true; cfg.gmm_cache_dir = gc;
     ref = discrete_bead_reference(lab, datenum([hdr.date ' ' hdr.starttime]), cfg);
     if isempty(ref), fprintf('%s: no same-day lab beads\n', fn); continue, end
     hand = double(G.class{gi}(:));

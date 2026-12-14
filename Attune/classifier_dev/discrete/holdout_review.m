@@ -94,7 +94,10 @@ for i = 1:height(sel)
     G = Gc.(key); gi = find(strcmp(G.fcslist, fn), 1);
     try
         [dat, hdr] = fca_readfcs(fullfile(root, cdir, 'preserved', 'FCS', fn));
-        cfg = discrete_config(); cfg.cruise = cr; cfg.gl1_is_od2_scatter = true; cfg.gmm_cache_dir = gc;
+        % bead reference as process_cruise builds it for preserved runs: cruise 'LAB' (current layout, OD2 on GL1).
+        % With the cruise name, attune_config put OD2 on SSC/none for pre-Aug 2019 cruises and size lost GL1 (Dec 2026:
+        % EN608 preserved(2) C030N09 CHL scored with Syn on real Syn, production took the crypto cluster as Syn)
+        cfg = discrete_config(); cfg.cruise = 'LAB'; cfg.gl1_is_od2_scatter = true; cfg.gmm_cache_dir = gc;
         ref = discrete_bead_reference(lab, datenum([hdr.date ' ' hdr.starttime]), cfg);
         if r == "hbac", [auto, info] = assign_class_hbac(dat, hdr, ref, cfg);
         else, [auto, info] = assign_class_discrete(dat, hdr, ref, cfg, char(r)); end
