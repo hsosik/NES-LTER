@@ -207,7 +207,7 @@ the class has too few events (50 for Syn and Euk, 20 for each crypto class).
 
 † The FCSfileinfo `QC_flag` limits always make a file unusual, whatever its neighbours: SSC A/H median 1.5 or more, std 2 or more, or event times running backwards ("flow QC failed: ..."). The side panel shows the median / std and whether the file passed. These come from the FCS file itself, so they match FCSfileinfo `QC_flag`; classify does not skip files that fail it.
 
-‡ Any time burst makes a file unusual. The last panel (timing) shows events per time bin against run time (% of acquisition) on a log scale relative to the median bin: grey bars, burst bins magenta, Euk / Syn / Pro / unassigned rates as lines, the median dashed and, for preserved runs, the start of the time gate in blue (bins cover only the gate).
+‡ Any time burst makes a file unusual. The last panel (timing) shows events per time bin against run time (% of acquisition) on a log scale relative to the median bin: grey bars, burst bins magenta, Euk / Syn / Pro / unassigned rates as lines, the median dashed and, for preserved runs, the start of the time gate in blue (bins cover only the gate). Tick **hide burst events** in the header (key `b`) to see the cytogram panels without the burst events (pages built after 14 Dec 2026); they are unassigned either way, so the toggle shows only what the rest of the run looks like.
 
 Flags 4 and 5 are blank on pages built before 25 Nov 2026. Flags 6–9 (split-Syn parts)
 are not shown.

@@ -1,5 +1,5 @@
-function nrow = review_frame(fcsdat, fcshdr, cls, info, old, outfile, R)
-% function nrow = review_frame(fcsdat, fcshdr, cls, info, old, outfile, R)
+function nrow = review_frame(fcsdat, fcshdr, cls, info, old, outfile, R, keep)
+% function nrow = review_frame(fcsdat, fcshdr, cls, info, old, outfile, R, keep)
 % Write one review image for a sample: a grid of cytogram panels drawn straight into
 % pixels (no MATLAB figure), on the fixed axes of review_config. Abundant classes are
 % 2D-histogram density images, as are flagged events (class 0, by flag); rare classes
@@ -8,11 +8,15 @@ function nrow = review_frame(fcsdat, fcshdr, cls, info, old, outfile, R)
 %   default: one row, assign_class_v2 classes
 %   R.compare_rows true and old given: three rows, old classes / v2 classes / disagreements
 % Axes, labels and rule lines are not in the image: the viewer draws them over it.
+% keep (optional): events to draw in the cytogram panels (default all); review_sample
+% passes ~time-burst events for the page's "hide burst events" frame. The timing panel
+% always shows the whole run.
 % Returns the number of rows drawn.
 %
 % Nov 2026, classification review prototype
 
 if nargin < 7 || isempty(R), R = review_config(); end
+if nargin < 8 || isempty(keep), keep = true(size(fcsdat, 1), 1); end
 F = info.features;
 pn = {fcshdr.par.name};
 j = find(strcmp(pn, 'FSC-W'), 1);
@@ -51,7 +55,7 @@ for r = 1:nrow
             continue
         end
         if isfield(R, 'view_lim') && ~isempty(R.view_lim{v}), lx = R.view_lim{v}(1, :); ly = R.view_lim{v}(2, :); end
-        [ix, ok] = binxy(F.(R.views{v, 1}), F.(R.views{v, 2}), lx, ly, W);
+        [ix, ok] = binxy(F.(R.views{v, 1}), F.(R.views{v, 2}), lx, ly, W); ok = ok & keep(:);
         P = ones(W, W, 3);
         switch rows{r}
             case {'old' 'v2'}

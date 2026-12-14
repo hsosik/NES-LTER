@@ -68,6 +68,7 @@ kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:3px; 
   <span id="ftime"></span>
   <span id="fbadge"></span>
   <label title="n / p skip unusual files that already have a review status"><input id="skiprev" type="checkbox" checked> skip reviewed</label>
+  <label id="nbwrap" title="files with a time burst (b): cytogram panels without the burst events, which are unassigned either way; the timing panel always shows the whole run"><input id="noburst" type="checkbox"> hide burst events</label>
   <select id="prosel" title="show only the runs with the Pro setting (SSC trigger, low threshold), only the others, or all"></select>
 </header>
 <main>
@@ -113,7 +114,7 @@ const rgb = c => `rgb(${c.map(v => Math.round(v * 255)).join(',')})`;
 const colOf = k => R.cols[R.codes.indexOf(k)];
 const nameOf = k => k === 0 ? 'unassigned' : R.names[R.codes.indexOf(k)];
 const fmt = (v, d = 2) => (v === null || v === undefined || Number.isNaN(v)) ? '–' : (typeof v === 'number' ? (Number.isInteger(v) ? v.toLocaleString() : v.toFixed(d)) : v);
-F.forEach(f => { f.t = new Date(f.time).getTime(); f.src = f.frame + '?v=' + encodeURIComponent(D.made); }); // stamp: no stale frames after a rerun
+F.forEach(f => { f.t = new Date(f.time).getTime(); f.src = f.frame + '?v=' + encodeURIComponent(D.made); if (f.frame_nb) f.src_nb = f.frame_nb + '?v=' + encodeURIComponent(D.made); }); // stamp: no stale frames after a rerun
 const HB = R.mode === 'hbac'; // SYBR-stained bacteria runs (preserved samples): own panels, classes and QC
 const CK = HB ? [91, 92, 2, 7, 1, 0] : [1, 2, 7, 3, 4, 5, 8, 0]; // class keys for toggles and counts
 $('title').textContent = HB ? `${D.cruise} SYBR run review` : `${D.cruise} class review`;
@@ -381,6 +382,8 @@ function ticks(lim) { const st = 10 ** Math.max(0, Math.ceil(Math.log10((lim[1] 
 function drawFrame() {
   const f = F[cur], nv = R.views.length, rows = f.nrow === 3 ? ['old classes', 'v2 classes', 'disagreements'] : ['v2 classes'];
   const iw = nv * P + (nv - 1) * G, ih = rows.length * P + (rows.length - 1) * G;
+  const src = $('noburst').checked && f.src_nb ? f.src_nb : f.src; // time-burst file: frame without the burst events
+  $('nbwrap').classList.toggle('mut', !f.src_nb); $('noburst').disabled = !f.src_nb;
   // a single row (v2 only) is shown as a grid of GRIDC columns so panels display larger
   const grid = rows.length === 1, nc = grid ? GRIDC : nv, nr = grid ? Math.ceil(nv / GRIDC) : rows.length;
   const W = nc * PW + 4, H = nr * PH + 2;
@@ -390,7 +393,7 @@ function drawFrame() {
       const dc = grid ? c % GRIDC : c, dr = grid ? Math.floor(c / GRIDC) : r;
       const x0 = dc * PW + ML, y0 = dr * PH + MT, lx = v.xlim, ly = v.ylim;
       const sx = a => x0 + (a - lx[0]) / (lx[1] - lx[0]) * P, sy = a => y0 + P - (a - ly[0]) / (ly[1] - ly[0]) * P;
-      s += `<svg x="${x0}" y="${y0}" width="${P}" height="${P}" viewBox="${c * (P + G)} ${r * (P + G)} ${P} ${P}"><image href="${f.src}" width="${iw}" height="${ih}" style="image-rendering:pixelated"/></svg>`;
+      s += `<svg x="${x0}" y="${y0}" width="${P}" height="${P}" viewBox="${c * (P + G)} ${r * (P + G)} ${P} ${P}"><image href="${src}" width="${iw}" height="${ih}" style="image-rendering:pixelated"/></svg>`;
       s += `<rect x="${x0}" y="${y0}" width="${P}" height="${P}" fill="none" stroke="#aaa" stroke-width=".6"/>`;
       for (const t of ticks(lx)) s += `<line x1="${sx(t)}" x2="${sx(t)}" y1="${y0 + P}" y2="${y0 + P + 3}" stroke="#666"/><text x="${sx(t)}" y="${y0 + P + 11}" text-anchor="middle" fill="#555">${t}</text>`;
       for (const t of ticks(ly)) s += `<line x1="${x0 - 3}" x2="${x0}" y1="${sy(t)}" y2="${sy(t)}" stroke="#666"/><text x="${x0 - 4}" y="${sy(t) + 3}" text-anchor="end" fill="#555">${t}</text>`;
@@ -529,7 +532,7 @@ function side() {
     ['mixture components', f.ncomp], ['trigger-edge pile', f.edge_pile_frac, 3], ['laser-dropout share of Syn', f.dropout_frac_syn, 3],
     ['time burst: bins / run time / events', f.burst_frac_time === undefined ? '–' : f.burst_n > 0 ? `${f.burst_bins} of 100 / ${Math.round(100 * f.burst_frac_time)}% / ${f.burst_n} (${(100 * f.burst_share).toFixed(1)}%)` : 'none'], flowRow(f)];
   for (const [k, v, d] of rows) if (!(k.startsWith('agreement') && f.old_n1 === undefined)) h += `<tr><td>${k}</td><td>${fmt(v, d || 2)}</td></tr>`;
-  h += '</table><h3>Keys</h3><div class="mut"><kbd>←</kbd><kbd>→</kbd> step, <kbd>Shift</kbd> ×10, <kbd>n</kbd>/<kbd>p</kbd> next/previous unusual, <kbd>Home</kbd>/<kbd>End</kbd>; review status: <kbd>o</kbd> OK, <kbd>x</kbd> problem, <kbd>e</kbd> exclude, <kbd>?</kbd> needs another look (same key again clears), <kbd>m</kbd> note (<kbd>Esc</kbd> to leave it)</div>';
+  h += '</table><h3>Keys</h3><div class="mut"><kbd>←</kbd><kbd>→</kbd> step, <kbd>Shift</kbd> ×10, <kbd>n</kbd>/<kbd>p</kbd> next/previous unusual, <kbd>b</kbd> hide/show time-burst events, <kbd>Home</kbd>/<kbd>End</kbd>; review status: <kbd>o</kbd> OK, <kbd>x</kbd> problem, <kbd>e</kbd> exclude, <kbd>?</kbd> needs another look (same key again clears), <kbd>m</kbd> note (<kbd>Esc</kbd> to leave it)</div>';
   h += `<div class="mut" style="margin-top:8px">viewer made ${D.made}</div>`;
   $('sideinfo').innerHTML = h;
 }
@@ -813,7 +816,7 @@ function decisionsChanged() { review(); badge(); list(); drawStrips(); }
 
 // ---------- navigation ----------
 const cache = {};
-function preload(i) { if (i >= 0 && i < N && !cache[i]) { cache[i] = new Image(); cache[i].src = F[i].src; } }
+function preload(i) { if (i >= 0 && i < N && !cache[i]) { cache[i] = new Image(); cache[i].src = $('noburst').checked && F[i].src_nb ? F[i].src_nb : F[i].src; } }
 function go(i) {
   flushNote();
   cur = Math.max(0, Math.min(N - 1, i));
@@ -857,6 +860,7 @@ $('mclist').onchange = e => { const k = e.target.dataset.k; if (!k) return; e.ta
 $('mcall').onclick = () => { OFF.clear(); mcApply(); };
 $('mcnone').onclick = () => { MSHOWN.forEach(m => OFF.add(m.key)); mcApply(); };
 mcSync();
+$('noburst').onchange = () => drawFrame();
 document.addEventListener('keydown', e => {
   const tg = e.target.tagName;
   if (tg === 'TEXTAREA' || tg === 'SELECT' || tg === 'INPUT' && !['range', 'checkbox'].includes(e.target.type) || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -866,6 +870,7 @@ document.addEventListener('keydown', e => {
   const s = e.shiftKey ? 10 : 1;
   if (e.key === 'ArrowRight') { step(s); e.preventDefault(); }
   else if (e.key === 'ArrowLeft') { step(-s); e.preventDefault(); }
+  else if (e.key === 'b') { $('noburst').checked = !$('noburst').checked; drawFrame(); }
   else if (e.key === 'n') jumpFlag(1); else if (e.key === 'p') jumpFlag(-1);
   else if (e.key === 'Home') go(V[0]); else if (e.key === 'End') go(V[V.length - 1]);
 });
