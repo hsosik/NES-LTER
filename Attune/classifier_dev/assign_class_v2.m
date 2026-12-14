@@ -1848,8 +1848,29 @@ if any(left) && sum(refset) >= sig.min_ref_n
         e1 = class == 1;
         bl = robustfit(F.size(e1), F.BL3(e1));
         rlo = prctile(F.BL3(e1) - (bl(1) + bl(2) * F.size(e1)), sig.catchall_euk_chl_prc);
+        % (catchall_euk_floor_sd, dev Dec 2026) no lower than the Euks' median residual minus this
+        % many robust SDs: with few main-rule Euks the 1st percentile is a handful of events
+        % (preserved EN608 C015N03 PE: 30 slab events among ~260 Euks put it at -1.13, and the
+        % catch-all made 567 Euk of the PE-triggered background slab just above the 0.6 line)
+        if isfield(sig, 'catchall_euk_floor_sd') && isfinite(sig.catchall_euk_floor_sd)
+            re1 = F.BL3(e1) - (bl(1) + bl(2) * F.size(e1));
+            rlo = max(rlo, median(re1) - sig.catchall_euk_floor_sd * 1.4826 * mad(re1, 1));
+        end
         lowe = (nl == 1 | nl == 5) & (fz.BL3 < bl(1) + bl(2) * fz.size + rlo | fz.chlSSC < ccut);
         info.catchall_euk_floor = [bl' rlo];
+        % (catchall_euk_pechl_sd, dev Dec 2026) catch-all Euks dimmer than the main-rule Euks'
+        % median chl need PE:chl no higher than the main Euks' median plus this many robust
+        % SDs. Preserved EN608 C015N03 PE: the PE-triggered background slab (BL3 below Syn,
+        % narrow pulses, flat PE:chl -0.9 against the Euks' -2.0) took 131 catch-all Euk past
+        % the floor. Bright groups with raised PE (class-6-type cluster, cryptos) are left
+        if isfield(sig, 'catchall_euk_pechl_sd') && isfinite(sig.catchall_euk_pechl_sd)
+            pe1 = F.PEchl(e1); pe1 = pe1(isfinite(pe1));
+            if numel(pe1) >= sig.min_ref_n
+                pmax = median(pe1) + sig.catchall_euk_pechl_sd * 1.4826 * mad(pe1, 1);
+                hipe = nl == 1 & fz.PEchl > pmax & fz.BL3 < median(F.BL3(e1));
+                lowe = lowe | hipe; info.n_catchall_euk_hipe = sum(hipe);
+            end
+        end
     end
     % Syn clumps: events with crypto neighbours but a Syn-type spectrum and Syn PE:chl (PE and
     % chl both ~4-5x a Syn, on the Syn line): catchall_syn_clump_class (11 = Syn clump; 0
@@ -1966,6 +1987,35 @@ if any(left) && sum(refset) >= sig.min_ref_n
     info.catchall_classes = arrayfun(@(x) sum(left & class == x), [1 2 3 4 5 7 8]);
 end
 info.trace.catchall = left;
+% class-6 cluster seeded from catch-all Euks (peeuk_cluster.seed_catchall, preserved runs,
+% dev Dec 2026): when no cluster formed from Euk with Syn, catch-all Euks with the class-6
+% spectrum (GL2:GL3 at least min_dGL2GL3_syn above the file's Syn) get the same cluster
+% test (tight PE:chl and GL2:GL3, PE rising with chl, spectrum above Syn). EN608
+% 01Feb2018(2) C030N05 PE: 2 Euk-with-Syn events, so no cluster; 189 of the 209
+% class-6-type events came through the catch-all as plain Euk (the CHL run of the same
+% bottle and PE C030N01/N09 form the cluster from class 5; user call: class 6, 14 Dec 2026)
+info.peeuk_cluster.seeded_catchall = false;
+if isfield(sig.peeuk_cluster, 'seed_catchall') && sig.peeuk_cluster.seed_catchall && sig.peeuk_cluster.on && ~info.peeuk_cluster.accepted
+    cl = sig.peeuk_cluster; sy6 = class == 2 & okB & ~satG2 & isfinite(F.GL2GL3);
+    if sum(sy6) >= sig.min_ref_n
+        gS = median(F.GL2GL3(sy6));
+        c1 = class == 1 & left & okB & ~satG2 & isfinite(F.GL2GL3) & isfinite(F.PEchl) & F.GL2GL3 > gS + cl.min_dGL2GL3_syn;
+        if sum(c1) >= cl.min_n
+            cP = median(F.PEchl(c1)); sP = 1.4826 * mad(F.PEchl(c1), 1);
+            cG = median(F.GL2GL3(c1)); sG = 1.4826 * mad(F.GL2GL3(c1), 1);
+            mem = c1 & abs(F.PEchl - cP) < cl.win_sd * sP & abs(F.GL2GL3 - cG) < cl.win_sd * sG;
+            pc = struct('n', sum(mem), 'accepted', false, 'sd_PEchl', sP, 'sd_GL2GL3', sG, 'PEchl', cP, 'GL2GL3', cG, ...
+                'dGL2GL3_syn', cG - gS, 'slope', NaN, 'r', NaN, 'seeded_catchall', true);
+            if sum(mem) >= cl.min_n
+                bp = robustfit(F.BL3(mem), F.GL2(mem)); pc.slope = bp(2); pc.r = corr(F.BL3(mem), F.GL2(mem));
+                pc.accepted = sP <= cl.max_sd_PEchl && sG <= cl.max_sd_GL2GL3 && pc.slope >= cl.slope(1) && pc.slope <= cl.slope(2) && ...
+                    pc.r >= cl.min_r && pc.dGL2GL3_syn >= cl.min_dGL2GL3_syn;
+                if pc.accepted, class(mem) = cl.class; end
+            end
+            info.peeuk_cluster = pc;
+        end
+    end
+end
 info.n_synpart_wide = 0;
 if exist('synpart_wide', 'var') && any(synpart_wide)
     sw8 = class == 0 & synpart_wide & G.valid & ~G.pile_ev;

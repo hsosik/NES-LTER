@@ -62,7 +62,7 @@ Events with no class. Some carry a flag (below).
   - No Syn-like PE: where PE is detected, PE:chl is more than `syn_PEchl_tol` below Syn.
   - chl:size above the file's Euk cut: the looser of (Euk median − `euk_chlSSC_tol`) and the midpoint toward the non-phyto particles.
   - Not below the Euk chl gap at the trigger edge. The gap is the deepest density minimum (KDE of small no-PE chl) between the trigger pile and the Euk peak with density under `euk_gap_frac` (0.1) of the peak, or under `euk_gap_frac_shallow` (0.45) when the Euks below it are smaller than those up to `euk_gap_shallow_window` (0.5) above it by more than `euk_gap_shallow_size_below` (0.5) in median size (the edge of the noise pile, not a low-chl cluster of small Euks).
-- **Catch-all Euks** also need chl no lower than the main-rule Euks (`catchall_euk_chl_prc` percentile of their residuals about the chl-size line).
+- **Catch-all Euks** also need chl no lower than the main-rule Euks (`catchall_euk_chl_prc` percentile of their residuals about the chl-size line); preserved runs: that floor is no lower than the median residual minus `catchall_euk_floor_sd` (3) robust SDs. Preserved runs: catch-all Euks below the main-rule Euks' median chl also need PE:chl no more than `catchall_euk_pechl_sd` (4) robust SDs above the main-rule Euks' median (the PE-triggered background slab, EN608 C015N03 PE).
 - **Per-file Euk chl:size cut** (`euk_chl_cut.m`, settings `euk_chl.*`). Reference: Euks at least `core_above_edge` (0.8) above the BL3 trigger edge. A Euk is cut (flag 5) when:
   - its chl:size is below the reference median − `below_core` (cut no higher than `cut_max`) and GL2:GL3 is below `max_GL2GL3`; or
   - its BL3 is more than `ridge_k` robust SDs below the reference's BL3-vs-size line; or
@@ -149,6 +149,8 @@ Euks whose PE-channel signal is raised by preservation. The live sample nearest 
   - tight PE:chl and GL2:GL3 (robust SD);
   - PE in proportion to chl near the centre;
   - GL2:GL3 clearly above the file's Syn.
+
+  Preserved runs (`peeuk_cluster.seed_catchall`): when no cluster formed from class 5, the same test is applied to catch-all Euks with GL2:GL3 at least `min_dGL2GL3_syn` above the file's Syn; accepted members are class 6 (EN608 C030N05 PE).
 
   Catch-all events join only inside that cluster's window. In preserved runs the wrapper also sets class 6 where a rejected group's PE spectrum is not crypto-type.
 - **Event by event (preserved runs only, `euksyn_pe_shift`):** after the Euk-with-Syn post-steps, class 5 with GL2:GL3 above the run's Syn 99th percentile and at least `euksyn_pe_shift_min_dG` (0.15) above the Syn median, GL2 unsaturated, and meeting the class-6 rules. Where GL3 is near its floor the ratio uses GL3 raised to the usable level (a lower bound). Live class 5 sits inside the Syn spectral range, so live files skip this.
