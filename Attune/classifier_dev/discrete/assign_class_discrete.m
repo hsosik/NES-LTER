@@ -88,6 +88,14 @@ if strcmp(runtype, 'PE') && isfield(cfg.sig, 'pe_catchall_group') && cfg.sig.pe_
         isfield(info, 'trace') && isfield(info.trace, 'catchall')
     [class, info.pe_catchall_group] = pe_catchall_group(class, info, cfg.sig.pe_catchall_group);
 end
+% PE runs: Syn in a crowded strip at the PE trigger (pe_trigger_band, Dec 2026). Recorded events stop at
+% the GL2 trigger, so the bottom of the Syn line meets the particle pile there (EN617 C17N17, EN668
+% C002N17). Where non-Syn events on the Syn PE:chl line near Syn size outnumber the Syn within
+% pe_trigger_band.w of the GL2 trigger by more than pe_trigger_band.ratio, those Syn are unassigned
+info.pe_trigger_band = struct('applied', false, 'n', 0, 'n_syn', 0, 'n_other', 0, 'ratio', NaN);
+if strcmp(runtype, 'PE') && isfield(cfg.sig, 'pe_trigger_band') && cfg.sig.pe_trigger_band.on && isfield(info.trigger_edges, 'GL2')
+    [class, info.pe_trigger_band] = pe_trigger_band(class, info, cfg.sig);
+end
 info.runtype = runtype;
 info.large_pro = struct('accepted', false, 'n', 0, 'method', '', 'mu', [], 'sep', NaN, 'ncand', 0, 'lda_n', 0, 'lda_median', NaN, 'lda_frac', NaN, 'n_extended', 0); %(same fields as large_pro returns)
 info.pro_swap = struct('applied', false, 'n_to_pro', 0, 'n_to_0', 0);
@@ -618,6 +626,23 @@ if vm >= g.pesyn_gap_depth * pl || sum(x < gk(jv)) < g.pesyn_gap_min_n, return, 
 low = syn & F.BL3 < gk(jv) & F.GL2 <= e + g.pesyn_near_edge;
 class(low) = 0;
 s = struct('applied', true, 'n', sum(low), 'gap', gk(jv));
+end
+
+function [class, s] = pe_trigger_band(class, info, g)
+% Syn within B.w of the GL2 trigger are unassigned when non-Syn events on the Syn line there
+% (PE:chl within B.pe_tol of the run's Syn, size within B.size_win of the Syn size) outnumber
+% them by more than B.ratio. 387 hand-labelled preserved PE runs (w 0.05, ratio 8): 20 runs,
+% 1,512 non-hand Syn removed, 25 hand Syn lost
+B = g.pe_trigger_band; F = info.features;
+s = struct('applied', false, 'n', 0, 'n_syn', 0, 'n_other', 0, 'ratio', NaN);
+if ~isfield(info, 'rule_ref') || ~isfield(info.rule_ref, 'syn_PEchl'), return, end
+syn_size = wrapper_syn_size(info, g);
+band = F.GL2 < info.trigger_edges.GL2 + B.w;
+sy = class(:) == 2 & band;
+oth = class(:) ~= 2 & band & abs(F.PEchl - info.rule_ref.syn_PEchl) < B.pe_tol & F.size > syn_size + B.size_win(1) & F.size < syn_size + B.size_win(2);
+s.n_syn = sum(sy); s.n_other = sum(oth); s.ratio = s.n_other / max(1, s.n_syn);
+if s.n_syn < B.min_band || s.ratio <= B.ratio, return, end
+class(sy) = 0; s.applied = true; s.n = s.n_syn;
 end
 
 function p = pro_completeness(info, class, cfg)
