@@ -153,9 +153,12 @@ ctag = strings(n, 1); cname = strings(n, 1);
 for k = find(ok & redo)'
     G(k, :) = R{k}.g; M(k, :) = R{k}.m; ctag(k) = R{k}.tag; cname(k) = R{k}.classifier;
 end
+% saved rows carry no burst_frac (dropped below once the volume is corrected): reuse only the
+% columns the saved table has (AR61B preserved refresh, 13 Dec 2026: 'burst_frac' unrecognized)
+[oc_, oj_] = intersect(cellstr(mcols), old.Properties.VariableNames, 'stable');
 for k = find(~redo)'
     o = old(oldidx(k), :);
-    G(k, :) = o{1, cellstr(gcols)}; M(k, :) = o{1, cellstr(mcols)};
+    G(k, :) = o{1, cellstr(gcols)}; M(k, oj_) = o{1, oc_};
     ctag(k) = o.classifier_tag; cname(k) = o.classifier;
 end
 
