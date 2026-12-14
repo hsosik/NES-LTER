@@ -64,6 +64,22 @@ if ~strcmp(runtype, 'PE') && isfield(cfg.sig, 'syn_comp_size_cap'), cfg.sig.syn_
 % hand Syn (EN687 C10N10 ~300) and in PE runs it was mixed (EN617 C21N20 0.978 -> 0.969)
 if ~strcmp(runtype, 'CHL') && isfield(cfg.sig, 'catchall_skip_det_comp'), cfg.sig.catchall_skip_det_comp = false; end
 [class, info] = assign_class_v2(fcsdat, fcshdr, ref, cfg, assign_pro);
+% Syn reference on a large component (crypto-type PE) when low-chl detritus dominates the PE fit:
+% refit with the detritus (chl:size <= refit_min_chlSSC) left out of the fit, and keep the refit
+% only if its Syn reference comes out at Syn size (EN608 01Feb2018(2) C030N09 CHL: Syn ref on the
+% crypto cluster, hand Syn 0/74 -> 71/74, Euk 123 -> 1163 of 1168, crypto 2 -> 42 of 173). All 3490
+% hand-labelled preserved phyto runs, Dec 2026: fires in 2 (also AR61B C09N06), the rest unchanged.
+% A fit screen in every run cost far more (held-out runs: false Syn +27,751)
+info.syn_ref_refit = false;
+if isfield(cfg.sig.split, 'refit_min_chlSSC') && ~isempty(cfg.sig.split.refit_min_chlSSC) && isfield(info, 'trace') && ...
+        isfield(info.trace, 'syn_ref0') && isfield(info.trace.syn_ref0, 'size') && info.trace.syn_ref0.size > cfg.sig.syn_comp_cap_size
+    c2 = cfg; c2.sig.split.fit_min_chlSSC = cfg.sig.split.refit_min_chlSSC;
+    [class2, info2] = assign_class_v2(fcsdat, fcshdr, ref, c2, assign_pro);
+    if isfield(info2, 'trace') && isfield(info2.trace, 'syn_ref0') && isfield(info2.trace.syn_ref0, 'size') && ...
+            info2.trace.syn_ref0.size <= cfg.sig.syn_comp_cap_size
+        class = class2; info = info2; info.syn_ref_refit = true;
+    end
+end
 info.euk_autofluor = info_pe;
 G = []; if isfield(info, 'rule_ref'), G = info.rule_ref; end %class_rules references; this wrapper's routes are marked in it
 info.pe_syn_trim = struct('applied', false, 'n', 0, 'gap', -Inf);

@@ -212,6 +212,7 @@ cfg.sig.euk_low.gl2gl3_test = true;   %low-chl Euk cloud also needs a red (parti
 cfg.sig.split.min_GL2 = -1.3;         %PE fit: GL2 above this where Pro are assigned (dim Pro cross the PE:chl cut; TN368 C38N24)
 cfg.sig.split.detritus_basin_unas = true; %a non-Pro basin of 50+ events peaking below the detritus cut is the particle cloud: unassigned (EN727 C06N01)
 cfg.sig.split.claim_fallback_euk = true;  %claimed events the Syn check rejects go back to Euk, not PE runs (EN706 C20N22)
+cfg.sig.split.refit_min_chlSSC = 0.2; %Syn reference above syn_comp_cap_size: refit the PE GMM without events at chl:size <= this (detritus), kept only if Syn then sits at Syn size (EN608 C030N09 CHL; assign_class_discrete)
 cfg.sig.nope.noise_max_GL2GL3 = 0.1;  %noise basins: non-Pro basins with median GL2:GL3 below this ...
 cfg.sig.nope.noise_max_above_edge = 0.4; %... peaking less than this above the chl trigger are unassigned
 cfg.sig.prolike_off_pe = true;        %no Pro-like Euk cut in PE runs

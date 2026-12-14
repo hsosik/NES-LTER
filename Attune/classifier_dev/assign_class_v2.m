@@ -277,7 +277,9 @@ if split_on
     % (TN368 C38N24 pro_hi: hand Pro GL2 95th pct -1.70, PE:chl median -0.86, hand Syn GL2
     % 5th pct -0.97; C105N10 Pro GL2 95th -1.48, Syn 5th +0.38; AR39B C14N11 -1.61, +0.19)
     if isfield(sig.split, 'min_GL2') && ~(isfield(sig.nope, 'no_pro') && sig.nope.no_pro), sp_pe = sp_pe & F.GL2 > sig.split.min_GL2; end
-    ipe = find(sp_pe(has_chl));
+    % optional chl:size floor on the fit set only (preserved refit, assign_class_discrete): every event is still labelled
+    if isfield(sig.split, 'fit_min_chlSSC'), sp_fit = sp_pe & F.chlSSC > sig.split.fit_min_chlSSC; else, sp_fit = sp_pe; end
+    ipe = find(sp_fit(has_chl));
     if numel(ipe) >= 20 * min(cfg.gmm_K)
         nfit = min(numel(ipe), cfg.gmm_max_fit);
         Xfit = X(ipe(randperm(numel(ipe), nfit)), :);
