@@ -1341,6 +1341,26 @@ if any(pe3)
                 info.crypto_join = struct('n', sum(jn), 'median', mg, 'sd', sg);
             end
         end
+        % a crypto cluster straddling the cut (crypto_join_cut, Dec 2026): a tight high-PE
+        % cluster in [BL2:GL3, GL2:GL3] whose BL2:GL3 lies within the window around dB_cut is
+        % taken whole, whichever side of the cut each event falls on. Live EN608 04Feb2018G
+        % Sample(29)-(34): one crypto cloud at -0.31/-0.31 against Syn (about 12 Syn of PE),
+        % dB_cut -0.30; the half above the cut went to Euk with Syn (24-41 per file). Joined
+        % events stay out of the low-PE/high-PE fit, as crypto_join_group's
+        info.crypto_join_cut = struct('n', 0, 'seed', 0, 'centre', [NaN NaN], 'sd', [NaN NaN], 'accepted', false);
+        if isfield(sig, 'crypto_join_cut') && sig.crypto_join_cut.on
+            jc = sig.crypto_join_cut;
+            usable = pe3 & okB & gl3ok & ~satG2 & isfinite(dB) & isfinite(dG) & PEs > jc.min_PE;
+            sd0 = usable & dB >= dB_cut - jc.below & dB < dB_cut + jc.above;
+            if sum(sd0) >= sig.crypto_min_group_n
+                cB = median(dB(sd0)); sB = max(1.4826 * mad(dB(sd0), 1), 0.02);
+                cG = median(dG(sd0)); sG = max(1.4826 * mad(dG(sd0), 1), 0.02);
+                acc = sB <= jc.max_sd && sG <= jc.max_sd && cG < -jc.min_dG;
+                jj = usable & ~crypto & abs(dB - cB) <= jc.sd * sB & abs(dG - cG) <= jc.sd * sG;
+                if acc, crypto = crypto | jj; joined = joined | jj; end
+                info.crypto_join_cut = struct('n', acc * sum(jj), 'seed', sum(sd0), 'centre', [cB cG], 'sd', [sB sG], 'accepted', acc);
+            end
+        end
         % crypto PE floor (crypto_min_PE_syn_prc, Dec 2026): a crypto has at least the PE
         % of the file's dimmest Syn (this percentile of Syn PE)
         info.crypto_PE_floor = NaN; info.n_crypto_below_floor = 0;
