@@ -123,7 +123,6 @@ F.PEchl = F.GL2 - F.BL3;
 F.GL2GL3 = F.GL2 - F.GL3;
 F.chlSSC = F.BL3 - F.size;
 sig = cfg.sig;
-
 % trigger edges in bead-relative units; events pile up just above them
 edge = struct();
 trigs = [finfo.trigger finfo.trigger2]; levels = [finfo.trigger_level finfo.trigger2_level];
@@ -537,6 +536,11 @@ if sig.syn_rescue && ~any(class == 2)
     % spectrum, and seeding Syn from them (RB1904 12May Sample(1)) moved the file's Syn
     % reference onto that pile (Syn on particle, crypto PE scale and PE-euk test followed)
     if isfield(edge, 'BL3'), rs = rs & F.BL3 > edge.BL3 + sig.edge_pro_band; end
+    % ... and PE clearly above the PE trigger edge when GL2 triggers (syn_rescue_pe_edge, Dec
+    % 2026): EN608 01Feb2018(2) C030N09 / C030N05 PE, Syn scarce (72/71 hand Syn, GL2 1.3-2.2
+    % above the edge): the rescue seeded Syn from the PE-trigger pile (662 / 1,031 events, GL2
+    % median 0.11 above the edge, 95% within 0.4; hand none) and the catch-all grew it
+    if isfield(edge, 'GL2') && isfield(sig, 'syn_rescue_pe_edge'), rs = rs & F.GL2 > edge.GL2 + sig.syn_rescue_pe_edge; end
     if sum(rs) >= sig.syn_rescue_min_n
         class(rs) = 2;
         info.syn_rescued = sum(rs);
@@ -2239,6 +2243,23 @@ if split_on && isfield(sig.split, 'pe_pool_euk_unas') && sig.split.pe_pool_euk_u
     class(pq) = 0; info.n_pe_pool_euk_unas = sum(pq);
 end
 class(info.trace.time_burst) = 0; %time-burst events: unassigned, whatever a later rule made them
+% unassigned events with the class-6 spectrum join an accepted class-6 cluster
+% (peeuk_cluster.claim_unassigned, preserved runs, Dec 2026): GL2:GL3 above the run's Syn
+% 99th percentile, PE:chl within claim_dPEchl of the cluster, GL2 unsaturated, and size and
+% chl no smaller than the cluster's 1st percentile less claim_dsize / claim_dchl. Exempt
+% from the chl:size detritus cut: preserved Euks with raised PE trail below it. EN608
+% 01Feb2018(2) C030N09 PE: 77 hand-crypto events with the cluster's spectrum (user call:
+% class 6, 13 Dec 2026) were unassigned
+info.n_class6_claim = 0;
+if isfield(sig.peeuk_cluster, 'claim_unassigned') && sig.peeuk_cluster.claim_unassigned && isfield(info.peeuk_cluster, 'accepted') && info.peeuk_cluster.accepted
+    cl = sig.peeuk_cluster; c6 = class == cl.class; sr = class == 2 & ~satG2 & isfinite(F.GL2GL3);
+    if sum(c6) >= cl.min_n && sum(sr) >= sig.min_ref_n
+        g99 = max(prctile(F.GL2GL3(sr), 99), median(F.GL2GL3(sr)) + sig.euksyn_pe_shift_min_dG);
+        cw = class == 0 & ~satG2 & F.GL2GL3 > g99 & F.PEchl > info.peeuk_cluster.PEchl - cl.claim_dPEchl & ...
+            F.size >= prctile(F.size(c6), 1) - cl.claim_dsize & F.BL3 >= prctile(F.BL3(c6), 1) - cl.claim_dchl;
+        class(cw) = cl.class; info.n_class6_claim = sum(cw);
+    end
+end
 L = struct();
 L.noblue = noblue; L.nogreen = nogreen; L.mergedg = mergedg; L.greenloss_syn = greenloss_syn;
 L.euk_below_gap = euk_below_gap; L.pile_cut = pile_cut; L.pro_eukrun_pile = pro_eukrun_pile; L.euk_chl_low = euk_chl_low;
@@ -2382,6 +2403,13 @@ for c = 1:height(mu)
     end
     if (m.chlSSC < sig.detritus_max_chlSSC_pro && ~syn_low_) || (m.chlSSC < sig.detritus_max_chlSSC && ~pro_cand && ~syn_cand)
         mu.label(c) = 0;                      %scatter without matching chlorophyll
+    elseif comp_pe && (m.GL2GL3 > sig.syn_min_GL2GL3 || ~comp_gl3ok) && isfield(sig, 'syn_comp_size_cap') && sig.syn_comp_size_cap && m.SSC > sig.syn_comp_cap_size
+        % Syn spectrum but far larger than Syn (syn_comp_size_cap, Dec 2026): cryptophyte-type PE
+        % (hand labels: crypto), above syn_comp_cap_size (0: EN617 preserved(2) C35N04 has real
+    % Syn components at -0.88 and -0.43, 794 hand Syn). EN608 01Feb2018(2) C030N09 PE: Syn scarce (50 events, no component),
+        % a large bright PE component (size +0.69) was named Syn, the Syn reference moved with
+        % it and the real Euk cluster (1,035 events) was flagged Pro-like and unassigned
+        mu.label(c) = 3;
     elseif comp_pe && (m.GL2GL3 > sig.syn_min_GL2GL3 || ~comp_gl3ok)
         mu.label(c) = 2;                      %Syn PE spectrum
     elseif comp_pe

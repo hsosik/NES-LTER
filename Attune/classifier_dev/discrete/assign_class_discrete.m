@@ -54,6 +54,11 @@ cfg.sig.no_pro_runtype =strcmp(runtype, 'PE') && isfield(cfg.sig, 'prolike_off_p
 if ~strcmp(runtype, 'PE') && isfield(cfg.sig, 'catchall_syn_min_above_band') && isfield(cfg.sig, 'catchall_syn_band_pe_only') && cfg.sig.catchall_syn_band_pe_only
     cfg.sig = rmfield(cfg.sig, 'catchall_syn_min_above_band');
 end
+% Syn-size cap for components in PE runs only (syn_comp_size_cap, Dec 2026): in CHL runs it renamed
+% Syn-spectrum components that are not crypto (AR99 C02N16: size 1.06, GL2:GL3 0.61, hand crypto
+% -0.18; crypto agree 183 -> 100. EN727 preserved(2) C01N08 / C21N02: broad size-0 components, GL2:GL3
+% 0.32-0.39, Syn agree -26 / -16)
+if ~strcmp(runtype, 'PE') && isfield(cfg.sig, 'syn_comp_size_cap'), cfg.sig.syn_comp_size_cap = false; end
 % detritus-component events kept out of the catch-all in CHL runs only (catchall_skip_det_comp,
 % dev Dec 2026): helped every CHL run tested (EN655 C10N13 0.965 -> 0.970); in Pro runs it cost
 % hand Syn (EN687 C10N10 ~300) and in PE runs it was mixed (EN617 C21N20 0.978 -> 0.969)
