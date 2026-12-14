@@ -86,6 +86,7 @@ Events with no class. Some carry a flag (below).
 - **Syn reference:** from checked Syn no larger than `syn_ref_max_size`. It is taken again after the PE-euk, Syn-on-particle and large-Syn moves, for the catch-all and the final check. With no Syn, the `syn_*_default` values are used.
 - **Type:** A–D (below).
 - **Tables:** Syn columns. The live Syn total = class 2 + flag 7. Green-loss Syn are in class 2 (`class_meta.greenloss_frac_syn` gives their share; their PE and type are unknown).
+- **Preserved, Syn reference on a large component (`split.refit_min_chlSSC`, all preserved phyto runs):** when v2's Syn reference is larger than `syn_comp_cap_size` (0), low-chl detritus has dominated the PE fit and the Syn component has landed on a crypto-type cluster. The wrapper reruns v2 with events at chl:size of `refit_min_chlSSC` (0.2) or less left out of the mixture fit (every event is still labelled) and keeps the rerun only if its Syn reference is at Syn size. EN608 01Feb2018(2) C030N09 CHL: hand Syn 0 → 71 of 74, Euk 123 → 1,163 of 1,168. It fires in 2 of 3,490 hand-labelled preserved runs; screening the fit in every run added false Syn (held-out runs +27,751).
 - **Preserved PE runs:** the wrapper unassigns a faint group at the PE trigger below the Syn (`pe_syn_trim`) and catch-all Syn with chl:size below `pe_catchall_syn_min_chlSSC`.
   - **Catch-all junk group** (`pe_catchall_group`, step 25): three groups are fitted to the catch-all Syn plus up to 4,000 main-rule Syn in [BL3 minus the Syn chl-size trend, GL2:GL3], both relative to the main-rule Syn. The lowest-chl group's catch-all events are unassigned when its centre is at least 0.6 below in chl and 0.12 above in GL2:GL3, at least 80% of it is catch-all, and at least 40% has chl area/height below the main-rule Syn 5th percentile (the top of the low-chl particle cloud). A group between it and the main Syn goes too if it is at most 0.3 below, 0.15 above in GL2:GL3, 80% catch-all and 40% poor shape. Main-rule Syn stay. Dim real Syn below the main-rule Syn keep a Syn-like spectrum and pulse shape and are not cut.
 
@@ -265,6 +266,7 @@ The first that applies, in this order: 1, 2, 3, 5, 4. Split-Syn parts (6–9) al
 - **Euk chl:size cut:** applied by the wrapper after its Pro steps (`euk_chl_in_v2` false), without the pile gate.
 - **Off in preserved runs:** Pro in Euk runs, class 10 and the green-laser signal-loss step (`greenloss.on`).
 - **Syn defaults** and Syn-type positions shifted for preservation.
+- **Mixture refit without detritus** when the Syn reference lands above Syn size (`split.refit_min_chlSSC` 0.2; see 2 Syn).
 - **Wrapper's Syn size:** v2's Syn reference (`info.rule_ref.syn_size`); its steps that use the run's Syn need `wrapper_min_syn_n` (20) Syn.
 - **Euk with Syn needs detected PE** (`euksyn_need_pe`).
 - **Euk with Syn above every Syn spectrum is class 6** (`euksyn_pe_shift`).
