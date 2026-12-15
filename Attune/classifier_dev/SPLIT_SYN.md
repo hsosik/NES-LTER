@@ -27,6 +27,10 @@ green-only Syn came straight after a blue-only Syn-like event; by chance that wo
 | EN661 | current | 5 Feb 17:35 – 7 Feb 00:55 2021 | 130 (83 of 86 in that window) | `#LASER2DELAY` 305 (309 before and after), flow ~6% slow (SSC-A/H 1.18 vs 1.11); QC_flag still passes |
 | EN649 | current | 02Feb i Sample(47) | single file | |
 | EN668 | current | 18Jul c(1) Sample(5) | single file | |
+| EN657 | current | 15Oct2020(4) Sample(47), 16Oct2020(3) Sample(27) | found in a 1-in-32 scan | ~24,000 and ~9,000 pairs |
+| HRS2303 | current | 04May2023(4) Sample(19) | found in a 1-in-32 scan | ~3,000 pairs, 91% of blue parts paired |
+| AR66B | current | 28Apr2022(3) Sample(1), Sample(33) | found in a 1-in-32 scan | 29 and 67 pairs, 78–91% paired |
+| HRS2609 | current | altForPro 15Aug2026(14) Euk(12) | found in a 1-in-32 scan | 51 pairs, 89% paired |
 | EN617 | v2019 | 20Jul2018A Sample(51), 23Jul2018A Sample(23), 24Jul2018A Sample(228) | 3 | single files; `#LASER2DELAY` unchanged (329), flow 200 |
 | AR28B | v2019 | mainly 9–10 Apr 2018 | 262 | tens to ~100 pairs per file |
 | AR29 | v2019 | 16–17 Apr and 22–28 Apr 2018 | 1,014 | chronic, low rate: 10–70 pairs per file, 60–80% of blue parts paired; grazer/dilution runs too |
@@ -115,8 +119,37 @@ Effect of the pre-2019 handling (compared with v2 2026-12-15a):
 - **Everything else:** files with no merge before or after are identical by construction (20 random
   EN617 files checked). AR98A green-loss files and EN661 split files are identical (current layout).
 
-**Open:** EN644 19Aug2019a (current layout) has ~1,100 green-only events per file (baseline ~3) and
-Syn at raw BL2-A ~2.7, below the 3.5 floor. A split there would go undetected; not yet examined.
+## Current layout: the 3.5 floor stays (checked 15 Dec 2026)
+
+**EN644 19Aug2019a/b is not a split.** These files have ~1,100 events per file with PE under green
+(raw GL2-A > 3) and no blue signal (BL2-A, BL3-A < 1), against ~7 from 20 Aug on. They are the PE
+trigger band. 19Aug2019a, 19Aug2019b and 19Aug2019_test Sample(2)–(4) were run with the GL2 trigger
+at 900 and GL2 at 420 V; from 20 Aug 18:20 on the trigger was 300 and GL2 360 V. The events sit 0.13
+log above the 900 threshold (GL2-H). On 20 Aug the same band sits ~0.06 above 300, at raw ~2.5,
+below the raw-3 cut used to count them.
+
+- **No blue parts:** 0–4 blue-only Syn-like events per file (no BL2 floor). The event before one of
+  these is a whole Syn, with the same Time stamp at the file's base rate (0.22–0.38 against
+  0.19–0.34). A Syn-relative floor finds only 10–33 pairs per file, all by chance.
+- **Settings unchanged otherwise:** `#LASER1DELAY` 1100, `#LASER2DELAY` 310 (312–313 later in
+  EN644), ASF, width threshold and flow as in neighbouring files; Syn pulse widths normal.
+- **Classes (v2):** ~43% class 0 flag 2 (below the Euk chl gap), ~40% other class 0, ~15% Syn.
+  The Syn are whole Syn (SSC and BL3-H present) whose BL2-A and BL3-A read zero; 20 Aug has ~6 per
+  file of the same kind.
+- **No Euk excess:** 19Aug2019_test Sample(6)–(10), run straight after 19Aug2019b with GL2
+  trigger 700/300/100 and 360/320 V, give the same Euk concentration as the end of 19Aug2019b. The
+  drop on 20 Aug is new water.
+
+A GL2 trigger of 600 or more is routine from AT46 (2022) on (mostly 2000), so a count of PE-only
+events follows the trigger setting, not splits.
+
+**No current-layout split is missed.** A scan of every 32nd live current-layout file (3,128 files,
+EN644 – AR104) compared the 3.5 floor with a Syn-relative one (0.2 below the file's Syn median
+BL2-A). Every real split already merges at 3.5 (EN661, and the EN657, HRS2303, AR66B and HRS2609
+files added to the episode table). The 14 files that reach 20 pairs only with the lower floor are
+dense EN668 (16–21 Jul 2021) and EN685 (13 and 17 Jul 2022) files where only 4–10% of blue parts
+pair: chance pairs. A lower floor here would need the pre-2019 pair-fraction guard and would gain
+nothing.
 
 ## Green-laser signal loss (step 27) is different
 
