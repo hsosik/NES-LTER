@@ -1142,7 +1142,9 @@ if isfield(edge, 'BL3')
                 if fk(j) <= fk(j - 1) && fk(j) <= fk(j + 1) && (fk(j) < sig.euk_gap_frac * fm || ...
                         (fk(j) < sig.euk_gap_frac_shallow * fm && gap_euks_smaller(F, class == 1 & cand, gk(j), sig))) && ...
                         max(fk(1:j - 1)) > sig.euk_gap_rise * fk(j) && sum(x < gk(j)) >= sig.euk_gap_min_pile && fk(j) < best && ...
-                        pile_near_edge(fk(1:j - 1), gk(1:j - 1), edge.BL3, sig.euk_gap_pile_max_above_edge)
+                        pile_near_edge(fk(1:j - 1), gk(1:j - 1), edge.BL3, sig.euk_gap_pile_max_above_edge) && ...
+                        ~(isfield(sig, 'euk_gap_mid_cluster') && sig.euk_gap_mid_cluster && ~pro_measured && ...
+                        mid_cluster_below(fk(1:j - 1), gk(1:j - 1), fk(j), edge.BL3 + sig.euk_gap_pile_max_above_edge, sig.euk_gap_rise))
                     best = fk(j); info.euk_chl_gap = gk(j);
                 end
             end
@@ -2615,6 +2617,16 @@ function ok = pile_near_edge(f, g, e, max_above)
 % within max_above of the chl trigger edge e
 [~, i] = max(f);
 ok = g(i) <= e + max_above;
+end
+
+function tf = mid_cluster_below(f, g, fj, lo, rise)
+% a separate population between the trigger pile and a chl gap: a local density maximum
+% (density f on grid g, below the gap) higher than lo (pile region top) that rises above
+% the gap density fj by the factor rise. The gap then lies above a small-Euk cluster, not
+% above the pile (live EN617 21Jul2018B Sample(45): small Euks at chl ~0 cut at 0.65)
+k = find(g(2:end - 1) > lo) + 1;
+k = k(f(k) >= f(k - 1) & f(k) >= f(k + 1));
+tf = any(f(k) > rise * fj);
 end
 
 function [isp, st] = edge_pop_is_pile(F, m, e, ref, sig)
