@@ -65,7 +65,7 @@ o = load(cf, 'S', 'made');
 st = struct('S', o.S, 'made', o.made, 'root', opt.Root, 'cache', cf, 'jroot', jroot, 'maxruns', opt.MaxRuns, ...
     'jobs', {console_job('list', jroot)}, 'msg', "", 'last', "", 'testout', opt.TestOutPath, 'drive', nas_drive());
 
-fig = uifigure('Name', 'Attune cruise console', 'Position', [80 80 1500 900]);
+fig = uifigure('Name', 'Attune cruise console', 'Position', [80 80 1100 650]);
 g = uigridlayout(fig, [1 1], 'Padding', [0 0 0 0]);
 h = uihtml(g, 'HTMLSource', fullfile(here, 'cruise_console_page.html'));
 h.UserData = st;
