@@ -83,6 +83,7 @@ Events with no class. Some carry a flag (below).
     - GL2:GL3 inside the Syn components' range ± `syn_GL2GL3_tol` where GL3 is usable.
   - GL2 at or above the Syn PE floor. The floor sits `syn_PE_tol_below` below the Syn cluster, or at a PE gap below it.
   - Not detritus: chl:size above the detritus cut, or above the cut relative to the Syn cluster.
+    - The relative cut is the Syn median minus 4 robust SDs in chl:size. Where at least `syn_ref_min_n` (20) Syn reference events remain, it is taken from them, not from every event the mixture labelled Syn (`syn_rel_from_ref`). In rare-Syn files the Syn label can hold mostly low-chl particles, which put the cut far below the real Syn. EN644 (1) C17N04 pro: 52 hand Syn, false Syn 90 → 4. Held-out preserved runs: 699 false Syn removed for 399 hand Syn; live held-out runs: 14 of 300 change, each by under 2%. The Syn PE floor stays on all Syn: from the reference it lost dim Syn below the chl edge (EN668 (1) C001N15 CHL: 1,139 hand Syn).
   - Not both larger than the Syn-on-particle size cut and below the Syn chl-size trend. Catch-all Syn must also be no larger than that size cut.
 - **Syn reference:** from checked Syn no larger than `syn_ref_max_size`. It is taken again after the PE-euk, Syn-on-particle and large-Syn moves, for the catch-all and the final check. With no Syn, the `syn_*_default` values are used.
 - **Type:** A–D (below).

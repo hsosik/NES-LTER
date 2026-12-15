@@ -967,6 +967,18 @@ info.rules.syn_check = struct('PEchl', syn_PEchl, 'PEchl_lo', syn_PEchl - sig.sy
 % Syn must carry PE close to the Syn cluster's (dim-chl Syn keep normal PE; events
 % low in both chl and PE are not Syn). Spreads are taken from the low side of the
 % distribution, which an upward tail (winter smear) does not stretch
+% Rare-Syn files: the mixture's Syn label can hold mostly low-chl particles (EN644 (1) C17N04 pro:
+% 52 hand Syn, 276 GMM Syn), which drags the Syn-relative detritus cut above far below the real
+% Syn (-3.36) and lets those particles stay Syn. Where enough Syn reference events remain, take
+% that cut again from them (syn_rel_from_ref; EN644 C17N04: 90 -> 4 false Syn, no hand Syn lost;
+% preserved holdout: 699 false Syn removed for 399 hand Syn; live holdout: 14 of 300 runs change
+% by < 2%, Dec 2026). The PE floor below stays on all Syn: from the reference it lost dim Syn
+% below the chl edge (EN668 (1) C001N15 CHL: 1139 hand Syn)
+if isfield(sig, 'syn_rel_from_ref') && sig.syn_rel_from_ref && sum(synr & class == 2) >= sig.syn_ref_min_n
+    rs = synr & class == 2;
+    syn_det_rel = median(F.chlSSC(rs)) - sig.pro_chlSSC_sd * 1.4826 * mad(F.chlSSC(rs), 1);
+    class(class == 2 & F.chlSSC < sig.detritus_max_chlSSC & F.chlSSC < syn_det_rel) = 0;
+end
 syn_PE_floor = -Inf;
 if any(class == 2)
     gs = F.GL2(class == 2); gmed = median(gs);

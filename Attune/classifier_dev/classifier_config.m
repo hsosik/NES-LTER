@@ -260,6 +260,7 @@ cfg.sig.time_burst = struct('n_bins', 100, 'ratio', 4, 'z', 8, 'min_median', 20,
 cfg.sig.dim_euk_from_unassigned = false; %class 10 candidates also from unassigned events in the window (Dec 2026 test; off)
 cfg.sig.syn_ref_max_size = -0.5;    %file's Syn reference from Syn-named events no larger than this (real Syn peak -1.5 to -0.75; broad large PE components named Syn otherwise move it) ...
 cfg.sig.syn_ref_min_n = 20;         %... when there are at least this many (else all Syn-named events)
+cfg.sig.syn_rel_from_ref = true;   %Syn-relative detritus cut (det_rel, pro_chlSSC_sd) from the Syn reference events, not all mixture Syn: rare-Syn files whose Syn label holds mostly particles (EN644 (1) C17N04, Dec 2026)
 cfg.sig.syn_ref_above_edge = true;  %... from those clearly above the chl trigger edge (edge_pro_band) when there are that many (PE+chl trigger files)
 cfg.sig.catchall_crypto_spectrum = true; %catch-all cryptos (3, 4) need a crypto-type spectrum, as the main crypto rule (Syn clumps took crypto neighbours in AR77 11Oct2023(12) Sample(43))
 cfg.sig.syn_clump_max_PE_above_syn = 1.5; %Syn clump (11) PE (GL2, BL2-estimated where GL2 saturates) at most this above the file's Syn median GL2 (log10, ~30 Syn; MV418N01 clumps up to 1.29). EN644 23Aug2019f Sample(22): 16 events at 1.78 (~60 Syn) with crypto neighbours were class 11 (Dec 2026)
