@@ -17,7 +17,8 @@ function T = preserved_table(p)
 %     bacteria LNA / HNA (class file bact_type)
 %
 % Where a sample has several runs of one type (repeats), the last one is used
-% and n_<type>_runs says how many there were. Counts use only events in the
+% and n_<type>_runs says how many there were. Runs marked exclude in the class
+% review (bead_calibrated\review_decisions.csv) are left out first. Counts use only events in the
 % time gate (class file time_gate) and class_meta.vol_analyzed_ml (0.8 x run
 % volume). Classes stay separate; bacteria_incl_pro_cells_per_ml (7 + 9 in
 % the SYBR run) is an explicit sum for comparison with the older product.
@@ -52,6 +53,12 @@ for k = 1:numel(d)
 end
 warning(wl)
 if isempty(S), error('preserved_table:none', 'no preserved class files in %s (run classify first)', p.classpath), end
+% Runs marked exclude in the class review (review_decisions.csv, e.g. EN668 BL3-voltage
+% tests) are left out, so a sample's regular run is used and n_<type>_runs counts only kept runs
+ex = review_exclude_column({S.file}', fullfile(p.outpath, 'review_decisions.csv'));
+if any(ex), fprintf('preserved_table: %d run(s) marked exclude in the class review left out\n', sum(ex)); end
+S = S(~ex);
+if isempty(S), error('preserved_table:none', 'every preserved class file in %s is marked exclude', p.classpath), end
 F = load([p.outpath 'FCSfileinfo.mat'], 'FCSfileinfo'); F = F.FCSfileinfo;
 [~, ia] = ismember({S.file}, F.fcslist);
 tstart = F.matdate_start(ia);
