@@ -151,6 +151,20 @@ dense EN668 (16–21 Jul 2021) and EN685 (13 and 17 Jul 2022) files where only 4
 pair: chance pairs. A lower floor here would need the pre-2019 pair-fraction guard and would gain
 nothing.
 
+**Syn with zero area are not split parts.** Attune -A values are baseline-subtracted, so short, dim
+pulses (BL3-W ~5–8, against 30–70 for Syn) read A = 0 while the height is recorded. Among Syn these
+are dim-chl Syn below the chl trigger (BL3-H ~1.8 raw log10, trigger 2.48) that PE triggered. With
+BL2-A and BL3-A at zero they can look green-only in raw-area counts, as ~15% of the EN644 19Aug
+events did.
+
+- **How common:** in 354 live current-layout files (EN644 – AR104), 17,832 of 4.1 million events
+  in the Syn cloud on heights (0.4%) have BL3-A zero, mostly in EN687, EN668, EN706 and EN685.
+  99% are class 2; 176 are unassigned.
+- **No effect on classes:** v2 classifies on heights, cell volume comes from SSC-H, and Syn typing
+  reads no area columns. Only `BL3_AH` and the raw-area split step above read areas. EN687
+  31Jul2022(6) Sample(40) and 31Jul2022(1) Sample(34), rerun with every zero area filled from the
+  height (times the file's median A/H), change no event's class.
+
 ## Green-laser signal loss (step 27) is different
 
 AR98A 7 Nov 2025 00:35–02:43 UTC (6Nov2025_alt_Pro(13) Sample(77)–(114)) and AR104 23–24 Oct 2026:
