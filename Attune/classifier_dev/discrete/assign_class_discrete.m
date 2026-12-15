@@ -367,6 +367,38 @@ if sum(class == 2) >= cfg.sig.floor_syn.min_syn
     info.floor_syn = struct('on', apply, 'n', sum(m), 'mask', m);
     if apply, class(m) = 0; end
 end
+% Euks in a narrow upper PE:chl group with lower chl:size and no brighter PE than the run's
+% other Euks (euk_mid_pe, Dec 2026): a line between the Syn and Euk lines in PE vs chl, just
+% under the PE cut, mostly hand-none (EN655 (1) C01N11 / C07N13 PE, EN668 (1) C001N15 PE).
+% A K-group fit to the Euks' [chl:size, PE:chl]; the group with the highest PE:chl is
+% unassigned when it is narrow in PE:chl (SD <= max_sd), holds w(1)-w(2) of the Euks, sits
+% min_dmu above the other groups' mean PE:chl and max_dchlSSC or more below their chl:size, is
+% within max_syn_above of the Syn median PE:chl, and its median GL2 is no more than
+% max_gl2_above above the other Euks' (the band is small dim cells; upper groups with brighter
+% PE are hand Euk: EN688 C10N21 CHL, OTZ C06N24, MVCO MV432N04). EN608 Euks with raised PE are
+% larger and brighter (not taken). Test bed (399 runs): fires in 11, unassigns 1,829 hand-none,
+% 319 hand Syn, 164 hand Euk (103 in EN668 C001N15, the bright end of the band line)
+info.euk_mid_pe = struct('n', 0, 'mu', NaN(2, 2), 'sdP', NaN, 'w', NaN);
+if isfield(cfg.sig, 'euk_mid_pe') && cfg.sig.euk_mid_pe.on && ismember(runtype, cfg.sig.euk_mid_pe.runtypes)
+    em = cfg.sig.euk_mid_pe; F = info.features;
+    E = class == 1 & isfinite(F.PEchl) & isfinite(F.chlSSC); sy = class == 2 & isfinite(F.PEchl);
+    if sum(E) >= em.min_n && sum(sy) >= cfg.sig.wrapper_min_syn_n
+        rs = rng; rng(1, 'twister'); ws = warning('off', 'all');
+        try, gm = fitgmdist(double([F.chlSSC(E) F.PEchl(E)]), em.K, 'Replicates', 3, 'RegularizationValue', 1e-4, 'Options', statset('MaxIter', 300)); catch, gm = []; end
+        warning(ws); rng(rs);
+        if ~isempty(gm)
+            [~, o] = sort(gm.mu(:, 2), 'descend'); u = o(1); wr = gm.ComponentProportion(o(2:end));
+            mr = wr * gm.mu(o(2:end), :) / sum(wr); sdP = sqrt(gm.Sigma(2, 2, u)); wu = gm.ComponentProportion(u);
+            info.euk_mid_pe = struct('n', 0, 'mu', [mr; gm.mu(u, :)], 'sdP', sdP, 'w', wu);
+            if gm.mu(u, 2) - mr(2) >= em.min_dmu && gm.mu(u, 1) - mr(1) <= em.max_dchlSSC && sdP <= em.max_sd && ...
+                    wu >= em.w(1) && wu <= em.w(2) && median(F.PEchl(sy)) - gm.mu(u, 2) <= em.max_syn_above
+                p = NaN(size(class)); p(E) = 0; q = posterior(gm, double([F.chlSSC(E) F.PEchl(E)])); p(E) = q(:, u);
+                up = E & p > 0.5; dg = median(F.GL2(up)) - median(F.GL2(E & ~up)); info.euk_mid_pe.dGL2 = dg;
+                if ~isfield(em, 'max_gl2_above') || dg <= em.max_gl2_above, class(up) = 0; info.euk_mid_pe.n = sum(up); end
+            end
+        end
+    end
+end
 % every class's rules for every event (classifier review step 1, Nov 2026), as at the end of
 % assign_class_v2: the steps above give classes without all of v2's checks (Pro without the
 % Pro PE ceiling, restored Euks without the Euk chl:size or pile tests). The routes above

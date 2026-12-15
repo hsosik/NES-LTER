@@ -508,6 +508,29 @@ if split_on
         cl = ~k & mu.label(comp) == 2 & d2own <= chi2inv(sig.split.syn_claim_p, size(X, 2));
         k = k | cl; info.split.n_syn_claim = sum(cl); sp_claim(has_chl) = cl;
     end
+    % ... and, where the file's PE cut sits close below the Syn (split.syn_claim_cut_near; preserved),
+    % events in a band just below the cut at the Syn's size and chl: the cut (Euk PE:chl mode
+    % + euk_af_above_mode) slices the dim-PE bottom of the Syn cloud, and those Syn were left to
+    % the no-PE pool and became Euk (AR92 (2) C21N19 / (1) C16N08 PE, cut 0.2-0.3 below the Syn
+    % median: 40 / 32 hand Syn as Euk; EN687 (2) C10N18 PE: 189). Runs with the cut further below
+    % the Syn (EN655, EN668: 0.8) are left: there the band is small Euks the hand gates leave out. Not in Pro runs
+    info.split.n_syn_claim_cut = 0;
+    if ~pro_measured && isfield(sig.split, 'syn_claim_cut_near') && isfinite(sig.split.syn_claim_cut_near)
+        hc = find(has_chl); s2 = k & mu.label(comp) == 2;
+        if sum(s2) >= sig.syn_ref_min_n
+            sP = median(F.PEchl(hc(s2)));
+            if sP - sig.pe_min_PEchl < sig.split.syn_claim_cut_near
+                sS = median(F.size(hc(s2))); dS = 1.4826 * mad(F.size(hc(s2)), 1);
+                sB = median(F.BL3(hc(s2))); dB = 1.4826 * mad(F.BL3(hc(s2)), 1);
+                c2 = ~k & F.PEchl(hc) > sig.pe_min_PEchl - sig.split.syn_claim_cut_band & ...
+                    abs(F.size(hc) - sS) < sig.split.syn_claim_cut_k * dS & abs(F.BL3(hc) - sB) < sig.split.syn_claim_cut_k * dB;
+                % ... not at the PE trigger, where the Syn line meets the particle pile (EN668 dup C002N17 PE:
+                % 841 hand-none events within 0.2 of the GL2 trigger)
+                if isfield(edge, 'GL2'), c2 = c2 & F.GL2(hc) > edge.GL2 + sig.split.syn_claim_cut_gl2_above; end
+                lab(c2) = 2; k = k | c2; info.split.n_syn_claim_cut = sum(c2); sp_claim(has_chl) = sp_claim(has_chl) | c2;
+            end
+        end
+    end
     lab(~k) = 0; sp_keep(has_chl) = k;
 end
 class(has_chl) = lab;
