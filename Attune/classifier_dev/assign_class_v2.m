@@ -215,6 +215,46 @@ if isfield(sig, 'time_burst') && any(strcmp(pn, 'Time'))
     has_chl(time_burst) = false; has_pe(time_burst) = false;
 end
 info.trace.time_burst = time_burst;
+% late start (sig.late_start, Dec 2026): the run begins with particle-free fluid and the
+% sample arrives later, mixing in (AR28B 03Apr2018A, all 200 runs: no cells for 36-56 s of
+% 120, then a front reaching ~0.6 of full rate within seconds and a slow rise; 04Apr2018A
+% runs are flat from the start). As for time bursts, events before the cut are left out of
+% every rule (unassigned) and their share of the run time comes out of the volume
+% (frac_time; process_cruise class_meta.late_start_frac, AttuneTable LateStart_frac).
+% Bins: late_start.n_bins over the run, counts of chl-bearing events chl_above over the
+% chl floor (trigger-level noise keeps its rate in the gap); plateau = median of
+% the last plateau_bins. Late when the first start_bins hold at most start_ratio x plateau
+% (plateau >= min_plateau). Cut: end of the last bin whose 3-bin mean is below reach x
+% plateau. Gated only when the cut is within the first max_cut_bins; otherwise the rate
+% never levels off (EN644 23Aug2019g, still rising at the end) and the run is only flagged
+% (flag 2: not corrected, a review/exclude candidate). AR28B: 182 of 189 late runs gated,
+% counts x1.54 (median); 0 of 3,628 other AR28B runs and 10 of 1,808 runs from other
+% cruises late (4 gated).
+info.late_start = struct('flag', 0, 'frac_time', 0, 'n', 0, 'cut', NaN, 'plateau', NaN); %flag 0 none, 1 gated, 2 late without a plateau (not gated)
+late_start = false(n, 1);
+if isfield(sig, 'late_start') && any(strcmp(pn, 'Time')) && ~(isfield(sig.time_burst, 'gate_frac') && sig.time_burst.gate_frac < 1)
+    LS = sig.late_start; tt = fcsdat(:, find(strcmp(pn, 'Time'), 1));
+    be = linspace(min(tt), max(tt), LS.n_bins + 1);
+    hc = histcounts(tt(has_chl & F.BL3 > chl_min + LS.chl_above), be); %cells clear of the trigger-level noise, which runs on through the gap
+    pl = median(hc(end - LS.plateau_bins + 1:end)); info.late_start.plateau = pl;
+    if pl >= LS.min_plateau && mean(hc(1:LS.start_bins)) <= LS.start_ratio * pl
+        s = movmean(hc, 3); c = find(s(1:LS.max_cut_bins) < LS.reach * pl, 1, 'last');
+        if isempty(c) || c < LS.max_cut_bins
+            if isempty(c), c = LS.start_bins; end
+            late_start = tt < be(c + 1);
+            info.late_start.flag = 1; info.late_start.cut = be(c + 1); info.late_start.n = sum(late_start);
+            info.late_start.frac_time = c / LS.n_bins;
+            % burst bins inside the cut: their time is already out of the volume
+            if info.time_burst.frac_time > 0
+                info.time_burst.frac_time = sum(info.time_burst.edges(info.time_burst.bins) >= be(c + 1)) / sig.time_burst.n_bins;
+            end
+            has_chl(late_start) = false; has_pe(late_start) = false;
+        else
+            info.late_start.flag = 2;
+        end
+    end
+end
+info.trace.late_start = late_start;
 X = [F.size F.BL3 F.PEchl F.GL2GL3];
 X = X(has_chl, :);
 info.n_has_chl = sum(has_chl);
@@ -1877,7 +1917,7 @@ if ~isfield(info.trace, 'euksyn_lowchl'), info.trace.euksyn_lowchl = false(n, 1)
 left = class == 0 & (cell_pe | cell_chl) & ~euk_below_gap & ~pile_ev & ~nope_tail & ~(info.trace.euksyn_lowchl & sig.euksyn_low_chl_class == 0);
 if isfield(info.trace, 'det_basin_ev'), left = left & ~info.trace.det_basin_ev; end
 if isfield(info.trace, 'mid_pe_det'), left = left & ~info.trace.mid_pe_det; end %split mid-PE detritus band stays unassigned (AR92 14Aug2025(9) Sample(41): 97 catch-all Euk)
-left = left & ~info.trace.time_burst;
+left = left & ~info.trace.time_burst & ~info.trace.late_start;
 % events well inside a mixture component named detritus stay unassigned (catchall_skip_det_comp,
 % dev Dec 2026): the catch-all gave them their Syn or Euk neighbours' class along the edge of a
 % detritus streak (EN655 C10N13 CHL: component at chl:size 0.50, PE:chl -0.78, 610 of 746
@@ -2189,7 +2229,7 @@ if ~pro_measured && ~basin_only && sig.pro_in_euk_runs && isfield(edge, 'BL3') &
         ~info.trace.wide_pulse & ~pile_ev;
     if isfield(info.trace, 'euksyn_lowchl'), pe_c = pe_c & ~info.trace.euksyn_lowchl; end
     if isfield(info.trace, 'mid_pe_det'), pe_c = pe_c & ~info.trace.mid_pe_det; end %split mid-PE detritus stays
-    pe_c = pe_c & ~info.trace.time_burst; %time-burst events stay unassigned
+    pe_c = pe_c & ~info.trace.time_burst & ~info.trace.late_start; %time-burst and late-start events stay unassigned
     info.pro_eukrun.n_cand = sum(pe_c);
     if sum(pe_c) >= sig.pro_eukrun_min_n
         [isp, st] = edge_pop_is_pile(F, pe_c, edge.BL3, info.pulse_ref_AH, sig);
@@ -2375,6 +2415,7 @@ if split_on && isfield(sig.split, 'pe_pool_euk_unas') && sig.split.pe_pool_euk_u
     class(pq) = 0; info.n_pe_pool_euk_unas = sum(pq);
 end
 class(info.trace.time_burst) = 0; %time-burst events: unassigned, whatever a later rule made them
+class(info.trace.late_start) = 0; %late-start events (before the sample arrived): unassigned
 % unassigned events with the class-6 spectrum join an accepted class-6 cluster
 % (peeuk_cluster.claim_unassigned, preserved runs, Dec 2026): GL2:GL3 above the run's Syn
 % 99th percentile, PE:chl within claim_dPEchl of the cluster, GL2 unsaturated, and size and

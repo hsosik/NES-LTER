@@ -35,6 +35,11 @@ r.Scatter_hv = NaN;
 % generate_attune_table takes it out of VolAnalyzed_ml
 r.TimeBurst_frac = 0;
 if isfield(o, 'class_meta') && isfield(o.class_meta, 'time_burst_frac') && isfinite(o.class_meta.time_burst_frac), r.TimeBurst_frac = o.class_meta.time_burst_frac; end
+% late start (class_meta.late_start_frac / _flag): share of the run time before the sample
+% arrived (events unassigned), also out of VolAnalyzed_ml; flag 2 = late without a plateau
+r.LateStart_frac = 0; r.LateStart_flag = 0;
+if isfield(o, 'class_meta') && isfield(o.class_meta, 'late_start_frac') && isfinite(o.class_meta.late_start_frac), r.LateStart_frac = o.class_meta.late_start_frac; end
+if isfield(o, 'class_meta') && isfield(o.class_meta, 'late_start_flag'), r.LateStart_flag = double(o.class_meta.late_start_flag); end
 if isfield(o, 'file_hv') && isstruct(o.file_hv), r.Scatter_hv = o.file_hv.SSC;
 elseif isfield(o, 'file_hv') && isscalar(o.file_hv), r.Scatter_hv = o.file_hv; end % class files before 2023 kept SSC hv as a number (EN644 _test_ runs)
 

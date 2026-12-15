@@ -70,6 +70,7 @@ FlagCount = NaN(length(filelist), size(flag_codes, 1));
 Num_particles= NaN(length(filelist), 1); 
 Unassigned_count = NaN(length(filelist), 1); %class 0 (flagged events included): detritus-burst check
 TimeBurst_frac = zeros(length(filelist), 1); %share of run time in junk bursts (assign_class_v2 time_burst): out of VolAnalyzed_ml
+LateStart_frac = zeros(length(filelist), 1); LateStart_flag = zeros(length(filelist), 1); %run time before a late-arriving sample (assign_class_v2 late start): out of VolAnalyzed_ml; flag 2 = no plateau, not corrected
 
 % per-file numbers (attune_table_row): rows the classify loop already made (rows),
 % otherwise from the class file
@@ -97,6 +98,7 @@ for count = 1:length(filelist) %go through each of the files in the FCSfileinfo
     Pro_near_trigger_fraction(count) = r.Pro_near_trigger_fraction; ProMeasured(count) = r.ProMeasured;
     Num_particles(count) = r.Num_particles; Scatter_hv(count) = r.Scatter_hv;
     if isfield(r, 'TimeBurst_frac'), TimeBurst_frac(count) = r.TimeBurst_frac; end
+    if isfield(r, 'LateStart_frac'), LateStart_frac(count) = r.LateStart_frac; LateStart_flag(count) = r.LateStart_flag; end
     meta_row = r;
 end
 if any(have), fprintf('table: %d rows made in the classify loop, %d class files read\n', sum(have), n_read), end
@@ -168,7 +170,11 @@ AttuneTable.Scatter_hv = Scatter_hv;
 % junk bursts (assign_class_v2 time_burst, Dec 2026): their share of the run time is not
 % analyzed (events unassigned), so it comes out of the volume; TimeBurst_frac keeps it
 AttuneTable.TimeBurst_frac = TimeBurst_frac;
-AttuneTable.VolAnalyzed_ml = AttuneTable.VolAnalyzed_ml .* (1 - TimeBurst_frac);
+% late start (assign_class_v2, Dec 2026): run time before the sample arrived, events
+% unassigned, also out of the volume; LateStart_flag 2 = late without a plateau (not corrected)
+AttuneTable.LateStart_frac = LateStart_frac;
+AttuneTable.LateStart_flag = LateStart_flag;
+AttuneTable.VolAnalyzed_ml = AttuneTable.VolAnalyzed_ml .* (1 - TimeBurst_frac - LateStart_frac);
 
 AttuneTable(rem_ind,:) = []; 
 AttuneTable = sortrows(AttuneTable, 'StartDate');
@@ -191,6 +197,7 @@ else
             'Crypto_lowPE/Crypto_highPE = classes 3/4; Euk_PE_shift = class 6 (Euks whose PE channels are raised by preservation; not in the Euk columns: Euk total = Euk_without_PE_leq20um + Euk_PE_shift for cells up to 20 um); Euk_with_Syn = class 5; Syn_on_particle = class 8 (not in Syn_count); Euk_like_low_chl = class 10 (low-chl Euk-like cells, identity uncertain; not in the Euk columns); Syn_clump = class 11 (Syn-type PE spectrum and PE:chl, several Syns'' worth of pigment, much larger than Syn; not in Syn_count); Syn type counts by class (Syn, Euk_with_Syn, Syn_on_particle, Syn_clump; type_ambiguous: the per-file mixture gives no type a posterior of 0.8); Syn_typeX_soft = class 2 Syn by summed mixture posteriors, ambiguous events shared out (NaN where the file had too few Syn and fixed windows were used); flags are class 0 events'; ...
             'Pro_count/biovolume/carbon NaN in files run without Pro settings; Pro_lower_bound_count = class 7 (Pro above the chl trigger) plus Pro-like events (flag 4) there, NaN in Pro-setting files; Pro_near_trigger_fraction = share of Pro within 0.1 log of the SSC or chl trigger edge (Pro-setting files)'; ...
             'TimeBurst_frac = share of the run time in junk bursts (many times the usual event rate; their events unassigned), already taken out of VolAnalyzed_ml'; ...
+            'LateStart_frac = share of the run time before a late-arriving sample (run starting with particle-free fluid; those events unassigned), already taken out of VolAnalyzed_ml; LateStart_flag = 1 corrected that way, 2 late start whose cell rate never levels off (not corrected; review)'; ...
             'Review_exclude = 1: file marked exclude in the class review (review_decisions.csv), or failed the flow QC (QC_flag 0) with no review status (default exclude); rows kept here, left out of the EDI tables'; ...
             'Unassigned_count = class 0 events (flagged events included); Unassigned_burst_ratio = unassigned per ml over the median of up to 10 files each side with the same Pro setting within 6 h (NaN with fewer than 4); Detritus_burst = 1 when that ratio is 3 or more: a burst of small detritus-like particles whose upper tail reaches the small Euks, so Euk counts may be too high (detritus_burst)'}];
     end

@@ -258,6 +258,7 @@ cfg.sig.euk_af_min_n = 200;            %... with at least this many cell-like ev
 cfg.sig.euk_af_min_size = -1.0;        %... among events larger than this when there are enough
 cfg.sig.euk_af_near_syn_mode = -1.6;  %... live: a mode above this (near Syn; Pro peaks -1.9 to -2.1 stay) is searched again with Syn left out of the peak threshold (AR92 14Aug2025 Sample(41)); not in discrete_config
 cfg.sig.time_burst = struct('n_bins', 100, 'ratio', 4, 'z', 8, 'min_median', 20, 'edge_bins', 0, 'ext_z', 3); %live: time bins with far more events than usual are junk, left unassigned (AR92 14Aug2025(11) Sample(41)); not in discrete_config
+cfg.sig.late_start = struct('n_bins', 20, 'start_bins', 2, 'start_ratio', 0.05, 'min_plateau', 20, 'plateau_bins', 4, 'reach', 0.7, 'max_cut_bins', 14, 'chl_above', 0.3); %live: runs that start with particle-free fluid (sample arriving late, AR28B 03Apr2018A): events before the sample's front unassigned, their time out of the volume (assign_class_v2 late start); preserved runs skip it (time gate)
 cfg.sig.dim_euk_from_unassigned = false; %class 10 candidates also from unassigned events in the window (Dec 2026 test; off)
 cfg.sig.syn_ref_max_size = -0.5;    %file's Syn reference from Syn-named events no larger than this (real Syn peak -1.5 to -0.75; broad large PE components named Syn otherwise move it) ...
 cfg.sig.syn_ref_min_n = 20;         %... when there are at least this many (else all Syn-named events)
