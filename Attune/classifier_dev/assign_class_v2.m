@@ -40,21 +40,44 @@ function [class, info] = assign_class_v2(fcsdat, fcshdr, ref, cfg, pro_measured)
 % Only in files with at least dropout_min_split pairs: elsewhere the tests flagged real Syn under
 % other PE gains (AR92, HRS2609) and preserved runs had blue-only events with no green parts
 sig = cfg.sig; n = size(fcsdat, 1);
-mergedg = false(n, 1); noblue = false(n, 1); nogreen = false(n, 1); info.n_split_pairs = 0;
+mergedg = false(n, 1); noblue = false(n, 1); nogreen = false(n, 1); info.n_split_pairs = 0; info.nogreen_min_BL2 = NaN;
 pn = {fcshdr.par.name};
-if sig.noblue_on && all(ismember({'GL2-A' 'BL2-A' 'BL3-A' 'SSC-W' 'BL3-W' 'GL2-W' 'Time'}, pn))
+% PE under green is read from the file parameter of physical GL2 (575/36): file GL2 from
+% Aug 2019, file GL1 before (layout 'v2019', ref.chan from attune_config; file GL2 was 620/15)
+pea = 'GL2-A';
+if isfield(ref, 'chan') && isfield(ref.chan, 'GL2') && ~isempty(ref.chan.GL2), pea = strrep(ref.chan.GL2, '-H', '-A'); end
+pew = strrep(pea, '-A', '-W');
+if sig.noblue_on && all(ismember({pea 'BL2-A' 'BL3-A' 'SSC-W' 'BL3-W' pew 'Time'}, pn))
     lc = @(d, s) log10(max(d(:, find(strcmp(pn, s), 1)), 1)); wc = @(d, s) d(:, find(strcmp(pn, s), 1));
-    blue_part = @(d) lc(d, 'BL2-A') > sig.nogreen_min_BL2 & lc(d, 'BL2-A') - lc(d, 'BL3-A') > sig.nogreen_min_BL2BL3 & ...
-        lc(d, 'GL2-A') - lc(d, 'BL2-A') < -sig.noblue_min_GL2BL2 & wc(d, 'GL2-W') < sig.nogreen_max_GL2W;
-    green_part = @(d) lc(d, 'GL2-A') - lc(d, 'BL2-A') > sig.noblue_min_GL2BL2 & wc(d, 'SSC-W') < sig.noblue_max_SSCW & ...
-        wc(d, 'BL3-W') < sig.noblue_max_BL3W & lc(d, 'GL2-A') > sig.split_min_GL2;
+    % before Aug 2019 (PE on file GL1; split_v2019, Dec 2026) the blue-part PE floor is
+    % split_v2019.BL2_below_syn below the median raw BL2-A of the file's green-PE Syn when that
+    % is below nogreen_min_BL2 (EN617, RB1904, TN368 Syn BL2-A ~2.3-2.9: at 3.5 only 223 of
+    % ~3,000 blue parts of the EN617 24Jul2018A Sample(228) split passed), and pairs must be at
+    % least split_v2019.min_pair_frac of the blue parts (split files 0.5-0.9; with the lower
+    % floor, dense RB1904 and TN368 files reach 20 chance pairs at 0.05-0.45) and green parts at
+    % most split_v2019.max_green_per_pair times the pairs (split files 0.4-8; PE-triggered
+    % TN368 10-14 Jul 2019 files with 22-151 pairs: 235-1,770, real Syn dim under blue taken
+    % as green parts, 26,000-47,000 per file). Current layout
+    % unchanged (lower floors there flagged real Syn under other PE gains: AR92, HRS2609)
+    rg = lc(fcsdat, pea); rb = lc(fcsdat, 'BL2-A'); r3 = lc(fcsdat, 'BL3-A');
+    min_BL2 = sig.nogreen_min_BL2; min_frac = 0; max_gpp = Inf;
+    if ~strcmp(pea, 'GL2-A') && isfield(sig, 'split_v2019')
+        gsb = rg > sig.split_min_GL2 & rg - rb > sig.greenloss.syn_min_GL2BL2 & rb - r3 > sig.nogreen_min_BL2BL3 & r3 > 1;
+        if sum(gsb) >= sig.min_ref_n, min_BL2 = min(min_BL2, median(rb(gsb)) - sig.split_v2019.BL2_below_syn); end
+        min_frac = sig.split_v2019.min_pair_frac; max_gpp = sig.split_v2019.max_green_per_pair;
+    end
+    info.nogreen_min_BL2 = min_BL2;
+    blue_part = @(d) lc(d, 'BL2-A') > min_BL2 & lc(d, 'BL2-A') - lc(d, 'BL3-A') > sig.nogreen_min_BL2BL3 & ...
+        lc(d, pea) - lc(d, 'BL2-A') < -sig.noblue_min_GL2BL2 & wc(d, pew) < sig.nogreen_max_GL2W;
+    green_part = @(d) lc(d, pea) - lc(d, 'BL2-A') > sig.noblue_min_GL2BL2 & wc(d, 'SSC-W') < sig.noblue_max_SSCW & ...
+        wc(d, 'BL3-W') < sig.noblue_max_BL3W & lc(d, pea) > sig.split_min_GL2;
     bp = blue_part(fcsdat); tm = wc(fcsdat, 'Time');
-    rg = lc(fcsdat, 'GL2-A'); rb = lc(fcsdat, 'BL2-A');
     ib = find(bp(1:end - 1));
     pr = tm(ib + 1) - tm(ib) <= sig.dropout_pair_dt & rg(ib + 1) - rb(ib + 1) > sig.merge_min_GL2BL2 & rg(ib + 1) > sig.split_min_GL2 & ~bp(ib + 1);
     ib = ib(pr);
     info.n_split_pairs = numel(ib);
-    if numel(ib) >= sig.dropout_min_split
+    if numel(ib) >= sig.dropout_min_split && numel(ib) >= min_frac * sum(bp) && ...
+            (isinf(max_gpp) || sum(green_part(fcsdat)) <= max_gpp * numel(ib))
         gcol = startsWith(pn, 'GL');
         fcsdat(ib, gcol) = fcsdat(ib + 1, gcol);
         mergedg(ib + 1) = true;

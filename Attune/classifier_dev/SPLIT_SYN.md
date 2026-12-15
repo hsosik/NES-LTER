@@ -1,0 +1,133 @@
+# Split Syn (laser dropout) and green-laser loss
+
+How the Attune sometimes records one *Synechococcus* as two events, where it has happened,
+and what `assign_class_v2` does about it, before and after the Aug 2019 filter change.
+Green-laser signal loss (step 27) looks similar and is covered at the end.
+Code: top of `assign_class_v2.m`; settings in `classifier_config.m` (`cfg.sig.noblue_*`,
+`nogreen_*`, `dropout_*`, `merge_*`, `split_*`, `greenloss`). Rules summary: `CLASSIFIER_RULES.md`
+rule 1 and flags 6–9.
+
+## What a split looks like
+
+One Syn becomes two consecutive events with the same `Time` stamp:
+
+- **blue part**: FSC, SSC and blue-laser channels (chl BL3, PE under blue BL2), no green-laser
+  signal. On its own it reads as a Euk (chl with no green PE).
+- **green part**: green-laser channels only (PE under green, no SSC or chl pulse). On its own it is a
+  tiny chl-poor cluster below the chl trigger, which v2 may name Syn or use as the Syn reference.
+
+Unhandled, a split file has too many Euks, and its Syn count, size and chl are off. In EN661 that was
++34% Euk with the old classes and +51% with v2, compared with neighbouring files. 91–98% of
+green-only Syn came straight after a blue-only Syn-like event; by chance that would be 6–12%.
+
+## Episodes found
+
+| Cruise | Layout | When | Files with a split (merged) | Notes |
+|---|---|---|---|---|
+| EN661 | current | 5 Feb 17:35 – 7 Feb 00:55 2021 | 130 (83 of 86 in that window) | `#LASER2DELAY` 305 (309 before and after), flow ~6% slow (SSC-A/H 1.18 vs 1.11); QC_flag still passes |
+| EN649 | current | 02Feb i Sample(47) | single file | |
+| EN668 | current | 18Jul c(1) Sample(5) | single file | |
+| EN617 | v2019 | 20Jul2018A Sample(51), 23Jul2018A Sample(23), 24Jul2018A Sample(228) | 3 | single files; `#LASER2DELAY` unchanged (329), flow 200 |
+| AR28B | v2019 | mainly 9–10 Apr 2018 | 262 | tens to ~100 pairs per file |
+| AR29 | v2019 | 16–17 Apr and 22–28 Apr 2018 | 1,014 | chronic, low rate: 10–70 pairs per file, 60–80% of blue parts paired; grazer/dilution runs too |
+| RB1904 | v2019 | 12–19 May 2019 | 27 | up to ~10,000 pairs per file (18–19 May) |
+| TN368 | v2019 | 6–17 Jul 2019 | 16 | PE-triggered; ordinary Syn often pass the green-part test |
+| EN608, EN627, AR34B, AR31A | v2019 | | 5, 8, 6, 2 | |
+| EN644 | v2019 | dockside filter-change runs only | 10 | not underway samples |
+
+File counts are for the pre-2019 handling below (survey 15 Dec 2026, every file in
+FCSfileinfo). Check `#LASER1DELAY` / `#LASER2DELAY` in the FCS header when a new split cluster appears.
+Only EN661 shows a delay setting change so far.
+
+## How it is handled (all layouts)
+
+Before features are computed, on raw (log10) file values:
+
+1. **Blue part:** BL2-A > `nogreen_min_BL2` (3.5), BL2 − BL3 > `nogreen_min_BL2BL3` (Syn-like PE:chl
+   under blue), PE under green − BL2 < −`noblue_min_GL2BL2` (1.5), PE width < `nogreen_max_GL2W`.
+2. **Pair:** a blue part followed within `dropout_pair_dt` Time units by an event (not itself a blue
+   part) with PE under green − BL2 > `merge_min_GL2BL2` and PE under green > `split_min_GL2`.
+3. **Merge**, only in files with at least `dropout_min_split` (20) pairs: the green part's GL columns
+   are copied into the blue part's row (classified as usual), and the green row is flagged 6. Elsewhere
+   the tests caught real Syn under other PE gains (AR92, HRS2609), and preserved runs had blue-only
+   events with no green parts.
+4. Then remaining green parts and blue parts stay out of every rule:
+   - flag 6: merged green part (not counted)
+   - flag 7: unpaired green part with a Syn spectrum (its own Syn count in the live AttuneTable: Syn
+     total = class 2 + flag 7)
+   - flag 8: unpaired blue part (not counted)
+   - flag 9: other unpaired green part (not counted)
+
+QC: `info.n_split_pairs`, `n_merged`, `n_unpaired_blue`, `dropout_frac_syn` = (merged + flag 7) /
+(Syn + flag 7) (the "laser-dropout share of Syn" on cruise review pages). Where it is high, Syn chl and
+FSC read low: merged blue parts are ~23% and ~44% below whole Syn, SSC within ~7%.
+
+## Before Aug 2019 (layout `v2019`)
+
+Three things in the step above do not carry over to pre-2019 files (EN608 – TN368, and the EN644
+dockside runs before the filter change):
+
+- **PE channel.** PE under green was file GL1 (575/36). File GL2 was 620/15 (`attune_config`). The
+  tests read 'GL2-A' by name. Whole Syn are also bright at 620 nm, so pair counts change little, but in
+  TN368 FCB bead-check runs beads passed as blue parts. That caused 19 false green-loss detections and
+  ~58 false merges.
+- **BL2 floor.** 3.5 was set on EN661 and AR98A, whose Syn sit at raw BL2-A ~4.0. Pre-2019 Syn sit at
+  ~2.3–2.9 (EN617 ~2.5). At 3.5, EN617 24Jul2018A Sample(228) had only 223 of ~3,000 blue parts pass.
+  That still gave 144 pairs, enough to merge, but ~2,800 unpaired blue parts went to Euk: Euk 4,936
+  against ~2,100 in neighbouring files.
+- **Chance pairs.** With a lower floor, dense files (RB1904, TN368: 100,000+ events, almost every next
+  event within 1 Time unit) reach 20 pairs by chance. Real splits pair 50–90% of blue parts. Chance
+  pairs are 5–45%: RB1904 is cleanly bimodal, and TN368 runs to 0.45. The current code already merges
+  on chance pairs in 179 AR29 files (23–25 Apr, ~10% of blue parts paired) and in TN368 bead-check runs.
+- **PE-triggered runs.** In TN368 (trigger includes PE) many ordinary Syn are dim under blue and pass the
+  green-part test. Once a file merges, they are all flagged as unpaired green parts: 26,000–47,000 Syn
+  per file in six 10–14 Jul 2019 files with only 22–151 pairs.
+
+**Handling (`cfg.sig.split_v2019`, pre-2019 layout only; live from v2 2026-12-15b):**
+
+- PE under green is read from the file parameter of physical GL2 (`ref.chan`: GL1 before Aug 2019).
+- The blue-part BL2 floor is `BL2_below_syn` (0.2) below the median raw BL2-A of the file's green-PE
+  Syn, when that is below 3.5.
+- Merge only when pairs are at least 20, at least `min_pair_frac` (0.5) of the blue parts, and the green
+  parts are at most `max_green_per_pair` (20) times the pairs (real splits 0.4–8; the six TN368 files
+  235–1,770; also stops one EN627 bead check and one EN644 dockside run).
+- Current-layout files (EN644 underway on, EN661, AR98A, preserved runs) are unchanged by construction.
+
+Effect of the pre-2019 handling (compared with v2 2026-12-15a):
+
+- **EN617, the three split files (neighbouring files identical before and after):**
+
+  | File | Pairs | Euk | Syn (class 2) | Syn + flag 7 | Neighbours: Euk, Syn |
+  |---|---|---|---|---|---|
+  | 24Jul2018A Sample(228) | 144 → 2,572 | 4,936 → 3,003 | 6,545 → 7,178 | 10,195 → 10,072 | ~2,140, ~10,120 |
+  | 20Jul2018A Sample(51) | 679 → 12,053 | 17,306 → 13,682 | 12,619 → 27,217 | 43,320 → 42,912 | ~15,650, ~45,500 |
+  | 23Jul2018A Sample(23) | 1,337 → 1,606 | 2,231 → 2,012 | 5,060 → 5,259 | 7,836 → 8,014 | ~1,040, ~8,000 |
+
+  Some Euk excess is left in 228 and 23 (blue parts below the floor). Sample(51) ends ~12% below its
+  neighbours.
+- **RB1904 18–19 May split files:** Euk −4,200 to −8,400 per file (e.g. 18May2019l Sample(36): Euk
+  26,168 → 17,897, Syn +3,150, pairs 2,630 → 8,055).
+- **Files newly merged (AR28B, AR29 sample):** Euk −10 to −250, Syn +10 to +240 per file.
+- **Files whose chance-pair merge is dropped** (AR29 23Apr2018A/C, 25Apr2018A; AR28B 10Apr2018C):
+  the flagged pseudo-parts go back into the rules, unassigned −100 to −900 per file.
+- **TN368:** the six PE-triggered files and 11July2019a Sample(1) are unchanged; the bead-check runs
+  lose their false merges. Real split files (e.g. 17July2019f Sample(21): Euk 4,180 → 2,901) change.
+- **Everything else:** files with no merge before or after are identical by construction (20 random
+  EN617 files checked). AR98A green-loss files and EN661 split files are identical (current layout).
+
+**Open:** EN644 19Aug2019a (current layout) has ~1,100 green-only events per file (baseline ~3) and
+Syn at raw BL2-A ~2.7, below the 3.5 floor. A split there would go undetected; not yet examined.
+
+## Green-laser signal loss (step 27) is different
+
+AR98A 7 Nov 2025 00:35–02:43 UTC (6Nov2025_alt_Pro(13) Sample(77)–(114)) and AR104 23–24 Oct 2026:
+many Syn lost every green-laser signal (GL1–GL4) but kept SSC, chl and PE under blue, with no green
+partner event (only ~22–26 pairs, against thousands of blue-only events). Detected per file
+(`sig.greenloss`: at least `min_n` blue parts, `min_frac`–`max_frac` of blue parts + green-PE Syn,
+pairs < `max_pair_frac` of blue parts, blue-part median SSC and chl within `max_med_diff` of the Syn).
+At the end, blue parts that are Syn on the blue-laser features become Syn (class 2, Syn type 9).
+
+**Telling them apart:** a split file has green-only events, about as many as the paired blue parts
+(EN617 228: 2,066, against 3 in the file before it). A green-loss file has blue-only Syn and no extra
+green-only events. With the PE channel read correctly, the step-27 test fires on no pre-2019 file (the
+19 TN368 detections were bead-check runs and one sample, 11July2019a Sample(1)).
