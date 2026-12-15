@@ -121,6 +121,11 @@ for i = 1:height(L)
         % 6.7) is hand-unassigned, while the same cast's C008N15/N11/N08 have 8,000/3,000/1,500
         % hand Pro. Pro left out of both labellings (user, 9 Dec 2026)
         if contains(fn, "EN668_July2021_preserved(2)_phyto_CHL_SSC_C008N13"), m = h == 7 | a == 7; h(m) = 0; a(m) = 0; end
+        % EN687 (2) C01N15 PE: the hand Syn gate runs into the small end of the Euk cloud; 412
+        % hand Syn (size -0.9, BL3 +0.45, PE:chl -1.0, on the Euk PE-vs-chl line, beside the
+        % Euks) are a small-Euk group, not Syn. No hand Euk gate in this run. Syn left out of
+        % both labellings (user, 14 Dec 2026)
+        if contains(fn, "EN687_Aug2022_preserved(2)_phyto_PE_SSC_C01N15"), m = h == 2 | a == 2; h(m) = 0; a(m) = 0; end
         % CHL runs with a paired Pro run (same cast/niskin): Pro is counted from the Pro run, and
         % gaters often left the CHL run's Pro (its bright tail above the chl trigger) ungated or
         % in Euk/unassigned (TN368 C81N18 30 m: 853 rule Pro at the trigger edge = top of the Pro
