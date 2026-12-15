@@ -165,6 +165,36 @@ events did.
   31Jul2022(6) Sample(40) and 31Jul2022(1) Sample(34), rerun with every zero area filled from the
   height (times the file's median A/H), change no event's class.
 
+## Cell size in split files matches the files around them (checked 15 Dec 2026)
+
+v2 2026-12-15b classes and `volume_file` volumes were compared, file by file, with nearby files that have
+no merge. That covered 2,134 files: EN661 5–7 Feb 2021, AR28B 9–11 Apr, AR29 16–30 Apr, every TN368 and
+RB1904 split file and the 3 EN617 split files, each with files on both sides.
+
+- **Episodes that pass flow QC (EN661, AR28B, AR29):** Syn size and chl carry on the neighbours' trend
+  with no step.
+  - Merged Syn against ordinary Syn in the same file: log volume −0.015 (EN661) and +0.03 (AR28B, AR29);
+    SSC within 0.02; chl −0.09 (EN661) and ~0 (AR28B, AR29).
+  - Dropping the merged Syn moves a file's Syn median by 0.01 or less.
+- **Sporadic split files (EN617 ×3, TN368 ×16, RB1904 ×27):** all fail the flow QC (QC_flag 0, flow-rate
+  ratio 2.6–3.2 against ~1.1–1.3). The whole file is shifted (ordinary Syn +0.27 log volume), so this is
+  the flow fault, not the merge. These files are excluded by default.
+- **Unpaired green parts (flag 7):** with no SSC pulse, their volume is noise, and they are not in Syn
+  biovolume (Syn count and biovolume are class 2 only). Syn total (class 2 + flag 7) with class 2
+  biovolume undercounts Syn biovolume by the flag 7 share: ~2% in the episodes that pass QC.
+- **Euk:** events like blue parts are 0.2–0.6% of Euk in EN661, AR28B and AR29 split files and do not
+  move the Euk median or 10th percentile. Smaller Euks in the AR28B and AR29 split stretches are the
+  water. EN617 Sample(228) (fails QC) still has ~900 Syn-sized Euks: the leftover blue parts below the
+  floor.
+- **Chance-pair merges dropped by the pair-fraction guard (AR29 23–26 Apr):** non-merged files can have
+  many green-only events in class 2. In 23Apr2018A Sample(132) they are 73% of class 2, and the Syn
+  median log volume is −0.33 with them against 0.07 without them. All 40 such files that were sampled
+  fail the flow QC.
+- **Not a split, found on the way:** AR28B 09Apr2018A_Group_day0_Sample (the first sample 12 min after
+  a bead run) and 13Apr2018A Sample(116)/(117) have no real Syn. Bright, bead-like particles (log volume
+  2.6–2.8) were named Syn there, because Syn has no upper size limit by design. These files are excluded
+  in the AR28B class review.
+
 ## Green-laser signal loss (step 27) is different
 
 AR98A 7 Nov 2025 00:35–02:43 UTC (6Nov2025_alt_Pro(13) Sample(77)–(114)) and AR104 23–24 Oct 2026:
