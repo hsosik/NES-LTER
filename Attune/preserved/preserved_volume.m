@@ -27,8 +27,8 @@ names = regexprep({d.name}', '\.mat$', '.fcs');
 load(fullfile(p.outpath, 'FCSfileinfo.mat'), 'FCSfileinfo')
 [in, ia] = ismember(names, FCSfileinfo.fcslist);
 filetime = NaT(n, 1); filetime(in) = datetime(FCSfileinfo.matdate_start(ia(in)), 'ConvertFrom', 'datenum');
-if parallel && isempty(gcp('nocreate')), parpool; end
-M = 0; if parallel, M = Inf; end
+if parallel && isempty(gcp('nocreate')), parpool(min(12, parcluster().NumWorkers)); end % 12: memory (see process_cruise Workers)
+M = 0; if parallel, M = 12; end
 fpath = p.fpath;
 parfor (k = 1:n, M)
     fn = fullfile(d(k).folder, d(k).name);

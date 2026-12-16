@@ -80,6 +80,8 @@ function p = process_cruise(cruise, opt)
 %   OutPath   output folder instead of <cruise>\bead_calibrated\ (testing). Steps after
 %             files read FCSfileinfo.mat and beadstat.mat from here, so copy them in first.
 %   Parallel  true/false: parfor over files in classify (default: true when a pool can start)
+%   Workers   most parallel workers (default 12). Each worker keeps the memory of the biggest
+%             file it has handled (about 2 GB), so 24 workers on this 31 GB PC swap to disk
 %   Review    true (default): build the classification and bead reviews. A run on some
 %             files (Files, NewOnly) updates their frames and keeps the rest. The
 %             classification review always matches the class files: classify refuses
@@ -138,6 +140,7 @@ arguments
     opt.Force (1,1) logical = false
     opt.OutPath (1,1) string = ""
     opt.Parallel {mustBeScalarOrEmpty} = []
+    opt.Workers (1,1) double {mustBeInteger, mustBePositive} = 12
     opt.Review (1,1) logical = true
     opt.Root (1,1) string = ""
 end
@@ -150,7 +153,7 @@ if ~(isempty(opt.Files) || (isnumeric(opt.Files) && isscalar(opt.Files)) || isce
     error('process_cruise:files', 'Files must be a number of files or a list of FCS names')
 end
 opts = struct('root', char(opt.Root), 'outpath', char(opt.OutPath), 'files', {opt.Files}, ...
-    'newonly', opt.NewOnly, 'parallel', opt.Parallel, 'force', opt.Force, 'review', opt.Review);
+    'newonly', opt.NewOnly, 'parallel', opt.Parallel, 'workers', opt.Workers, 'force', opt.Force, 'review', opt.Review);
 do = @(name) any(steps == name);
 
 here = fileparts(mfilename('fullpath'));
@@ -450,8 +453,8 @@ if do_review
 end
 use_par = opts.parallel;
 if isempty(use_par), use_par = license('test', 'Distrib_Computing_Toolbox') && n > 4; end
-if use_par && isempty(gcp('nocreate')), parpool; end
-M = 0; if use_par, M = Inf; end
+if use_par && isempty(gcp('nocreate')), parpool(min(opts.workers, parcluster().NumWorkers)); end
+M = 0; if use_par, M = opts.workers; end % at most Workers at once, also in a bigger pool already open
 % volumes in the same pass (volume step requested too)
 V = []; vrow = cell(n, 1); verr = strings(n, 1);
 trow = cell(n, 1); % table rows (do_table)

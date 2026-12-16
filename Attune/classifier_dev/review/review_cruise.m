@@ -71,8 +71,8 @@ names = Fi.fcslist; t = Fi.matdate_start; pro = Fi.pro_measured;
 
 use_par = opts.parallel;
 if isempty(use_par), use_par = license('test', 'Distrib_Computing_Toolbox') && n > 4; end
-if use_par && isempty(gcp('nocreate')), parpool; end
-M = 0; if use_par, M = Inf; end
+if use_par && isempty(gcp('nocreate')), parpool(min(12, parcluster().NumWorkers)); end % 12: memory (see process_cruise Workers)
+M = 0; if use_par, M = 12; end
 Q = cell(n, 1); err = strings(n, 1);
 t0 = tic;
 parfor (k = 1:n, M)
