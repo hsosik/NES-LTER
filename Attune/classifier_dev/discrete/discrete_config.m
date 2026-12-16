@@ -210,6 +210,7 @@ cfg.sig = rmfield(cfg.sig, {'euk_af_in_v2' 'syn_comp_low' 'euk_af_near_syn_mode'
 cfg.sig.nope = rmfield(cfg.sig.nope, {'pro_basin_only_chl_runs' 'pro_max_saddle_chl_runs'}); %live only: preserved CHL runs keep their Pro steps
 cfg.sig.split = rmfield(cfg.sig.split, 'pe_pool_euk_unas'); %live only
 cfg.sig.time_burst.gate_frac = 0.8; %preserved: junk bursts within the time gate (last 80% of acquisition; process_cruise tgf); 5 of ~9,000 sample runs (TN368 C50N24(1)/C66N24(2), HB1907 C02N06 just past the gate; EN644 C01N07, EN608 C014N22 mid-run), 13 Dec 2026
+cfg.sig.burst_first = false; %preserved: the wrapper sets the Euk autofluorescence cut itself and runs have no split Syn, so a second pass would change nothing (assign_class_v2 burst_first)
 cfg.sig.split = rmfield(cfg.sig.split, 'peeuk_fit_max_above_floor'); %live PE euk fit fix
 cfg.sig.euk_low = rmfield(cfg.sig.euk_low, 'max_share'); %live AR77 dim Euk branch
 cfg.sig.euk_low.gl2gl3_test = true;   %low-chl Euk cloud also needs a red (particle-like) spectrum

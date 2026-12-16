@@ -42,6 +42,10 @@ function [class, info] = assign_class_v2(fcsdat, fcshdr, ref, cfg, pro_measured)
 sig = cfg.sig; n = size(fcsdat, 1);
 mergedg = false(n, 1); noblue = false(n, 1); nogreen = false(n, 1); info.n_split_pairs = 0; info.nogreen_min_BL2 = NaN;
 pn = {fcshdr.par.name};
+% pre_drop: events known beforehand to be junk (time-burst and late-start events, from the
+% burst_first pass below) are left out of split-Syn pairing, green-loss tests and euk_af_cut
+pdrop = false(n, 1); if isfield(sig, 'pre_drop') && numel(sig.pre_drop) == n, pdrop = logical(sig.pre_drop(:)); end
+fcsdat0 = fcsdat; %as read (split-Syn merging below rewrites green-laser columns): the burst_first pass starts from it
 % PE under green is read from the file parameter of physical GL2 (575/36): file GL2 from
 % Aug 2019, file GL1 before (layout 'v2019', ref.chan from attune_config; file GL2 was 620/15)
 pea = 'GL2-A';
@@ -62,7 +66,7 @@ if sig.noblue_on && all(ismember({pea 'BL2-A' 'BL3-A' 'SSC-W' 'BL3-W' pew 'Time'
     rg = lc(fcsdat, pea); rb = lc(fcsdat, 'BL2-A'); r3 = lc(fcsdat, 'BL3-A');
     min_BL2 = sig.nogreen_min_BL2; min_frac = 0; max_gpp = Inf;
     if ~strcmp(pea, 'GL2-A') && isfield(sig, 'split_v2019')
-        gsb = rg > sig.split_min_GL2 & rg - rb > sig.greenloss.syn_min_GL2BL2 & rb - r3 > sig.nogreen_min_BL2BL3 & r3 > 1;
+        gsb = rg > sig.split_min_GL2 & rg - rb > sig.greenloss.syn_min_GL2BL2 & rb - r3 > sig.nogreen_min_BL2BL3 & r3 > 1 & ~pdrop;
         if sum(gsb) >= sig.min_ref_n, min_BL2 = min(min_BL2, median(rb(gsb)) - sig.split_v2019.BL2_below_syn); end
         min_frac = sig.split_v2019.min_pair_frac; max_gpp = sig.split_v2019.max_green_per_pair;
     end
@@ -71,18 +75,18 @@ if sig.noblue_on && all(ismember({pea 'BL2-A' 'BL3-A' 'SSC-W' 'BL3-W' pew 'Time'
         lc(d, pea) - lc(d, 'BL2-A') < -sig.noblue_min_GL2BL2 & wc(d, pew) < sig.nogreen_max_GL2W;
     green_part = @(d) lc(d, pea) - lc(d, 'BL2-A') > sig.noblue_min_GL2BL2 & wc(d, 'SSC-W') < sig.noblue_max_SSCW & ...
         wc(d, 'BL3-W') < sig.noblue_max_BL3W & lc(d, pea) > sig.split_min_GL2;
-    bp = blue_part(fcsdat); tm = wc(fcsdat, 'Time');
+    bp = blue_part(fcsdat) & ~pdrop; tm = wc(fcsdat, 'Time');
     ib = find(bp(1:end - 1));
-    pr = tm(ib + 1) - tm(ib) <= sig.dropout_pair_dt & rg(ib + 1) - rb(ib + 1) > sig.merge_min_GL2BL2 & rg(ib + 1) > sig.split_min_GL2 & ~bp(ib + 1);
+    pr = tm(ib + 1) - tm(ib) <= sig.dropout_pair_dt & rg(ib + 1) - rb(ib + 1) > sig.merge_min_GL2BL2 & rg(ib + 1) > sig.split_min_GL2 & ~bp(ib + 1) & ~pdrop(ib + 1);
     ib = ib(pr);
     info.n_split_pairs = numel(ib);
     if numel(ib) >= sig.dropout_min_split && numel(ib) >= min_frac * sum(bp) && ...
-            (isinf(max_gpp) || sum(green_part(fcsdat)) <= max_gpp * numel(ib))
+            (isinf(max_gpp) || sum(green_part(fcsdat) & ~pdrop) <= max_gpp * numel(ib))
         gcol = startsWith(pn, 'GL');
         fcsdat(ib, gcol) = fcsdat(ib + 1, gcol);
         mergedg(ib + 1) = true;
-        noblue = green_part(fcsdat) & ~mergedg;  % green parts left unpaired
-        nogreen = blue_part(fcsdat);             % blue parts left unpaired (merged rows now carry green PE)
+        noblue = green_part(fcsdat) & ~mergedg & ~pdrop;  % green parts left unpaired
+        nogreen = blue_part(fcsdat) & ~pdrop;    % blue parts left unpaired (merged rows now carry green PE)
     end
     % green-laser signal loss (step 27, Dec 2026): AR98A 7 Nov 2025 00:35-02:43 UTC
     % (6Nov2025_alt_Pro(13) Sample(77)-(114)): many Syn lost every green-laser signal (GL1-GL4)
@@ -99,7 +103,7 @@ if sig.noblue_on && all(ismember({pea 'BL2-A' 'BL3-A' 'SSC-W' 'BL3-W' pew 'Time'
     % changes class
     G = sig.greenloss;
     if G.on
-        gs = rg > sig.split_min_GL2 & rg - rb > G.syn_min_GL2BL2;
+        gs = rg > sig.split_min_GL2 & rg - rb > G.syn_min_GL2BL2 & ~pdrop;
         nb = sum(bp); nsyn = sum(gs);
         info.n_blue_only = nb;
         info.greenloss = nb >= G.min_n && nb >= G.min_frac * (nb + nsyn) && nb <= G.max_frac * (nb + nsyn) && ...
@@ -112,7 +116,7 @@ if sig.noblue_on && all(ismember({pea 'BL2-A' 'BL3-A' 'SSC-W' 'BL3-W' pew 'Time'
                 x = lc(fcsdat, ch{1}); info.greenloss = abs(median(x(bp)) - median(x(gs))) <= G.max_med_diff;
             end
         end
-        if info.greenloss, gl_cand = blue_part(fcsdat); end  % after any merge: the blue parts left
+        if info.greenloss, gl_cand = blue_part(fcsdat) & ~pdrop; end  % after any merge: the blue parts left
     end
 end
 if ~isfield(info, 'greenloss'), info.greenloss = false; info.n_blue_only = NaN; end
@@ -167,7 +171,7 @@ if isfield(edge, 'BL3'), chl_min = max(chl_min, edge.BL3 + sig.trigger_margin); 
 info.euk_af = struct('mode', NaN, 'n', 0, 'size_restricted', false);
 if isfield(sig, 'euk_af_in_v2') && sig.euk_af_in_v2
     rt_ = 'CHL'; if pro_measured, rt_ = 'pro'; end
-    [sig.pe_min_PEchl, info.euk_af] = euk_af_cut(F, sig, rt_);
+    [sig.pe_min_PEchl, info.euk_af] = euk_af_cut(F(~pdrop, :), sig, rt_);
 end
 info.pe_min_PEchl = sig.pe_min_PEchl;
 pe_min = sig.pe_min_GL2;
@@ -255,6 +259,19 @@ if isfield(sig, 'late_start') && any(strcmp(pn, 'Time')) && ~(isfield(sig.time_b
     end
 end
 info.trace.late_start = late_start;
+% burst_first (sig.burst_first, Dec 2026): split-Syn pairing, the green-loss tests and the Euk
+% autofluorescence PE:chl cut (euk_af_cut) ran above on all events, before bursts and late
+% starts were found; with any found, classify again with them left out of those steps too
+% (pre_drop), so junk decides nothing. Tested on all 539 burst/late-start files of AR28B,
+% HRS2303, AR92, HRS2601, EN608: 237 of 17.1 million events changed (56 files), the PE:chl cut
+% moved in 218 files (median 0.02; AR28B 03Apr2018A Sample(45) -0.93 to -2.91, low-PE crypto
+% 9 to 47), split pairs in 3 (EN608 05Feb2018B Sample(59) 39 to 4); bursts and late starts found
+% the same in both passes (user call 15 Dec 2026: junk out before every class decision)
+if isfield(sig, 'burst_first') && sig.burst_first && ~any(pdrop) && any(time_burst | late_start)
+    cfg.sig.pre_drop = time_burst | late_start;
+    [class, info] = assign_class_v2(fcsdat0, fcshdr, ref, cfg, pro_measured);
+    return
+end
 X = [F.size F.BL3 F.PEchl F.GL2GL3];
 X = X(has_chl, :);
 info.n_has_chl = sum(has_chl);
