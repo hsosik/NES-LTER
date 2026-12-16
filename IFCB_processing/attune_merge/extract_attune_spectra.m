@@ -6,7 +6,8 @@ function A = extract_attune_spectra(cruise, cfg)
 %
 % A.files       table, one row per AttuneTable row: Filename, mdate_start,
 %               mdate_stop, ml, QC_flag, Review_exclude, Pro_measured,
-%               pro_settings (Pro_count not NaN), class_file, bead_ok,
+%               pro_settings (Pro_count not NaN), class_file, bead_ok
+%               (beadSSCmean), size_cal (bead, bead_pre2019, old_pipeline or ""),
 %               classifier_tag, n_events, n_nonreal_volume, n_unbinned
 % A.count, A.carbon_pg, A.biovol_um3, A.sa_um2
 %               1 x nclass cells of sparse [files x fine bins]
@@ -44,15 +45,18 @@ files.Review_exclude = zeros(nf, 1);
 if ismember('Review_exclude', T.Properties.VariableNames), files.Review_exclude = T.Review_exclude; end
 files.Pro_measured = nan(nf, 1);
 if ismember('Pro_measured', T.Properties.VariableNames), files.Pro_measured = T.Pro_measured; end
-files.pro_settings = ~isnan(T.Pro_count);
+files.pro_settings = false(nf, 1); % older tables have no Pro_count: no Pro-setting runs
+if ismember('Pro_count', T.Properties.VariableNames), files.pro_settings = ~isnan(T.Pro_count); end
 files.class_file = cellfun(@(r) r.exists, R);
 files.bead_ok = cellfun(@(r) r.bead_ok, R);
+files.size_cal = string(cellfun(@(r) r.size_cal, R, 'UniformOutput', false));
 files.classifier_tag = string(cellfun(@(r) r.tag, R, 'UniformOutput', false));
 files.n_events = cellfun(@(r) r.n, R);
 files.n_nonreal_volume = cellfun(@(r) r.n_nonreal, R);
 files.n_unbinned = cellfun(@(r) r.n_unbinned, R);
 
 A.cruise = info.name;
+A.table_dir = info.table_dir;
 A.files = files;
 A.edges = edges;
 A.classes = classes;
@@ -72,14 +76,22 @@ end
 
 function r = bin_one_file(fpath, edges, classes)
 nc = numel(classes);
-r = struct('exists', false, 'bead_ok', false, 'tag', "", 'n', 0, 'n_nonreal', 0, ...
+r = struct('exists', false, 'bead_ok', false, 'size_cal', "", 'tag', "", 'n', 0, 'n_nonreal', 0, ...
     'n_unbinned', 0, 'bins', {cell(1, nc)});
 if ~isfile(fpath), return, end % never let a missing file reach a reader that opens dialogs
 w = warning('off', 'MATLAB:load:variableNotFound');
-c = load(fpath, 'class', 'volume_cubic_microns', 'beadSSCmean', 'class_meta');
+c = load(fpath, 'class', 'volume_cubic_microns', 'volume', 'beadSSCmean', 'ssc_bdnorm', 'class_meta');
 warning(w);
 r.exists = true;
-r.bead_ok = isfield(c, 'beadSSCmean');
+r.bead_ok = isfield(c, 'beadSSCmean'); % as the old merge code checked
+% size calibration: bead (merge mode, beadSSCmean), bead_pre2019 (SSC-H vs
+% 1 um bead, ssc_bdnorm), old_pipeline (class files from before the redesign:
+% field volume, old calibration and old class codes)
+if isfield(c, 'beadSSCmean'), r.size_cal = "bead";
+elseif isfield(c, 'ssc_bdnorm'), r.size_cal = "bead_pre2019";
+elseif ~isfield(c, 'volume_cubic_microns') && isfield(c, 'volume'), r.size_cal = "old_pipeline";
+end
+if ~isfield(c, 'volume_cubic_microns') && isfield(c, 'volume'), c.volume_cubic_microns = c.volume; end
 if isfield(c, 'class_meta') && isfield(c.class_meta, 'classifier_tag')
     r.tag = string(c.class_meta.classifier_tag);
 end
@@ -89,6 +101,7 @@ cls = c.class(:);
 r.n = numel(cls);
 r.n_nonreal = nnz(imag(v) ~= 0);
 v = real(v);
+v(v <= 0) = NaN; % old-pipeline files can hold negative volumes (negA_ind): unbinned
 d = 2*(v*3/pi/4).^(1/3);
 b = discretize(d, edges);
 r.n_unbinned = nnz(isnan(b));

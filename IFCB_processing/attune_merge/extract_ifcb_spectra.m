@@ -30,7 +30,10 @@ inputs = cell(nk, 1);
 edges = cfg.fine_edges;
 for kk = 1:numel(keys)
     s = split(keys{kk}, '|'); proj = s{1}; y = str2double(s{2});
-    p = fullfile(cfg.ifcb_root, proj, 'summary');
+    root = cfg.ifcb_root;
+    r = find(strcmp(cfg.ifcb_project_root.project, proj), 1);
+    if ~isempty(r), root = cfg.ifcb_project_root.root{r}; end
+    p = fullfile(root, proj, 'summary');
     f1 = fullfile(p, sprintf('summary_biovol_allHDF_min20_%d.mat', y));
     f2 = fullfile(p, sprintf('summary_biovol_allHDF_min20_%dlists_group.mat', y));
     if ~isfile(f1) || ~isfile(f2), warning('extract_ifcb_spectra: missing %s summary for %d', proj, y); continue, end

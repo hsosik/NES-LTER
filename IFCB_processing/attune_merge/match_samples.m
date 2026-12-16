@@ -7,7 +7,8 @@ function M = match_samples(I, A, cfg, mode)
 % time (strict, as in IFCB_Attune_size_merge_group.m), and
 %   mode 'default': QC_flag == 1 (cfg.attune_require_qc), Review_exclude ~= 1
 %                   (cfg.attune_drop_review_exclude), class file present and,
-%                   if cfg.attune_require_bead, size calibrated (beadSSCmean)
+%                   if cfg.attune_require_bead, size calibrated (files.size_cal not
+%                   empty: beadSSCmean, ssc_bdnorm or old-pipeline volume)
 %   mode 'legacy':  QC_flag == 1 only; legacy_reduce applies the class-file
 %                   and bead checks the old code made per file
 % M.ifcb_rows   rows of I.meta used
@@ -29,7 +30,10 @@ if strcmp(mode, 'default')
     if ~cfg.attune_require_qc, use = true(height(F), 1); end
     if cfg.attune_drop_review_exclude, use = use & ~(F.Review_exclude == 1); end
     use = use & F.class_file;
-    if cfg.attune_require_bead, use = use & F.bead_ok; end
+    if cfg.attune_require_bead
+        if ismember('size_cal', F.Properties.VariableNames), use = use & F.size_cal ~= "";
+        else, use = use & F.bead_ok; end
+    end
 elseif ~strcmp(mode, 'legacy')
     error('match_samples: unknown mode %s', mode);
 end

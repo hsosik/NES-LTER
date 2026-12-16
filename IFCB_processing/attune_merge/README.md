@@ -24,7 +24,18 @@ code, the inputs or the settings that made them.
   class (0â€“11) separately**, stored as sparse `[files x bins]` matrices. File
   metadata kept with them: start/stop time, volume analyzed, QC_flag,
   Review_exclude, Pro_measured / Pro_count NaN (Pro settings), class file
-  present, bead normalization present, classifier tag.
+  present, size calibration (`size_cal`), classifier tag.
+- Attune folder: `bead_calibrated` when it has an AttuneTable, otherwise
+  `ifcb_calibrated` (AR28). The old code always used `ifcb_calibrated` for
+  EN608, EN617, AR28, AR29 and AR31; set `cfg.attune_ifcb_calibrated` to that
+  list to reproduce it.
+- `size_cal` per class file: `bead` (beadSSCmean, merged SSC/GL1 calibration),
+  `bead_pre2019` (ssc_bdnorm, SSC-H against the 1 µm bead, cruises before
+  Aug 2019), `old_pipeline` (class files from before the redesign, field
+  `volume`: old SSC-A/GL1 calibration and **old class codes**, so the class
+  grouping does not apply; AR28, AR31, AR79, EN712, EN715, EN720 in Dec 2026),
+  or empty (no calibration: left out of matching). `bead_ok` keeps the old code's test
+  (beadSSCmean present) for legacy mode.
 - `extract_ifcb_spectra`: for every IFCB sample of the cruise (all sample
   types; metadata kept), the same four sums per fine bin for each IFCB group in
   the `lists_group` summary (`protist_tricho`, `Detritus`, `Diatom_noDetritus`,
@@ -55,6 +66,30 @@ of those edges are dropped so there are no sliver bins.
   bead calibration range); inside the valid overlap the two are combined by
   inverse Poisson variance; a cruise whose overlap ratio is far from 1 is
   flagged, not corrected. This replaces `cutoffTable_bycruise`.
+
+**Overlap diagnostics** (`run_overlap_diagnostics`, `overlap_ratio`,
+`plot_overlap_cruise`, `plot_overlap_summary`): the evidence for the merge
+rule. For each cruise, pooled over the matched underway samples, the IFCB and
+Attune concentrations per fine bin and their ratio (IFCB/Attune), with 95%
+limits from a bootstrap over matched IFCB samples (so they include patchiness
+and match-up mismatch, not just counting noise). All IFCB instruments
+together and each separately. The old `cutoffTable_bycruise` values are drawn
+for comparison only.
+
+- IFCB side: `protist_tricho` (exactly the sum of Diatom_noDetritus,
+  Dinoflagellate, Ciliate, Other_phyto and NanoFlagCocco). Ciliates are kept:
+  many are mixotrophs with chl fluorescence. They are under 1% of IFCB counts
+  below 10 µm, so they don't affect the low end; above 15 µm they are 10–16%
+  (median over cruises). Dinoflagellate still includes heterotrophs.
+- Each IFCB instrument separately: the IFCB low-end sensitivity depends on
+  the instrument's configuration. The per-cruise instrument limits in
+  `cfg.ifcb_instruments` are not applied here.
+- Attune side: classes 1, 3, 4, 5, 6 (Euk without PE, dim and bright crypto,
+  Euk with Syn, Euk PE shift). Classes 0 and 10 are shown in the spectra but
+  not counted.
+- Outputs in `<out_root>\diagnostics\overlap_ratio\`: one figure per cruise,
+  a grid of all cruises, a cruise-by-size-window heat map and table
+  (`overlap_ratio_windows.csv`), and `overlap_ratio.mat` with provenance.
 
 **C. Products** (to come): pico/nano/micro tables, EDI tables, transect stats,
 made only from Layer B output, each with a manifest.
@@ -111,4 +146,7 @@ from `\\vast\proj\sosiklab\ifcb_products\<project>\summary\`, Attune from
 - Underway only; the discrete path (cast/niskin matching, preserved class
   files) is next.
 - Alternating Syn/Euk runs (EN688) are not handled in legacy mode.
+- SPIROPA and OTZ IFCB summaries are not on vast yet; they are read from
+  sosiknas1 (`cfg.ifcb_project_root`).
+- HB1907 has no AttuneTable on sosiknas2 and is left out.
 - Depends on `biovol2carbon` (Attune folder) being on the path.

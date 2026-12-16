@@ -7,6 +7,9 @@ function info = attune_cruise_info(cruise, cfg)
 d = dir(fullfile(cfg.attune_root, ['*' cruise]));
 d = d([d.isdir]);
 d = d(endsWith({d.name}, ['_' cruise]) | strcmp({d.name}, cruise));
+if numel(d) > 1 % prefer the dated cruise folder (e.g. 20221117_AR70B over AR70B)
+    d = d(~cellfun(@isempty, regexp({d.name}, ['^\d{8}_' cruise '$'])));
+end
 if numel(d) ~= 1
     error('attune_cruise_info: %d Attune folders match %s', numel(d), cruise);
 end
@@ -14,7 +17,10 @@ info.name = d.name;
 parts = split(d.name, '_');
 info.id = parts{end};
 sub = cfg.attune_subdir_default;
-if ismember(info.id, cfg.attune_ifcb_calibrated), sub = 'ifcb_calibrated'; end
+if ismember(info.id, cfg.attune_ifcb_calibrated) || ...
+        ~isfile(fullfile(cfg.attune_root, d.name, sub, 'AttuneTable.mat'))
+    sub = 'ifcb_calibrated';
+end
 info.table_dir = fullfile(cfg.attune_root, d.name, sub);
 info.class_dir = fullfile(info.table_dir, 'class');
 info.project = cfg.ifcb_project_default;
