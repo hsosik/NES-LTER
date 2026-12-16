@@ -31,7 +31,8 @@ switch action
         elseif L.exists
             warning('process_cruise:stalelock', 'taking over a lock left by a run that is not going: %s', L.message)
         end
-        tok = char(java.util.UUID.randomUUID());
+        tok = sprintf('%s-%s-%d-%08x', host(), char(datetime('now', 'Format', 'yyyyMMdd''T''HHmmssSSS')), ... % no Java: some MATLAB installs (WALNUT) have no Java runtime
+            feature('getpid'), randi(intmax('int32')));
         r = struct('host', host(), 'pid', feature('getpid'), 'user', getenv('USERNAME'), ...
             'started', char(datetime('now'), 'yyyy-MM-dd''T''HH:mm:ss'), 'token', tok);
         for f = fieldnames(info)', r.(f{1}) = info.(f{1}); end

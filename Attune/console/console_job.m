@@ -91,7 +91,7 @@ if L.exists && L.alive
     job_write(J);
     return
 end
-J.state = 'starting'; J.message = '';
+J.state = 'starting'; J.message = ''; J.host = getenv('COMPUTERNAME'); % the pids below are on this computer
 job_write(J);
 exe = fullfile(matlabroot, 'bin', 'matlab.exe');
 args = extractAfter(J.command, strlength(sprintf('"%s" ', exe)));
@@ -106,6 +106,9 @@ end
 function J = job_cancel(J)
 J = job_read(J.file);
 if ismember(J.state, {'done' 'failed' 'cancelled' 'died'}), return, end
+if ~isempty(J.host) && ~strcmpi(J.host, getenv('COMPUTERNAME'))
+    J.message = sprintf('runs on %s: cancel it from the console there', J.host); return
+end
 pids = [launcher_pid(J) J.pid];
 for p = pids(isfinite(pids) & pids > 0)
     system(sprintf('taskkill /T /F /PID %d >NUL 2>&1', p));
@@ -133,7 +136,10 @@ for k = 1:numel(d)
         continue
     end
     J.progress = ''; J.tail = {};
-    if ismember(J.state, {'starting' 'running'})
+    % a job's pids can only be checked on the computer running it: a console on another
+    % computer leaves it as it is (it used to mark it died and clear its lock)
+    here = isempty(J.host) || strcmpi(J.host, getenv('COMPUTERNAME'));
+    if ismember(J.state, {'starting' 'running'}) && here
         lp = launcher_pid(J);
         alive = (~isempty(J.pid) && pid_alive(J.pid)) || (isfinite(lp) && pid_alive(lp));
         if ~alive
