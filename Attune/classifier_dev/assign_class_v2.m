@@ -1547,6 +1547,20 @@ if any(pe3)
         class(cr & ~us & ~satG2 & PEs < sig.crypto_min_PE_above_syn) = 3;
         class(pe3 & satcr & ~us) = 4;
         info.crypto_split = struct('n', sum(cr), 'accepted', false, 'method', "spectrum", 'n_red', sum(red), 'n_main', sum(us & ~red), 'n_nospec', sum(cr & ~us), 'red_cut', rcut);
+        % a clear red/main valley decides low-PE vs high-PE (crypto_valley_keep, Dec 2026): where
+        % the red cut sits in a BL2:GL3 dip no deeper than max_gap (crypto_red_split), PE-follow,
+        % the 2D fallback split and (boundary) the 2D boundary pass are skipped. Live HRS2303
+        % 03May2023(2) Sample(43): dip 0.004 at -0.665; the 2D split and PE-follow put the main
+        % group's low-PE tail (PE 0.6-1.0 Syn, BL2:GL3 -0.6 to -0.45) in low-PE, and with
+        % those off the boundary pass moved 13 of them. That tail is high-PE (user call 15 Dec
+        % 2026; the old live classes call it low-PE, so live hold-out agreement with them
+        % falls ~680 events). Preserved EN617 C05N06 (dip 0.41) and C01N01 (none) keep the 2D split
+        vkeep = false; vkb = false;
+        if isfield(sig, 'crypto_valley_keep') && sig.crypto_valley_keep.on
+            vkeep = isfinite(info.crypto_red_valley) && isfinite(info.crypto_red_valley_gap) && info.crypto_red_valley_gap <= sig.crypto_valley_keep.max_gap;
+            vkb = vkeep && sig.crypto_valley_keep.boundary;
+        end
+        info.crypto_split.valley_keep = vkeep; info.crypto_split.valley_gap = info.crypto_red_valley_gap;
         % 'gmm2d' (Nov 2026): low-PE cryptos are either red-shifted (spectral rule above) or
         % the low-PE group of a main-spectrum population that splits in PE. Dim and
         % bright differ by spectrum in some files (AR77, AR95 live and AR77 preserved:
@@ -1639,7 +1653,7 @@ if any(pe3)
         % -0.57 to -0.70 went bright though the bright group sits at ~10 Syn. Where the
         % groups overlap in PE (AR77 live) the rule does not fire
         info.crypto_split.n_pe_follow = 0;
-        if sig.crypto_pe_follow && ~info.crypto_split.pe_split
+        if sig.crypto_pe_follow && ~info.crypto_split.pe_split && ~vkeep
             brt = (mainsp & ~joined) | (cr & satG2 & okB & isfinite(dB) & dBr >= rcut);
             if sum(red) >= sig.crypto_min_group_n && sum(brt) >= sig.crypto_min_group_n
                 cR = median(PEs(red)); sR = max(1.4826 * mad(PEs(red), 1), 0.05);
@@ -1687,7 +1701,7 @@ if any(pe3)
             % above it; the line put the whole cloud low-PE). current_guard is off: in EN617 the
             % current classes show a gap too, with the red cut running through the low-PE group
             info.crypto_split.reject2d = "";
-            if ~info.crypto_split.pe_split
+            if ~info.crypto_split.pe_split && ~vkeep
                 fs = cr & okB & isfinite(dB) & isfinite(PEs);
                 if sum(fs) >= sig.crypto_split_min_n
                     X2 = [bb2(fs) PEs(fs)];
@@ -1709,7 +1723,7 @@ if any(pe3)
                     end
                 end
             end
-            if V2.boundary_r > 0
+            if V2.boundary_r > 0 && ~vkb
                 okBL2 = ~satch('BL2') & F.BL2 > finfo.floor.BL2 + 1;
                 pe2 = F.GL2; k = satG2 & okBL2; pe2(k) = F.BL2(k) - median(F.BL2(sy) - F.GL2(sy));
                 u = cr & (class == 3 | class == 4) & okBL2 & isfinite(pe2) & isfinite(bb2);
