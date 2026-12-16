@@ -178,6 +178,11 @@ const METRICS_PH = [
   // of run time is taken out of the volume (AttuneTable TimeBurst_frac). Blank on pages built before Dec 2026
   { key: 'burst', label: 'time burst: share of run time removed', f: q => q.burst_frac_time === undefined ? NaN : q.burst_frac_time, floor: .02, abs: v => v > 0,
     absTxt: (v, q) => `time burst: ${q.burst_bins} of 100 time bins (${Math.round(v * 100)}% of run time) removed, ${q.burst_n} events (${(100 * q.burst_share).toFixed(1)}% of the file) unassigned` },
+  // late start (assign_class_v2 sig.late_start): sample arriving after particle-free fluid. Flag 1: events before the cut
+  // unassigned, that share of run time out of the volume (AttuneTable LateStart_frac); flag 2: late, never levels off, not
+  // corrected (exclude or keep). Either makes a file unusual; no comparison with neighbours (floor 9), as the cut is a fixed rule. Blank on pages built before 16 Dec 2026
+  { key: 'late', label: 'late start: share of run time removed', f: q => q.late_flag == null ? NaN : q.late_frac, floor: 9, abs: (v, q) => q.late_flag > 0,
+    absTxt: (v, q) => q.late_flag === 2 ? 'late start: cells arrive late and never level off, not corrected (counts low: exclude or keep)' : `late start: first ${Math.round(v * 100)}% of run time cut (sample arrived late), ${q.late_n} events unassigned` },
 ];
 // flow QC (flow_qc, as FCSfileinfo QC_flowrates / QC_dataintegrity / QC_flag): SSC pulse
 // area over height, median and std, and event times running backwards. The FCSfileinfo
@@ -244,7 +249,7 @@ function stats() {
         }
       }
       // fixed limits (flow QC, time burst) apply whatever the neighbours
-      if (m.abs && Number.isFinite(v) && m.abs(v)) q.why.push({ m, z: 9, txt: m.absTxt ? m.absTxt(v, q) : `${m.label} high: ${fmt(v)}` });
+      if (m.abs && Number.isFinite(v) && m.abs(v, q)) q.why.push({ m, z: 9, txt: m.absTxt ? m.absTxt(v, q) : `${m.label} high: ${fmt(v)}` });
       if (nb.length < 4) { m.med.push(NaN); m.sc.push(NaN); return; }
       const md = median(nb), mad = 1.4826 * median(nb.map(x => Math.abs(x - md)));
       const sc = Math.max(mad, m.floor);
@@ -406,6 +411,7 @@ function drawFrame() {
       if (v.type === 'time') { // timing panel: median bin (0) and, for preserved runs, the start of the time gate
         hl(0, '#555', '3 2');
         if (f.burst_gate > 0.5) L += `<line x1="${sx(f.burst_gate)}" x2="${sx(f.burst_gate)}" y1="${y0}" y2="${y0 + P}" stroke="#1f6feb" stroke-width="1.2"><title>time gate: only events after ${fmt(f.burst_gate)}% of acquisition are analysed</title></line>`;
+        if (f.late_gate > 0.5) L += `<rect x="${sx(lx[0])}" y="${y0}" width="${Math.max(0, sx(Math.min(f.late_gate, lx[1])) - sx(lx[0]))}" height="${P}" fill="#d29922" fill-opacity=".12"/><line x1="${sx(f.late_gate)}" x2="${sx(f.late_gate)}" y1="${y0}" y2="${y0 + P}" stroke="#d29922" stroke-width="1.4"><title>late start: events before ${fmt(f.late_gate)}% of the run are unassigned and that time is out of the volume</title></line>`;
       }
       const tr = f.trig || {};
       if (tr[v.x] !== undefined) vl(tr[v.x], '#000', '4 3');
@@ -493,7 +499,7 @@ function legend() {
   }
   let h = sw(R.col0, 'unassigned') + R.codes.map((k, i) => sw(R.cols[i], R.names[i] + (R.rare.includes(k) ? (R.rare_pts_max ? ` (points; density above ${R.rare_pts_max})` : ' (points)') : ''))).join('');
   h += '<span style="color:#333">Syn type panel (Syn, Euk with Syn, Syn on particle):</span>' + ['A', 'B', 'C', 'D'].map((t, i) => R.syn_type_cols[i] ? sw(R.syn_type_cols[i], 'type ' + t) : '').join('') + sw(R.syn_untyped_col, 'untyped or ambiguous') + sw([.6, .6, .6], 'other');
-  if (R.views.some(v => v.type === 'time')) h += '<span>timing panel: ' + sw([.86, .86, .86], 'events per time bin') + sw(R.burst_col || [.85, 0, .65], 'time burst (events unassigned, time out of the volume)') + 'lines: Euk, Syn, Pro, unassigned in their colours; - - median bin; <span style="color:#1f6feb">— time gate (preserved runs)</span></span>';
+  if (R.views.some(v => v.type === 'time')) h += '<span>timing panel: ' + sw([.86, .86, .86], 'events per time bin') + sw(R.burst_col || [.85, 0, .65], 'time burst (events unassigned, time out of the volume)') + 'lines: Euk, Syn, Pro, unassigned in their colours; - - median bin; <span style="color:#1f6feb">— time gate (preserved runs)</span>; <span style="color:#d29922">▌ late-start cut (sample arrived late; time out of the volume)</span></span>';
   if (R.show_flags) h += R.flag_names.map((t, i) => sw(R.flag_cols[i], 'flag: ' + t)).join(''); // frames built with flag colours only
   if (F.some(f => f.nrow === 3)) h += sw(R.diff_cols[0], 'v2 adds') + sw(R.diff_cols[1], 'v2 drops') + sw(R.diff_cols[2], 'relabelled');
   h += '<span>lines: <b>- -</b> trigger edge, <span style="color:' + rgb(colOf(1)) + '">··· Euk chl gap, — Euk chl-size line, -·- Euk min size</span>, <span style="color:' + rgb(colOf(5)) + '">- - Euk with Syn cut (below: unassigned, flag 1)</span>, <span style="color:' + rgb(colOf(2)) + '">··· Syn PE floor</span>, <span style="color:' + rgb(colOf(7)) + '">- - Pro wide-pulse cut (pulse-shape panel)</span>, crypto panel (PE vs BL2:GL3): <span style="color:' + rgb(colOf(2)) + '">— Syn reference</span>, <span style="color:' + rgb(colOf(4)) + '">- - crypto cut, ··· crypto low cut (every Syn type; left of it crypto whatever the PE)</span>, <span style="color:' + rgb(colOf(3)) + '">- - red cut (left: low-PE crypto)</span>' + (R.views.some(v => v.type === 'diag' || v.type === 'vbox') ?
@@ -530,7 +536,8 @@ function side() {
     ['Syn typing', f.syn_mix_method ? `${f.syn_mix_method}, types ${f.syn_mix_keep}` + (f.syn_mix_method === 'mixture' ? `; ambiguous ${fmt(f.syn_ambiguous)} (${fmt(f.syn_ambiguous_share)})` : '') : '–'],
     ['flags: ' + R.flag_names.join(' / '), R.flag_names.map((_, i) => fmt(f['flag' + (i + 1)])).join(' / ')], ['crypto-type events, split', `${fmt(f.crypto_n)}, ${f.crypto_split_accepted ? 'two groups' : 'PE floor'}`],
     ['mixture components', f.ncomp], ['trigger-edge pile', f.edge_pile_frac, 3], ['laser-dropout share of Syn', f.dropout_frac_syn, 3],
-    ['time burst: bins / run time / events', f.burst_frac_time === undefined ? '–' : f.burst_n > 0 ? `${f.burst_bins} of 100 / ${Math.round(100 * f.burst_frac_time)}% / ${f.burst_n} (${(100 * f.burst_share).toFixed(1)}%)` : 'none'], flowRow(f)];
+    ['time burst: bins / run time / events', f.burst_frac_time === undefined ? '–' : f.burst_n > 0 ? `${f.burst_bins} of 100 / ${Math.round(100 * f.burst_frac_time)}% / ${f.burst_n} (${(100 * f.burst_share).toFixed(1)}%)` : 'none'],
+    ['late start: run time cut / events', f.late_flag == null ? '–' : f.late_flag === 1 ? `${Math.round(100 * f.late_frac)}% / ${f.late_n}` : f.late_flag === 2 ? 'late, no plateau: not corrected' : 'none'], flowRow(f)];
   for (const [k, v, d] of rows) if (!(k.startsWith('agreement') && f.old_n1 === undefined)) h += `<tr><td>${k}</td><td>${fmt(v, d || 2)}</td></tr>`;
   h += '</table><h3>Keys</h3><div class="mut"><kbd>←</kbd><kbd>→</kbd> step, <kbd>Shift</kbd> ×10, <kbd>n</kbd>/<kbd>p</kbd> next/previous unusual, <kbd>b</kbd> hide/show time-burst events, <kbd>Home</kbd>/<kbd>End</kbd>; review status: <kbd>o</kbd> OK, <kbd>x</kbd> problem, <kbd>e</kbd> exclude, <kbd>?</kbd> needs another look (same key again clears), <kbd>m</kbd> note (<kbd>Esc</kbd> to leave it)</div>';
   h += `<div class="mut" style="margin-top:8px">viewer made ${D.made}</div>`;

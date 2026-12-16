@@ -82,6 +82,15 @@ q.burst_gate = NaN;
 if isstruct(tb) && isfield(tb, 'edges') && numel(tb.edges) > 1 && isfield(tb, 't0')
     q.burst_gate = 100 * (tb.edges(1) - tb.t0) / max(eps, tb.edges(end) - tb.t0);
 end
+% late start (assign_class_v2 sig.late_start): sample arriving after particle-free fluid.
+% late_flag 0 none, 1 cut (events before the cut unassigned, late_frac of run time out of the
+% volume, AttuneTable LateStart_frac), 2 late but no plateau (not corrected). late_gate: the
+% cut, % of run time on the timing panel's axis (live runs: first to last event, as the bins)
+ls = fieldor(info, 'late_start', struct());
+q.late_flag = fieldor(ls, 'flag', NaN);
+q.late_frac = fieldor(ls, 'frac_time', NaN);
+q.late_n = fieldor(ls, 'n', NaN);
+q.late_gate = 100 * q.late_frac;
 q.ncomp = fieldor(info, 'ncomp', NaN);
 cs = fieldor(info, 'crypto_split', struct('n', 0, 'accepted', false));
 q.crypto_n = fieldor(cs, 'n', 0);
