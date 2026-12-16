@@ -1,0 +1,44 @@
+function cfg = merge_config(varargin)
+% function cfg = merge_config(name, value, ...)
+% Settings for the Attune-IFCB merge pipeline (see README.md). Every saved
+% output keeps the cfg it was made with. Name/value pairs override fields.
+
+cfg.ifcb_root = '\\vast\proj\sosiklab\ifcb_products\'; % + project + \summary\
+cfg.attune_root = '\\sosiknas2\Lab_data\Attune\cruise_data\';
+cfg.out_root = '\\sosiknas2\Lab_data\Attune\cruise_data\IFCB_Attune_merge\pipeline\';
+
+% IFCB summary project for each cruise (default NESLTER_transect)
+cfg.ifcb_project_default = 'NESLTER_transect';
+cfg.ifcb_project = struct('cruise', {{'AR29' 'RB1904' 'TN368' 'AR43' 'EN688' 'HB1907'}}, ...
+    'project', {{'SPIROPA' 'SPIROPA' 'SPIROPA' 'OTZ' 'OTZ' 'OTZ'}});
+
+% IFCB sample selection exceptions (from IFCB_Attune_size_merge_group.m):
+% exact cruise-name match (OTZ) instead of startsWith, and instrument subsets
+cfg.ifcb_exact_cruise = {'HB1907' 'AR43' 'EN688'};
+cfg.ifcb_instruments = struct('cruise', {{'AR29' 'EN661'}}, 'ifcb', {{127 102}});
+
+% Attune tables: bead_calibrated, except these cruises
+cfg.attune_subdir_default = 'bead_calibrated';
+cfg.attune_ifcb_calibrated = {'EN608' 'EN617' 'AR28' 'AR29' 'AR31'};
+
+% Attune classes (mutually exclusive codes, 28 Nov 2026)
+cfg.attune_classes = 0:11;
+cfg.attune_class_names = {'unassigned' 'Euk_noPE' 'Syn' 'Crypto_dim' 'Crypto_bright' ...
+    'Euk_with_Syn' 'Euk_PE_shift' 'Pro' 'Syn_on_particle' 'Hbac' 'Euk_like_lowchl' 'Syn_clump'};
+
+cfg.fine_edges = fine_bin_edges();
+
+% Matching
+cfg.match_window_min = 12; % Attune file start within +/- this of IFCB sample time
+cfg.ifcb_sample_types = {'underway'};
+cfg.attune_require_qc = true; % QC_flag == 1
+cfg.attune_drop_review_exclude = true; % Review_exclude == 1 left out
+cfg.attune_require_bead = true; % class file has beadSSCmean (size calibrated)
+
+cfg.workers = 0; % >0: parfor over Attune class files on the current pool
+
+for k = 1:2:numel(varargin)
+    if ~isfield(cfg, varargin{k}), error('merge_config: unknown field %s', varargin{k}); end
+    cfg.(varargin{k}) = varargin{k+1};
+end
+end
