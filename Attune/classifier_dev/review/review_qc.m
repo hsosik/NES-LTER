@@ -93,9 +93,12 @@ q.late_n = fieldor(ls, 'n', NaN);
 q.late_gate = 100 * q.late_frac;
 % start transient (assign_class_v2 sig.start_transient): junk at the start of the run, cut as
 % time-burst bins (already in burst_frac_time); start_flag 1 cut, 2 start excess without decay
+% (not cut: review)
 st = fieldor(info, 'start_transient', struct());
 q.start_flag = fieldor(st, 'flag', NaN);
 q.start_frac = fieldor(st, 'frac_time', NaN);
+q.start_n = fieldor(st, 'n', NaN);
+q.start_gate = 100 * fieldor(st, 't_end', NaN); % end of the cut, % of run time on the timing panel's axis
 q.ncomp = fieldor(info, 'ncomp', NaN);
 cs = fieldor(info, 'crypto_split', struct('n', 0, 'accepted', false));
 q.crypto_n = fieldor(cs, 'n', 0);
