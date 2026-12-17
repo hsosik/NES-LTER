@@ -259,6 +259,42 @@ if isfield(sig, 'late_start') && any(strcmp(pn, 'Time')) && ~(isfield(sig.time_b
     end
 end
 info.trace.late_start = late_start;
+% start transient (sig.start_transient, 16 Dec 2026): junk that fills its own part of
+% chl vs PE at the start of the run and fades (AR28B 06Apr2018A Sample(207), EN627 5Feb2019c
+% Sample(185)). Cells of BL3 x GL2 (w log units, 3x3 smoothed) whose count in the first win of
+% the run is >= min_n and > ratio x the rate over the second half are flagged; the cut is the
+% first time bin from which the flagged cells stay within end_ratio x their plateau rate. As
+% for late starts, every event before the cut is left out of every rule and that time comes
+% out of the volume; no decay within max_end: no cut, flag 2 (review).
+info.start_transient = struct('flag', 0, 'frac_time', 0, 'n', 0, 't_end', 0, 'ratio', NaN);
+start_tr = false(n, 1);
+if isfield(sig, 'start_transient') && any(strcmp(pn, 'Time')) && ~(isfield(sig.time_burst, 'gate_frac') && sig.time_burst.gate_frac < 1)
+    tt = fcsdat(:, find(strcmp(pn, 'Time'), 1));
+    [mst, sti] = st_detect(tt, [F.BL3 F.GL2], ~time_burst, sig.start_transient);
+    info.start_transient.ratio = sti.ratio;
+    if sti.capped, info.start_transient.flag = 2; end
+    if sti.n > 0 && isfield(info.time_burst, 'edges') && numel(info.time_burst.edges) > 1
+        % handled as a time burst at the run's start: the time_burst bins up to the cut join the
+        % burst bins (review pages, QC flag and TimeBurst_frac volume as for bursts); bins
+        % inside a late start's cut are already out of the volume and are left out
+        be_ = info.time_burst.edges; nb_ = numel(be_) - 1;
+        tcut = be_(1) + sti.t_end * (be_(end) - be_(1));
+        sb = find(be_(2:end) <= tcut + eps(tcut));
+        if info.late_start.flag == 1, sb = sb(be_(sb) >= info.late_start.cut); end
+        if ~isempty(sb)
+            [~, ~, bi_] = histcounts(tt, be_);
+            start_tr = ismember(bi_, sb) & ~time_burst;
+            bb_ = union(info.time_burst.bins(:)', sb(:)');
+            time_burst = time_burst | start_tr; info.time_burst.bins = bb_; info.time_burst.n = sum(time_burst);
+            if info.late_start.flag == 1, info.time_burst.frac_time = sum(be_(bb_) >= info.late_start.cut) / nb_; else, info.time_burst.frac_time = numel(bb_) / nb_; end
+            info.start_transient.flag = 1; info.start_transient.t_end = sti.t_end; info.start_transient.n = sum(start_tr);
+            info.start_transient.frac_time = numel(sb) / nb_; %part of time_burst.frac_time
+            has_chl(start_tr) = false; has_pe(start_tr) = false;
+            info.trace.time_burst = time_burst;
+        end
+    end
+end
+info.trace.start_transient = start_tr;
 % burst_first (sig.burst_first, Dec 2026): split-Syn pairing, the green-loss tests and the Euk
 % autofluorescence PE:chl cut (euk_af_cut) ran above on all events, before bursts and late
 % starts were found; with any found, classify again with them left out of those steps too
@@ -267,8 +303,8 @@ info.trace.late_start = late_start;
 % moved in 218 files (median 0.02; AR28B 03Apr2018A Sample(45) -0.93 to -2.91, low-PE crypto
 % 9 to 47), split pairs in 3 (EN608 05Feb2018B Sample(59) 39 to 4); bursts and late starts found
 % the same in both passes (user call 15 Dec 2026: junk out before every class decision)
-if isfield(sig, 'burst_first') && sig.burst_first && ~any(pdrop) && any(time_burst | late_start)
-    cfg.sig.pre_drop = time_burst | late_start;
+if isfield(sig, 'burst_first') && sig.burst_first && ~any(pdrop) && any(time_burst | late_start | start_tr)
+    cfg.sig.pre_drop = time_burst | late_start | start_tr;
     [class, info] = assign_class_v2(fcsdat0, fcshdr, ref, cfg, pro_measured);
     return
 end
@@ -1948,7 +1984,7 @@ if ~isfield(info.trace, 'euksyn_lowchl'), info.trace.euksyn_lowchl = false(n, 1)
 left = class == 0 & (cell_pe | cell_chl) & ~euk_below_gap & ~pile_ev & ~nope_tail & ~(info.trace.euksyn_lowchl & sig.euksyn_low_chl_class == 0);
 if isfield(info.trace, 'det_basin_ev'), left = left & ~info.trace.det_basin_ev; end
 if isfield(info.trace, 'mid_pe_det'), left = left & ~info.trace.mid_pe_det; end %split mid-PE detritus band stays unassigned (AR92 14Aug2025(9) Sample(41): 97 catch-all Euk)
-left = left & ~info.trace.time_burst & ~info.trace.late_start;
+left = left & ~info.trace.time_burst & ~info.trace.late_start & ~info.trace.start_transient;
 % events well inside a mixture component named detritus stay unassigned (catchall_skip_det_comp,
 % dev Dec 2026): the catch-all gave them their Syn or Euk neighbours' class along the edge of a
 % detritus streak (EN655 C10N13 CHL: component at chl:size 0.50, PE:chl -0.78, 610 of 746
@@ -2260,7 +2296,7 @@ if ~pro_measured && ~basin_only && sig.pro_in_euk_runs && isfield(edge, 'BL3') &
         ~info.trace.wide_pulse & ~pile_ev;
     if isfield(info.trace, 'euksyn_lowchl'), pe_c = pe_c & ~info.trace.euksyn_lowchl; end
     if isfield(info.trace, 'mid_pe_det'), pe_c = pe_c & ~info.trace.mid_pe_det; end %split mid-PE detritus stays
-    pe_c = pe_c & ~info.trace.time_burst & ~info.trace.late_start; %time-burst and late-start events stay unassigned
+    pe_c = pe_c & ~info.trace.time_burst & ~info.trace.late_start & ~info.trace.start_transient; %time-burst and late-start events stay unassigned
     info.pro_eukrun.n_cand = sum(pe_c);
     if sum(pe_c) >= sig.pro_eukrun_min_n
         [isp, st] = edge_pop_is_pile(F, pe_c, edge.BL3, info.pulse_ref_AH, sig);
@@ -2446,7 +2482,7 @@ if split_on && isfield(sig.split, 'pe_pool_euk_unas') && sig.split.pe_pool_euk_u
     class(pq) = 0; info.n_pe_pool_euk_unas = sum(pq);
 end
 class(info.trace.time_burst) = 0; %time-burst events: unassigned, whatever a later rule made them
-class(info.trace.late_start) = 0; %late-start events (before the sample arrived): unassigned
+class(info.trace.late_start | info.trace.start_transient) = 0; %late-start events (before the sample arrived): unassigned
 % unassigned events with the class-6 spectrum join an accepted class-6 cluster
 % (peeuk_cluster.claim_unassigned, preserved runs, Dec 2026): GL2:GL3 above the run's Syn
 % 99th percentile, PE:chl within claim_dPEchl of the cluster, GL2 unsaturated, and size and
