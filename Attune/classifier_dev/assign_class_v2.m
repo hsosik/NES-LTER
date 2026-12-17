@@ -2481,6 +2481,69 @@ if split_on && isfield(sig.split, 'pe_pool_euk_unas') && sig.split.pe_pool_euk_u
     pq = class == 1 & has_pe & info.trace.pool(:);
     class(pq) = 0; info.n_pe_pool_euk_unas = sum(pq);
 end
+% large pigmented cells (sig.large_euk, live; user calls 16-17 Dec 2026): the Euk chl tests
+% (Euk chl:size cut, Euk-with-Syn low-chl test against the straight Euk chl-size line, PE in the
+% no-PE pool) are set by the many small Euks, but chl of large Euks levels off with size and
+% BL3-H saturates (Pro-setting runs; AR104 regular runs at BL3 410 V from ~6 um), so cells
+% above ~15 um were left unassigned (AR95: as many as were assigned; Pro runs and AR104 most
+% of them). Unassigned events larger than the file's large Euks (size above the
+% large_euk.ref_prc percentile of the Euks without PE, and above large_euk.min_size: ~10 um
+% from Aug 2019, ~14 um before) are Euk-group cells when their chl is no more than
+% large_euk.chl_below below those large Euks' median chl and their chl:size is above the
+% detritus cut. Where BL3 saturates, chl comes from GL4 (680/40, green laser): BL3 on GL4 by a
+% robust reduced-major-axis line through the file's unsaturated Euks (large_euk.gl4, when the
+% correlation is at least gl4_min_r); never below the capped BL3. Events with BL3 and GL4 both
+% saturated pass (large_euk.sat_ok). Left out: time bursts, late starts, start transients, the
+% trigger pile and Syn-like PE:chl (Syn, clumps, Syn on particles), except events far larger
+% than any clump (synpe_size_above_syn above the Syn) with PE:chl at least
+% synpe_PEchl_below_syn below the Syn's and no crypto spectrum: large cells carrying many Syn,
+% class 5 (user call 17 Dec 2026). Class: crypto (4) where the PE-euk test found PE with a
+% crypto spectrum; Euk with Syn (5) where it found PE without one and PE:chl is more than
+% large_euk.pe_above above the large Euks'; else Euk (1). After the final rule check, as the
+% green-loss Syn. Held-out live files (255): Euk group 15-20 um 0.42 -> ~0.88 x old classes
+% (Euk runs), 0.18 -> ~0.76 (Pro runs); 97% of rescued old-class Euks kept at chl_below 0.4
+info.large_euk = struct('n', 0, 'ref_size', NaN, 'ref_BL3', NaN, 'n_sat', 0, 'n_gl4', 0, 'n_bothsat', 0, 'n_synpe', 0, 'gl4_fit', [NaN NaN NaN]);
+if isfield(sig, 'large_euk') && sig.large_euk.on
+    LE = sig.large_euk; er = class == 1 & ~has_pe;
+    if sum(er) >= LE.min_n
+        % chl for saturated BL3 from GL4 (680/40 under the green laser; large_euk.gl4): BL3 on GL4
+        % by a robust reduced-major-axis line through this file's unsaturated Euks; never below the
+        % capped BL3. Events with both saturated keep the capped value (a lower bound)
+        satB = satch('BL3'); chl = F.BL3; bothsat = satB;
+        if isfield(LE, 'gl4') && LE.gl4 && isfield(finfo.col, 'GL4') && finfo.col.GL4 > 0
+            satG4 = satch('GL4');
+            ef = class == 1 & ~satB & ~satG4 & isfinite(F.GL4) & F.GL4 > finfo.floor.GL4 + 1 & F.BL3 > chl_min + 0.5;
+            if sum(ef) >= LE.min_n
+                r_ = corr(F.GL4(ef), F.BL3(ef));
+                if r_ >= LE.gl4_min_r
+                    sl = mad(F.BL3(ef), 1) / mad(F.GL4(ef), 1); ic = median(F.BL3(ef)) - sl * median(F.GL4(ef));
+                    info.large_euk.gl4_fit = [ic sl r_];
+                    mg = satB & ~satG4 & isfinite(F.GL4);
+                    chl(mg) = max(F.BL3(mg), ic + sl * F.GL4(mg)); bothsat = satB & ~mg;
+                end
+            end
+        end
+        s_ref = prctile(F.size(er), LE.ref_prc); top = er & F.size >= s_ref;
+        b_ref = median(chl(top));
+        if isfield(LE, 'min_size'), s_ref = max(s_ref, LE.min_size); end
+        % Syn-like PE:chl: Syn, Syn clumps or Syn on particles, except far larger than any clump
+        % (large_euk.synpe_size_above_syn) with more chl than their PE gives a Syn (PE:chl at least
+        % large_euk.synpe_PEchl_below_syn below the Syn's) and no crypto spectrum: large cells
+        % carrying many Syn, Euk with Syn (5) (AR95 19Oct2025 AltPro(22) Euk(9): 15-23 um, chl
+        % 30-75 Syns, PE 11-17 Syns with GL2 saturated, Syn BL2:GL3; user call 17 Dec 2026)
+        synpe = has_pe & F.PEchl > syn_PEchl - sig.syn_PEchl_tol;
+        synpe_big = synpe & F.size > syn_size + LE.synpe_size_above_syn & F.PEchl < syn_PEchl - LE.synpe_PEchl_below_syn & ~(dB < dB_cut);
+        cand = class == 0 & has_chl & ~pile_ev & ~info.trace.time_burst & ~info.trace.late_start & F.size > s_ref & ...
+            (~synpe | synpe_big);
+        okchl = chl >= b_ref - LE.chl_below & chl - F.size > sig.detritus_max_chlSSC;
+        le = cand & (okchl | (bothsat & LE.sat_ok));
+        p_ref = median(F.PEchl(top)); nc = ones(n, 1); nc(pe_euk & crypto_spec) = 4; pa = -Inf; if isfield(LE, 'pe_above'), pa = LE.pe_above; end; nc(pe_euk & ~crypto_spec & F.PEchl > p_ref + pa) = 5; nc(synpe_big) = 5;
+        class(le) = nc(le);
+        info.large_euk.n = sum(le); info.large_euk.ref_size = s_ref; info.large_euk.ref_BL3 = b_ref;
+        info.large_euk.n_sat = sum(le & satB); info.large_euk.n_gl4 = sum(le & satB & ~bothsat); info.large_euk.n_bothsat = sum(le & bothsat); info.large_euk.n_synpe = sum(le & synpe_big);
+        info.trace.large_euk = le; info.trace.large_euk_chl = chl; info.trace.large_euk_dref = chl - b_ref; info.trace.large_euk_bothsat = bothsat; %(trace: rescued, chl used, chl relative to the large Euks, both saturated)
+    end
+end
 class(info.trace.time_burst) = 0; %time-burst events: unassigned, whatever a later rule made them
 class(info.trace.late_start | info.trace.start_transient) = 0; %late-start events (before the sample arrived): unassigned
 % unassigned events with the class-6 spectrum join an accepted class-6 cluster

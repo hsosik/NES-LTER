@@ -16,6 +16,7 @@ function cfg = discrete_config()
 
 cfg = classifier_config();
 cfg.sig.greenloss.on = false;     %green-laser signal-loss rule (assign_class_v2 step 27) is live only: preserved runs have blue-only events of their own (not checked for this loss)
+cfg.sig.large_euk.on = false;  %large-cell rescue (assign_class_v2 large_euk) is live only: preserved runs not checked
 cfg.sig.euk_gap_mid_cluster = false; %Euk chl-gap mid-cluster test (assign_class_v2) is live only: validated on underway runs (EN617, EN644, HRS2303), not on preserved runs
 % PE detected: above the preserved Euks' autofluorescence (Euk 95th percentile -1.42,
 % PE euk 5th -1.15); live -2.2

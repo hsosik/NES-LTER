@@ -46,6 +46,7 @@ References are per file: the Syn reference (centre of the checked Syn), the Euks
    - class 10;
    - the per-file Euk chl:size cut (`euk_chl_cut`).
 9. **Final rule check** (`class_rules`): every event, whatever route gave it its class, must meet that class's rules, or it is unassigned.
+   - **Large cells** (`large_euk`, live only, 17 Dec 2026), after the check: unassigned large pigmented events join the Euk group (below, 1 Euk).
 10. **Labels** (`class_labels`): Syn types and flags from the final classes.
 
 ## Classes
@@ -56,7 +57,7 @@ Events with no class. Some carry a flag (below).
 
 ### 1 Euk (no PE)
 
-- **Routes:** Euk components; Syn-check rejects without Syn-like PE; the catch-all.
+- **Routes:** Euk components; Syn-check rejects without Syn-like PE; the catch-all; large cells (`large_euk`, live).
 - **Rules:**
   - Pigment present.
   - No smaller than Syn − `euk_min_size_below_syn` (0.5); Euks smaller than the Syn peak must be brighter in chl than Pro.
@@ -73,6 +74,17 @@ Events with no class. Some carry a flag (below).
 
   In live files the cut applies only where low chl:size no-PE particles pile up at the chl trigger (`pile_gate`), and only below the first valley above that pile. Preserved runs have no pile gate.
 - **Tables:** Euk columns (class 1 only).
+- **Large cells** (`large_euk`, live only; user calls 16–17 Dec 2026). The Euk chl tests above are set by the many small Euks. Chl of large Euks levels off with size, and BL3-H saturates (Pro-setting runs; AR104 regular runs at BL3 410 V from ~6 µm). So cells above ~15 µm failed the Euk chl:size cut, the Euk-with-Syn test against the straight chl–size line, or the PE-in-pool rule, and were left unassigned (AR95 Euk runs: as many as were assigned; Pro runs and AR104: most of them). After the final rule check, an unassigned event joins the Euk group when it meets all of these:
+  - pigmented, not a time burst, late start, start transient or trigger pile;
+  - larger than the file's large Euks: the `ref_prc` (90th) percentile size of the Euks without PE, and at least `min_size` (1.4: ~10 µm from Aug 2019, ~14 µm before);
+  - chl no more than `chl_below` (0.4 log10) below the median chl of those large Euks, and chl:size above the detritus cut;
+  - no Syn-like PE:chl, except events more than `synpe_size_above_syn` (2.5) above Syn size with PE:chl at least `synpe_PEchl_below_syn` (0.2) below Syn and no crypto spectrum: large cells carrying many Syn, class 5 (not Syn clumps).
+
+  Where BL3 saturates, chl is taken from GL4 (680/40, green laser): BL3 on GL4 by a robust reduced-major-axis line through the file's unsaturated Euks (when r ≥ `gl4_min_r`, 0.7), never below the capped BL3. Events with BL3 and GL4 both saturated pass (`sat_ok`).
+
+  Class: 4 where the PE-euk test found PE with a crypto spectrum; 5 where it found PE without one and PE:chl is more than `pe_above` (1.0) above the large Euks'; otherwise 1.
+
+  Held-out live files (255; old classes as reference): Euk group 15–20 µm 0.42 → ~0.88 (Euk runs) and 0.18 → ~0.76 (Pro runs); 20–30 µm 0.38 → ~0.77 and 0 → ~0.6; nothing changes below 10 µm. 97% of rescued old-class Euks kept at `chl_below` 0.4 (0.7 also took a low-chl cluster at 9–13 µm in AR43). IFCB-matched stretches with alternating run types (AR95, AR92, AE2426, HRS2609): Pro and Euk runs now agree above 15 µm.
 
 ### 2 Syn
 
@@ -136,7 +148,7 @@ Called dim and bright crypto (`Crypto_dim`, `Crypto_bright`) before 2 Dec 2026. 
 ### 5 Euk with Syn
 
 Possible grazers with ingested Syn, or Syn attached: Syn-like PE spectrum, about one Syn's PE, Euk-level chl.
-- **Routes:** PE euks with a non-crypto spectrum; Syn-check rejects with a Syn-like spectrum and PE:chl between the Euks' and Syn − `peeuk_PEchl_below_syn`; the catch-all.
+- **Routes:** PE euks with a non-crypto spectrum; Syn-check rejects with a Syn-like spectrum and PE:chl between the Euks' and Syn − `peeuk_PEchl_below_syn`; the catch-all; large cells (`large_euk`, live; see 1 Euk), including large cells with Syn-type PE far beyond clump size.
 - **Rules:**
   - Pigment present.
   - Larger than Syn + `peeuk_size_above_syn`.
@@ -270,7 +282,7 @@ The first that applies, in this order: 1, 2, 3, 5, 4. Split-Syn parts (6–9) al
 - **PE detected:** PE:chl above the run's Euk autofluorescence mode + `euk_af_above_mode` (fallback `pe_min_PEchl` −1.3); `peeuk_min_GL2` 0.35.
 - **Detritus cut:** `detritus_max_chlSSC` 0.6 for every class but Pro (Pro 0.04, as live).
 - **Euk chl:size cut:** applied by the wrapper after its Pro steps (`euk_chl_in_v2` false), without the pile gate.
-- **Off in preserved runs:** Pro in Euk runs, class 10 and the green-laser signal-loss step (`greenloss.on`).
+- **Off in preserved runs:** Pro in Euk runs, class 10, the green-laser signal-loss step (`greenloss.on`) and the large-cell rescue (`large_euk.on`).
 - **Syn defaults** and Syn-type positions shifted for preservation.
 - **Mixture refit without detritus** when the Syn reference lands above Syn size (`split.refit_min_chlSSC` 0.2; see 2 Syn).
 - **Wrapper's Syn size:** v2's Syn reference (`info.rule_ref.syn_size`); its steps that use the run's Syn need `wrapper_min_syn_n` (20) Syn.
