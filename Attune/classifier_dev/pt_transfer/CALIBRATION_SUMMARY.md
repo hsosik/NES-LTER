@@ -434,7 +434,8 @@ Cluster sizes, side scatter → FSC-H calibration:
 - **Syn 8113 dropped** from the FSC fit (FSC noise).
 - The `large_euk` rescue must not take these events or use them as its reference.
 
-Rule (in `assign_class_v2.m` since v2 2026-12-17b, live runs only; `cfg.sig.class12`):
+Rule (in `assign_class_v2.m` since v2 2026-12-17b; preserved runs too since discrete 2026-12-17a;
+`cfg.sig.class12`):
 - **Candidates:** class 0 or 1, no PE, FSC 0.8–1.75, neither FSC nor BL3 saturated,
   chl:size above −0.3, chl at least 0.5 above its floor. Time bursts, late starts and start
   transients are left out.
@@ -487,14 +488,31 @@ Rule (in `assign_class_v2.m` since v2 2026-12-17b, live runs only; `cfg.sig.clas
     Any other pre-2019 cruise would get the median anchor (flag 2).
   - AttuneTable columns: `Euk_high_SSC_count`, `_biovolume`, `_carbon` and
     `Euk_high_SSC_size_flag`.
+- **Preserved runs** (user call 17 Dec 2026):
+  - Preserved CHL runs show the same blob: AR77 9 of 36 runs, EN727 13 of 65; EN657, AR39B
+    and AR66B essentially none.
+  - DiscreteTable `euk_high_ssc_*` columns, not in `euk`; `merge_discrete_tables` extra
+    "euk_high_ssc".
+  - Volumes use the live FSC-H calibration with lab beads and no shift.
+  - Test runs:
+
+    | Cruise | Run | Class 12 /ml | Median diameter (live) |
+    |---|---|---|---|
+    | AR77 | C18N06 | 150 | 4.3 µm (4.9 µm) |
+    | AR77 | C02N08 | 116 | 4.0 µm (4.9 µm) |
+    | EN727 | C06N06 | 116 | 6.7 µm (5.4 µm) |
+    | EN727 | C06N15 | 106 | 7.4 µm (5.4 µm) |
+
+  - The preserved blob sits a little closer to the Euks in side-scatter excess, and its
+    size doesn't track live consistently: smaller than live on AR77, larger on EN727.
+    Preserved class 12 sizes are uncertain.
 - **FSC saturation:** class 12 raw FSC-H has a median of 0.30–0.40 of the file maximum and
   never reaches it (9 files). FSC-H flattens with size there: ±0.1 log FSC is about ±21% in
   diameter. FSC-H is kept rather than FSC-A, which is less stable across samples (flow-rate
   disruptions; user call).
 
 **Not done yet:**
-- Class 12: no cruise reclassified yet. Off for preserved runs, although preserved CHL runs
-  on AR77 and EN727 show the blob (5–50 events per passing run). IFCB has no small-coccolithophore class: small cells sit in
+- Class 12: no cruise reclassified yet. IFCB has no small-coccolithophore class: small cells sit in
   nanoplankton_mix, and the IFCB coccolithophore classes are mainly larger types.
 - Class-file volumes have not been regenerated for any cruise (rerun wrapper steps 5–6).
 - `compile_attune_histograms.m` still makes linear-bin modes.

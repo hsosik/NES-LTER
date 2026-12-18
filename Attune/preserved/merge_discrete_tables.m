@@ -42,6 +42,8 @@ function [M, E] = merge_discrete_tables(cruises, outpath, opt)
 %               "euk_with_syn"    euk_with_syn_* (class 5; ESD <= 20 um)
 %               "euk_pe_shift"    euk_pe_shift_* (class 6: Euks whose PE channels are raised by
 %                                 preservation; all sizes, not in the redeuk columns)
+%               "euk_high_ssc"    euk_high_ssc_* (class 12: high side-scatter nano-Euks, possible
+%                                 coccolithophores; volume from FSC-H; all sizes, not in redeuk)
 %               "redeuk_all"      redeuk_cells_per_ml etc.: class 1, all sizes
 %               "syn_on_particle" syn_on_particle_cells_per_ml (class 8)
 %               "syn_clump"       syn_clump_cells_per_ml (class 11: Syn clumps, not in syn)
@@ -72,14 +74,14 @@ arguments
     outpath (1,1) string = ""
     opt.Root (1,1) string = "" % "": nas_drive('root')
     opt.Hetprok (1,1) string {mustBeMember(opt.Hetprok, ["incl_pro" "heterotrophs"])} = "incl_pro"
-    opt.Extra string = ["pro" "crypto" "euk_with_syn" "euk_pe_shift" "redeuk_all" "syn_on_particle" "syn_clump" "syn_types" ...
+    opt.Extra string = ["pro" "crypto" "euk_with_syn" "euk_pe_shift" "euk_high_ssc" "redeuk_all" "syn_on_particle" "syn_clump" "syn_types" ...
         "sybr" "hna" "storage_days" "runs" "sample" "processing"]
     opt.Legacy string = strings(0)
     opt.SampleLogQC (1,1) string = ""
     opt.CsvName (1,1) string = "attune-transect-discrete-samples.csv"
     opt.AllowNAS (1,1) logical = false
 end
-known = ["pro" "crypto" "euk_with_syn" "euk_pe_shift" "redeuk_all" "syn_on_particle" "syn_clump" "syn_types" "sybr" "hna" ...
+known = ["pro" "crypto" "euk_with_syn" "euk_pe_shift" "euk_high_ssc" "redeuk_all" "syn_on_particle" "syn_clump" "syn_types" "sybr" "hna" ...
     "storage_days" "runs" "sample" "processing"];
 bad = setdiff(opt.Extra, known);
 if ~isempty(bad), error('merge_discrete_tables:extra', 'unknown Extra "%s"; known: %s', bad(1), strjoin(known, ', ')), end
@@ -215,7 +217,7 @@ if ismember("pro", ex)
     E.pro_lower_bound_cells_per_ml = col(M, 'pro_lower_bound_cells_per_ml', n);
     E.pro_lower_bound_filename = col(M, 'pro_lower_bound_filename', n, strings(n, 1));
 end
-grp = {"crypto", ["crypto_lowpe" "crypto_highpe"]; "euk_with_syn", "euk_with_syn"; "euk_pe_shift", "euk_pe_shift"; "redeuk_all", "euk"};
+grp = {"crypto", ["crypto_lowpe" "crypto_highpe"]; "euk_with_syn", "euk_with_syn"; "euk_pe_shift", "euk_pe_shift"; "euk_high_ssc", "euk_high_ssc"; "redeuk_all", "euk"};
 for g = 1:size(grp, 1)
     if ~ismember(grp{g, 1}, ex), continue, end
     for nm = grp{g, 2}

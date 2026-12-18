@@ -25,7 +25,7 @@ switch V.mode
     otherwise
         error('volume_file:mode', 'unknown volume mode "%s"', V.mode)
 end
-if ~strcmp(V.mode, 'preserved'), c = class12_volume(c, fcsdat, fcshdr, V); end
+c = class12_volume(c, fcsdat, fcshdr, V); %preserved: lab beads, current layout, no FSC shift
 end
 
 
