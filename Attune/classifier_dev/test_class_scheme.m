@@ -3,7 +3,7 @@ function ok = test_class_scheme(baselines)
 % Checks that class_scheme.m covers every code the classifiers return: the class,
 % syn_type and flag codes in classifier baselines (classifier_baseline; default the
 % newest live and preserved baselines in output/baseline), the class_rules columns
-% (codes 0-11), and that Syn types are given only to Syn-bearing classes.
+% (codes 0-12), and that Syn types are given only to Syn-bearing classes.
 % Prints each problem; ok is true when there is none.
 %
 % Classifier review step 5, 30 Nov 2026
@@ -17,8 +17,8 @@ if nargin < 1
 end
 ok = true;
 bad = @(msg) fprintf('  FAIL %s\n', msg);
-% class_rules: one column per code 0-11
-if ~isequal(CS.class.code', 0:11), bad('class codes are not 0-11 (class_rules columns are code + 1)'); ok = false; end
+% class_rules: one column per code 0-12
+if ~isequal(CS.class.code', 0:12), bad('class codes are not 0-12 (class_rules columns are code + 1)'); ok = false; end
 if numel(unique(CS.class.log_name)) ~= height(CS.class), bad('duplicate log names'); ok = false; end
 if size(CS.class.colour, 2) ~= 3 || any(isnan(CS.class.colour(:))), bad('class colours'); ok = false; end
 for f = string(baselines)

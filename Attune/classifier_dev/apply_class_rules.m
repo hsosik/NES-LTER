@@ -7,7 +7,7 @@ function [class, info] = apply_class_rules(class, info, F, sig, G, field)
 % G     - class_rules references (default info.rule_ref; the preserved wrapper passes a
 %         copy with its own routes marked)
 % field - info field for the counts (default 'rule_fail'): events unassigned per class,
-%         codes 0-11 (info.(field)(k + 1) for class k)
+%         codes 0-12 (info.(field)(k + 1) for class k)
 % info.trace.rule_fail marks every event unassigned here (by either call). Euk with Syn
 % below the Euk chl-size line join info.trace.euksyn_lowchl (flag 1), as in the main rule.
 %
@@ -23,7 +23,7 @@ M = class_rules(F, G, sig);
 c = double(class(:));
 ok = M(sub2ind(size(M), (1:n)', c + 1));
 fail = ~ok;
-info.(field) = accumarray(c(fail) + 1, 1, [12 1])';
+info.(field) = accumarray(c(fail) + 1, 1, [13 1])';
 if ~isfield(info, 'trace') || ~isfield(info.trace, 'rule_fail'), info.trace.rule_fail = false(n, 1); end
 info.trace.rule_fail = info.trace.rule_fail | fail;
 if any(fail & c == 5) && ~isempty(G.euk_line)

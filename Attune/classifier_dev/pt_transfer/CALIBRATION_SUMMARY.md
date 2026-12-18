@@ -270,7 +270,230 @@ spectral ratios, with leave-one-out (LOO) cross-validation.
 - **Verdict:** not worth adding with 12–13 cultures. More cultures per group, especially diatoms,
   would be needed before trying group-specific calibrations keyed on the classifier groups.
 
+## 8. FSC sizing for high side-scatter nano-Euks (class 12, Dec 2026)
+
+### The problem
+Some spring and autumn cruises have a separate cluster of no-PE Euks with the forward scatter
+(FSC) and chl of ~5 µm cells but 10–30× their side scatter. The side-scatter calibration
+(sections 3–4) puts them at 12–18 µm. That is where Attune's Euk spectrum on HRS2303 has a bump
+IFCB does not see: IFCB/Attune ≈ 2.7 at 7–8 µm and ≈ 0.2 at 15 µm. Calcite plates would give
+this signature, so they may be coccolithophores, but identity is not confirmed (IFCB images
+not checked).
+
+![HRS2303 example](../output/pt_transfer/hrs2303_cluster_example.png)
+
+**Where it is.** It is found by side-scatter excess, dS: merged SSC/GL1 size minus the 30th
+percentile size of the file's class-1 Euks in the same FSC × chl (BL3) cell (0.1 log cells).
+The cluster is a second mode at dS ≈ 1.1–1.8; ordinary Euks only make a tail reaching ~0.9.
+The cluster is not FSC-saturated: 0 of 3,571 cluster-core events on 60 HRS2303 files, with
+FSC-H at a median of 30% of full scale.
+
+A scan of 40 evenly spaced runs per cruise covered 37 cruises. Mode ratio = events at
+dS 1.1–2.1 over events at 0.7–1.0.
+
+| Mode ratio | Cruises |
+|---|---|
+| Clear | HRS2303 May 2023 (6.2), AR77 Oct 2023 (3.1), AR78 Oct 2023 (2.5), AR39B Oct 2019 (2.4), EN657 Oct 2020 (1.8), AR66B Apr 2022 (1.8), AR29 Apr 2018 (1.3) |
+| Weak, ~1 | AR61B Nov 2021, AR43 Mar 2020, AR70B Nov 2022 |
+| None, < 0.5 | Every Jun–Sep and mid-winter cruise |
+
+So it is a spring (Mar–May) and Oct–Nov feature.
+
+![cross-cruise](../output/pt_transfer/cocco_cross_cruise.png)
+
+**Interaction with the large-cell rescue** (assign_class_v2 `large_euk`, 2026-12-17a). On 12
+high-cluster HRS2303 files:
+- 1,533 cluster events are in Euk classes with the rescue on, against 254 with it off.
+- The rescue's "large Euks" reference (the file's largest 10% of no-PE Euks) is the cluster
+  itself there.
+- Elsewhere about half the cluster is unassigned. 14–50% sits below the chl:size detritus cut.
+
+### FSC-H calibration (July/Aug 2026 cultures)
+Script: `classifier_dev/pt_transfer/fsc_sizecal_2026.m`. It uses the same culture rows, bead
+normalization and mode method as the 14 Nov SSC-H fit:
+- one row per culture, T. weissflogii (pooled) kept, I. galbana/Isochrysis averaged;
+- Attune mode = KDE peak of log10 FSC-H divided by that day's 1 µm bead FSC-H;
+- Coulter mode per log diameter (`CCSummary_saved_14Nov2026`).
+
+Two choices differ from the SSC-H fit:
+- **Syn 8113 is left out.** Its FSC-H (median ~3,400 raw) is close to the ~2,400 raw that
+  non-scattering background events read on FSC-H (`scatter_study/PRO_HBAC_SCATTER_SUMMARY.md`:
+  FSC carries no Pro or bacteria signal). Field Syn are lower still: median ~1,800 raw on
+  HRS2303. Syn 7335 (36,500 raw) and Micromonas (17,600) are well above the noise.
+- **The fit is quadratic.** FSC flattens with size above ~4 µm: Isochrysis 4.6 µm and SE62
+  14.8 µm differ by only 0.3 log in FSC.
+
+**Result (11 cultures):**
+`log10 V = 1.0048 x² − 0.0785 x + 0.3864`, with x = log10(FSC-H / 1 µm bead).
+- rms 0.236 log V (0.079 log diameter). A line gives rms 0.317.
+- The vertex is at x = 0.04: hold V constant below it.
+- Valid only well above FSC noise (x above ~0.5). Never for Syn, Pro or bacteria.
+- Largest residuals: SE62 +0.38, Heterocapsa +0.29, Rhodomonas +0.29, Crypto −0.33, Isochrysis
+  −0.31, T. weissflogii −0.27.
+- The top of the range sits near the FSC ceiling: T. weissflogii FSC-H mode 935,000 of 1,048,575.
+
+![FSC calibration](../output/pt_transfer/fsc_cal_2026.png)
+
+**Before Aug 2019** use the 2019 culture FSC-H fit:
+`log10 V = 1.461·log10(FSC-H / 1 µm bead) + 0.4565`. It is in
+`\\sosiknas1\Lab_data\Attune\Size_calibration_March2019\Attune\FitResults_saved_FSC-H_01Apr2026.mat`
+(`size_calibration_fit_march2019_v2.m`, linear-bin modes, not refit). **Open problem:** on
+pre-2019 cruises the FSC route does not agree with side scatter for ordinary 4–8 µm Euks.
+- With the 2019 FSC-H fit, FSC reads them 1.43–1.88× larger than their side-scatter size
+  (panel B, blue squares). The 2026 FSC fit gives 1.2–1.75×.
+- The pre-2019 side-scatter calibration agrees with IFCB as well as the current one does, so
+  the offset is probably on the FSC side. Pre-2019 FSC references rest on the PT
+  performance-test transfer, and FSC sensitivity was low and noisy through Feb 2019
+  (section 2 and README).
+- The pre-2019 clusters come out at 7.9–8.9 µm by the 2019 FSC fit (AR29 8.8 µm, against
+  18.7 µm by side scatter). That is probably still ~1.5× too large.
+
+**Why the 2019 fit fails:**
+- The 2019 cultures fall on the same curve as pre-2019 field Euks in the mid range: Pavlova,
+  I. galbana, Dun, Crypto and Prymnesium.
+- But FSC levels off for the four large 2019 cultures, 12–19 µm (Htriq, H. akashiwo, Ambopo,
+  Pptp02, all at FSC 1.57–1.62). They pull any fit through them steeply upward, so the 2019
+  fit overestimates in the 4–8 µm range.
+- A quadratic on the 2019 cultures does not fix it (rms 0.42 log V, against 0.24 for 2026).
+  Ordinary Euks still read 1.1–2.0× too large.
+
+![2019 FSC calibration](../output/pt_transfer/fsc_cal_2019.png)
+
+**Chosen for pre-2019 (user, 17 Dec 2026): per-cruise anchor, flagged as less certain.**
+- Use the 2026 quadratic with FSC shifted by a per-cruise constant δ (log10 FSC):
+  x' = x + δ.
+- δ makes the median FSC-H volume of ordinary 4–8 µm class-1 Euks equal their median
+  side-scatter volume. Those Euks are taken with dS < 0.5 and x > 0.5.
+- On the 40-run scan:
+
+  | Cruise | δ |
+  |---|---|
+  | EN608 | −0.25 |
+  | AR28B | −0.25 |
+  | AR29 | −0.21 |
+  | EN617 | −0.30 |
+  | AR31A | −0.15 |
+  | EN627 | −0.03 |
+  | AR34B | −0.13 |
+
+  - Within a cruise the per-file δ varies by IQR 0.05–0.12, so one constant per cruise
+    holds.
+  - The shifts are about the size of the FSC reference changes the PT transfer found
+    (−0.11 to −0.22; README), which supports an FSC-reference offset as the cause.
+- **Cluster sizes after anchoring:** AR29 18.7 → 4.9 µm (unanchored 2026 fit 7.5, 2019 fit
+  8.8). Other pre-2019 cruises 3.1–4.9 µm, in line with the current-layout clusters
+  (3.8–5.0 µm).
+- **Not applied from Aug 2019 on.** There the same δ is small for Oct–May cruises (−0.10 to
+  +0.04) and reflects community differences, not a calibration offset. It runs −0.16 to −0.20
+  in summer.
+- **Flag:** pre-2019 class-12 volumes carry a size flag (higher uncertainty: an
+  FSC-to-side-scatter transfer, not a direct culture calibration).
+
+### Checks
+Panel A compares the HRS2303 cluster's size by method:
+
+| Method | Median ESD |
+|---|---|
+| Side scatter (current) | 13.8 µm |
+| Culture FSC-H calibration | 5.7 µm |
+| Inverse of the field FSC–size curve of ordinary Euks | 4.7 µm |
+| Pulse shape (area/height, FSC, BL3, GL4) | 5–7 µm |
+| IFCB 7 µm peak × 0.89 size factor | 6.2 µm |
+
+The inverse field curve and conditional lookups (median size at a given FSC) come out low:
+regression toward the many small cells.
+
+Panel B checks the calibration against side-scatter size, per cruise, on ordinary 4–8 µm Euks
+(not the cluster):
+- Oct–May cruises since Aug 2019 agree within 0.91–1.22× (median 1.07).
+- Jun–Sep cruises read 1.04–1.49× larger by FSC. Summer Euks have less side scatter per FSC.
+  The cluster has not been seen in summer.
+- Before Aug 2019 (2019 FSC-H fit): 1.43–1.88×. See the open problem above.
+
+Cluster sizes, side scatter → FSC-H calibration:
+
+| Cruise | Side scatter | FSC-H |
+|---|---|---|
+| HRS2303 | 14.9 µm | 5.5 µm |
+| AR77 | 11.3 µm | 5.0 µm |
+| AR66B | 14.6 µm | 5.8 µm |
+| AR39B | 14.5 µm | 4.2 µm |
+| EN657 | 13.6 µm | 4.6 µm |
+| AR78 | 11.3 µm | 4.3 µm |
+| AR29 | 18.7 µm | 4.9 µm (anchored; 2019 fit 8.8) |
+
+![sizing check](../output/pt_transfer/fsc_cal_class12_check.png)
+
+### Decisions (user, 17 Dec 2026)
+- **New class 12**, "high side-scatter nano-Euk, possible coccolithophore". It gets its own
+  table column (like 6 and 10), is not in the Euk columns, and includes the part below the
+  detritus cut.
+- **Size** class 12 from FSC-H with the 2026 quadratic: as is from Aug 2019 on, and with a
+  per-cruise FSC anchor before that, flagged as less certain. The 2019 FSC-H line was tried
+  and not used.
+- **Syn 8113 dropped** from the FSC fit (FSC noise).
+- The `large_euk` rescue must not take these events or use them as its reference.
+
+Rule (in `assign_class_v2.m` since v2 2026-12-17b, live runs only; `cfg.sig.class12`):
+- **Candidates:** class 0 or 1, no PE, FSC 0.8–1.75, neither FSC nor BL3 saturated,
+  chl:size above −0.3, chl at least 0.5 above its floor. Time bursts, late starts and start
+  transients are left out.
+- **dS:** each candidate's size minus the 30th-percentile size of the file's no-PE class-1
+  Euks in the same FSC × chl cell (0.2 log cells, then 0.1 where they hold 10 Euks).
+- **Gate (2-D gap):**
+  1. Find the blob's centre: median FSC and chl of candidates with dS > 0.85.
+  2. Histogram dS for candidates within ±0.15 FSC and ±0.35 chl of that centre (0.05 bins,
+     3-bin running sum).
+  3. The file passes when the lowest point between dS 0.5 and 1.1 is at most 0.3× the peak
+     above it, and at least 5 events lie above it.
+  - Building the histogram near the blob is what lets the weakly separated AR95 and EN727
+    blobs pass (excess ~1.0, with strays at lower FSC).
+- **Class 12:** candidates above that lowest point whose chl:size is no more than 0.5 above
+  the blob's median. This drops the chl-ceiling smear on EN727; the user called the blob
+  class 12 and the smear not.
+- **Order:** class 12 runs before `large_euk`, so the rescue neither takes these cells nor
+  uses them as its reference.
+- **Not used:** GL4 in place of saturated BL3. Filled events land at chl 3.0–3.5 (large
+  bright Euks), and the EN727 smear sits just under the ceiling, unsaturated.
+- **Gates tried first:**
+  - **Fixed windows** (≥ 10 at dS 1.1–2.2 and ≥ 1.5× those at 0.7–1.0). The blob counted
+    against itself when its dS sat at 0.8–1.3 (AR77 12 and 15–16 Oct).
+  - **1-D valley.** It missed most AR95 files.
+- **Whole cruises**, all regular files, with the prototype on the existing class files:
+
+| Cruise | Files passing | Class 12 /ml | Euk biovolume moved | Median FSC diameter |
+|---|---|---|---|---|
+| HRS2303 | 66% | 108 | 45% | 5.5 µm |
+| AR77 | 74% | 173 | 21% | 4.9 µm |
+| AR66B | 80% | 97 | 10% | 5.8 µm |
+| AR39B | 34% | 7.5 | 0.4% | 4.0 µm |
+| EN657 | 59% | 23 | 8% | 4.5 µm |
+| AR29 | 61% | 42 | 25% | ~5 µm (anchored) |
+| AR78 | 44% | 53 | 12% | 4.3 µm |
+| AE2426 | 49% | 42 | 4% | 5.8 µm |
+| AR104 | 11% | 5.9 | 0.8% | 4.9 µm |
+| AR95 | 62% | 56 | 10% | 5.9 µm |
+| EN727 (Jan) | 39% | 28 | 10% | 5.4 µm |
+| EN668 (Jul) | 6% | 2.4 | 0.6% | 5.2 µm |
+
+- **Agreement with the prototype:** on 12 test files the classifier's class 12 counts match
+  within ±6 events.
+- **Volumes** (`volume_file` `class12_volume`):
+  - FSC-H from the class file's bead reference, then the 2026 quadratic.
+  - Before Aug 2019, FSC is first shifted by `class12_fsc_anchor` (flag 1).
+  - Pre-2019 cruises with no anchor yet (SR1812, AR32, AL, RB1904, TN368, HB1907) get the
+    median anchor −0.21 (flag 2).
+  - AttuneTable columns: `Euk_high_SSC_count`, `_biovolume`, `_carbon` and
+    `Euk_high_SSC_size_flag`.
+- **FSC saturation:** class 12 raw FSC-H has a median of 0.30–0.40 of the file maximum and
+  never reaches it (9 files). FSC-H flattens with size there: ±0.1 log FSC is about ±21% in
+  diameter. FSC-H is kept rather than FSC-A, which is less stable across samples (flow-rate
+  disruptions; user call).
+
 **Not done yet:**
+- Class 12: no cruise reclassified yet. Anchors are still needed for SR1812, AR32, AL,
+  RB1904, TN368 and HB1907. IFCB has no small-coccolithophore class: small cells sit in
+  nanoplankton_mix, and the IFCB coccolithophore classes are mainly larger types.
 - Class-file volumes have not been regenerated for any cruise (rerun wrapper steps 5–6).
 - `compile_attune_histograms.m` still makes linear-bin modes.
 - SSC-A coefficients are not refit.

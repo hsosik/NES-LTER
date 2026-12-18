@@ -501,6 +501,7 @@ parfor (k = 1:n, M)
         o.class_meta.start_transient_frac = field_or(field_or(info, 'start_transient', struct()), 'frac_time', 0); % share of run time cut as a start-of-run transient (assign_class_v2 sig.start_transient); already inside time_burst_frac
         o.class_meta.start_transient_flag = field_or(field_or(info, 'start_transient', struct()), 'flag', 0); % 0 none, 1 cut, 2 start excess without decay (not cut: review)
         o.class_meta.syn_mix = field_or(info, 'syn_mix', struct()); % Syn typing: method (mixture/windows), kept types, positions, soft counts (classes 2/5/8 x types A-D, all events)
+        o.class_meta.class12 = field_or(info, 'class12', struct()); % high-SSC nano-Euk gate (assign_class_v2 class 12): pass, counts, valley, blob centre
         if pres
             o.time_gate = time_gate(fcsdat, fcshdr, tgf);
             o.notes(6) = "time_gate: events in the last " + 100*tgf + "% of acquisition time; " + ...

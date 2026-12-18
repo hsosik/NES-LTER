@@ -77,6 +77,8 @@ for ii = 1:numel(newclass)
     r.NewCarbon(ii) = nansum(carbon(ind));
 end
 r.SynPart_count = sum(cls == 8);
+r.Euk_high_SSC_size_flag = NaN; % class 12 volume method (volume_file class12_volume): 0 FSC-H as is, 1 pre-2019 anchored, 2 default anchor
+if any(cls == 12) && isfield(o, 'class12_volume') && isfield(o.class12_volume, 'flag'), r.Euk_high_SSC_size_flag = o.class12_volume.flag; end
 r.Unassigned_count = sum(cls == 0);
 
 % class_meta, syn_type, flag (NaN for class files without them: older classifiers)

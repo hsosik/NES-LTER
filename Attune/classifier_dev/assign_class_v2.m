@@ -2481,6 +2481,35 @@ if split_on && isfield(sig.split, 'pe_pool_euk_unas') && sig.split.pe_pool_euk_u
     pq = class == 1 & has_pe & info.trace.pool(:);
     class(pq) = 0; info.n_pe_pool_euk_unas = sum(pq);
 end
+% high side-scatter nano-Euks, possible coccolithophores (class 12, sig.class12, live; user calls
+% 17 Dec 2026): small no-PE cells with Euk FSC and chl (~4-6 um) but 10-30x their side
+% scatter (HRS2303, AR77, AR66B, AR78, AR95, EN727 ...; IFCB nanoplankton_mix 5-8 um). Before
+% large_euk, which would otherwise take them (SSC sizes 12-19 um) and use them as its
+% reference. dS: each candidate's SSC/GL1 size above the class12.ref_prc percentile size of
+% the file's no-PE Euks in its FSC x chl cell (cells class12.cell log10, coarse first). Gate
+% (2-D gap): centre of the events with dS above dS_seed in FSC and chl; dS histogram of the
+% candidates within class12.box of it; its lowest point between class12.valley must be at most
+% max_valley_ratio of the peak above it, with at least min_n events above (strays at other
+% FSC/chl, e.g. AR95 22Oct2025, drop out of the test). Class 12: candidates above the valley
+% whose chl:size is no more than chlsize_cap above the blob's (keeps the EN727 Jan 2025 blob,
+% drops the near-ceiling chl smear above it). Classes 0 and 1, the part below the detritus cut
+% included; BL3- or FSC-saturated events are left out (chl or FSC clipped). Size: FSC-H culture
+% calibration (volume_file), not SSC
+info.class12 = struct('pass', false, 'n', 0, 'n_from_euk', 0, 'n_below_detritus', 0, 'n_cand', 0, 'valley', NaN, 'valley_ratio', NaN, 'peak', NaN, 'n_above', 0, 'FSC', NaN, 'BL3', NaN, 'chlsize', NaN);
+if isfield(sig, 'class12') && sig.class12.on
+    C12 = sig.class12; satB12 = satch('BL3'); satF12 = satch('FSC');
+    ok12 = ~has_pe & ~satB12 & ~info.trace.time_burst & ~info.trace.late_start & ~info.trace.start_transient & isfinite(F.FSC) & isfinite(F.size);
+    ref12 = class == 1 & ok12;
+    if sum(ref12) >= C12.min_ref
+        cand12 = ismember(class, [0 1]) & ok12 & ~satF12 & F.FSC > C12.fsc(1) & F.FSC < C12.fsc(2) & ...
+            F.BL3 - F.size > C12.min_chlsize & F.BL3 > finfo.floor.BL3 + C12.chl_above_floor;
+        dS12 = c12_excess(F.FSC, F.size, F.BL3, ref12, cand12, C12);
+        [sel12, g12] = c12_gate(F.FSC, F.size, F.BL3, dS12, cand12, C12);
+        info.class12 = g12; info.class12.n_cand = sum(cand12);
+        info.class12.n_from_euk = sum(sel12 & class == 1); info.class12.n_below_detritus = sum(sel12 & F.BL3 - F.size <= sig.detritus_max_chlSSC);
+        class(sel12) = 12; info.trace.class12_dS = dS12;
+    end
+end
 % large pigmented cells (sig.large_euk, live; user calls 16-17 Dec 2026): the Euk chl tests
 % (Euk chl:size cut, Euk-with-Syn low-chl test against the straight Euk chl-size line, PE in the
 % no-PE pool) are set by the many small Euks, but chl of large Euks levels off with size and
@@ -2615,6 +2644,45 @@ function G = subset_ref(G, m)
 f = {'valid' 'has_chl' 'has_pe' 'pile_ev' 'at_edge' 'gl3ok' 'below_trend' 'synpart_ok' 'euk_prolike' 'euk_below_gap' ...
     'pe_euk' 'crypto_spec' 'pe_syn_rej' 'okB' 'dBc' 'pro_wide_pulse' 'pe_est' 'satG2' 'pe_big'};
 for k = 1:numel(f), G.(f{k}) = G.(f{k})(m); end
+end
+
+function dS = c12_excess(fsc, sz, chl, ref, cand, C)
+% class 12: size above the C.ref_prc percentile size of the reference events in the same
+% FSC x chl cell; coarse cells (C.cell(1)) first, then fine cells (C.cell(2)) where they hold at
+% least C.cell_min_n reference events
+dS = nan(size(sz));
+for cs = C.cell
+    key = floor(fsc / cs) * 1e4 + floor(chl / cs);
+    [u, ~, j] = unique(key(ref)); nr = accumarray(j, 1); q = accumarray(j, sz(ref), [], @(v) prctile(v, C.ref_prc));
+    [tf, loc] = ismember(key, u); ok = cand & tf; ok(ok) = nr(loc(ok)) >= C.cell_min_n;
+    dS(ok) = sz(ok) - q(loc(ok));
+end
+end
+
+function [sel, g] = c12_gate(fsc, sz, chl, dS, cand, C)
+% class 12 2-D gap gate (see the class 12 block): returns the class-12 events and the
+% numbers for info.class12
+sel = false(size(dS));
+g = struct('pass', false, 'n', 0, 'valley', NaN, 'valley_ratio', NaN, 'peak', NaN, 'n_above', 0, 'FSC', NaN, 'BL3', NaN, 'chlsize', NaN);
+e = cand & isfinite(dS);
+seed = e & dS > C.dS_seed & dS < C.dS_max;
+if sum(seed) < C.min_n, return, end
+fc = median(fsc(seed)); bc = median(chl(seed)); g.FSC = fc; g.BL3 = bc;
+loc = e & abs(fsc - fc) <= C.box(1) & abs(chl - bc) <= C.box(2);
+ed = C.hist_from:C.bin:C.dS_max; c = ed(1:end-1) + C.bin / 2;
+h = movsum(histcounts(dS(loc), ed), 3);
+iv = find(c >= C.valley(1) & c <= C.valley(2)); [hv, k] = min(h(iv)); kv = iv(k);
+while kv < iv(end) && h(kv + 1) == hv, kv = kv + 1; end %flat minimum: its upper end
+v = c(kv); ip = find(c > v & c <= C.peak_max); g.valley = v;
+if isempty(ip), return, end
+[hp, j] = max(h(ip)); g.peak = c(ip(j)); g.valley_ratio = hv / max(hp, 1);
+a = e & dS > v & dS < C.dS_max; g.n_above = sum(a);
+if g.n_above < C.min_n || hp < C.min_peak || g.valley_ratio > C.max_valley_ratio, return, end
+cs = chl - sz; core = a & abs(fsc - fc) <= C.box(1); if sum(core) < C.min_n, core = a; end
+g.chlsize = median(cs(core));
+sel = a & cs <= g.chlsize + C.chlsize_cap;
+if sum(sel) < C.min_n, sel(:) = false; return, end
+g.pass = true; g.n = sum(sel);
 end
 
 function s = sat_col(fcsdat, j, frac)

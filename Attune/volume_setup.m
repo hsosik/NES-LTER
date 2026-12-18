@@ -27,10 +27,12 @@ if isfield(p, 'sample') && p.sample == "preserved"
     return
 end
 beadstat = load_beadstat(p.outpath); % from process_beads_PT_adjust_3
+cruise_ = ''; if isfield(p, 'cruise'), cruise_ = p.cruise; end
 if ~strcmp(V.OD2setting, 'GL1')
     % cruises before Aug 2019: one scatter channel (SSC 488/10; GL1-H is PE
     % fluorescence in that layout, not side scatter), so no merge
     V.mode = '488_2019';
+    [V.fsc_anchor, V.fsc_anchor_flag, V.fsc_anchor_note] = class12_fsc_anchor(cruise_, first_time); % class 12 volumes from FSC-H, shifted per cruise
     V.beadstat = beadstat;
     V.decomp = strcmp(V.OD2setting, 'None');
     V.cruise_note = "";
@@ -40,6 +42,7 @@ if ~strcmp(V.OD2setting, 'GL1')
     return
 end
 V.mode = 'merge';
+[V.fsc_anchor, V.fsc_anchor_flag, V.fsc_anchor_note] = class12_fsc_anchor(cruise_, datetime(2019, 8, 19)); % class 12 volumes from FSC-H (Aug 2019 layout: no shift)
 %1 micron bead peaks (KDE mode) for SSC and GL1, QC'd runs starting on cruise day and later
 ind = beadstat.QC1 & beadstat.time > dateshift(first_time, 'start', 'day');
 B1 = beadstat.peak1(ind, :);
