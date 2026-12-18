@@ -71,7 +71,7 @@ if opt.Refresh
         end
         if ~isempty(S)
             S = S(~([S.cruise] == r.cruise & [S.sample] == r.sample));
-            S = [S(:); r];
+            S = [same_fields(S(:), r); same_fields(r, S)]; % cached rows may predate a field
         else
             S = r;
         end
@@ -152,4 +152,15 @@ end
 
 function v = iif(c, a, b)
 if c, v = a; else, v = b; end
+end
+
+
+function A = same_fields(A, B)
+% A with B's fields added (empty) where A lacks them, in B's field order where
+% they share fields, so status records made by older code concatenate with new ones
+if isempty(A), return, end
+for f = setdiff(fieldnames(B), fieldnames(A))'
+    [A.(f{1})] = deal([]);
+end
+A = orderfields(A, union(fieldnames(A), fieldnames(B)));
 end

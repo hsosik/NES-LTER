@@ -83,6 +83,7 @@ dl.kv dd { margin: 0; word-break: break-word; }
 .empty { padding: 40px; text-align: center; color: var(--mut); }
 .badge.run { color: var(--partial); border-color: var(--partial); margin-left: 4px; }
 .badge.q { color: var(--mut); margin-left: 4px; }
+.badge.fb { color: var(--stale); border-color: var(--stale); margin-left: 4px; }
 .grid td.ck, .grid th.ck { width: 22px; padding-right: 0; }
 .runform { border-top: 1px solid var(--line); margin-top: 14px; }
 .runform .stepset { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0 8px; }
@@ -170,6 +171,7 @@ const P = s => String(s ?? '').replace(/\\\\sosiknas\d*\\Lab_data\\/gi, DRV + ':
 const esc = s => P(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const key = c => c.cruise + '|' + c.sample;
 const fmtd = s => s ? s.replace('T', ' ').slice(0, 16) : '';
+const fmtDays = d => { const x = Number(d) || 0; return x < 1 ? Math.round(x * 24) + ' h' : (Math.round(x * 10) / 10) + ' days'; };
 const state = (c, s) => (c.steps.find(x => x.step === s) || {}).state || 'missing';
 const MAT = () => comp && D && D.mode === 'matlab';
 const refreshing = () => /^refreshing/.test((D && D.busy) || '');
@@ -210,7 +212,8 @@ function draw() {
   for (const c of rows) {
     const k = key(c);
     const jb = jobsFor(c), running = jb.some(j => j.state !== 'queued');
-    const badge = jb.length ? `<span class="badge ${running ? 'run' : 'q'}" title="${esc(jb.map(j => j.state + ': ' + j.steps.join(' ')).join('\n'))}">${running ? 'running' : 'queued'}</span>` : '';
+    const badge = (jb.length ? `<span class="badge ${running ? 'run' : 'q'}" title="${esc(jb.map(j => j.state + ': ' + j.steps.join(' ')).join('\n'))}">${running ? 'running' : 'queued'}</span>` : '') +
+      ((c.bead_fallback || {}).n > 0 ? `<span class="badge fb" title="${esc(c.bead_fallback.n + (c.bead_fallback.n > 1 ? ' files' : ' file') + ' normalized with lab beads from another day, up to ' + fmtDays(c.bead_fallback.max_days) + ' away')}">bead fallback</span>` : '');
     h += `<tr class="row${c.sample === 'preserved' ? ' pres' : ''}${k === sel ? ' sel' : ''}" data-k="${esc(k)}">` + (ck ? `<td class="ck"><input type="checkbox" data-ck="${esc(k)}" ${checked.has(k) ? 'checked' : ''}></td>` : '') + `<td class="cr">${esc(c.cruise)}${badge}</td><td class="mut">${esc(c.sample)}</td>`;
     for (const s of STEPS) {
       const x = c.steps.find(y => y.step === s) || { state: 'missing', reason: '' };
@@ -271,6 +274,12 @@ function detail() {
   h += `<dt>archive</dt><dd>${c.archive.length ? esc(c.archive.join(', ')) : 'none'}</dd></dl>`;
   const br = c.bead_review || {};
   if (br.message) h += `<h3>Bead review</h3><div class="sub">${esc(br.message)}</div>`;
+  const bf = c.bead_fallback || {};
+  if (bf.n > 0) {
+    const fl = Array.isArray(bf.files) ? bf.files : (bf.files ? [bf.files] : []);
+    h += `<h3>Bead fallback</h3><div class="sub">${bf.n} file${bf.n > 1 ? 's' : ''} normalized with lab beads from another day (up to ${fmtDays(bf.max_days)} away): no usable same-day lab bead run for some or all channels.</div>` +
+      `<details class="sub"><summary>files</summary>${fl.map(esc).join('<br>')}</details>`;
+  }
   $('dinfo').innerHTML = h;
 }
 

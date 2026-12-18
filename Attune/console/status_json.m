@@ -35,9 +35,11 @@ for i = 1:numel(S)
     end
     br = s.bead_review;
     if isstruct(br) && isfield(br, 'saved'), br.saved = dstr(br.saved); end
+    bf = struct('n', 0, 'max_days', 0, 'files', {{}}); % preserved: lab beads from another day
+    if isfield(s, 'bead_fallback') && isstruct(s.bead_fallback) && ~isempty(s.bead_fallback), bf = s.bead_fallback; end
     C{i} = struct('cruise', s.cruise, 'sample', s.sample, 'outpath', s.outpath, 'checked', dstr(s.checked), ...
         'needs_work', s.needs_work, 'archive', {cellstr(s.archive)}, 'links', s.links, 'counts', s.counts, ...
-        'bead_review', br, 'steps', st);
+        'bead_review', br, 'bead_fallback', bf, 'steps', st);
 end
 J.cruises = C;
 txt = jsonencode(J);

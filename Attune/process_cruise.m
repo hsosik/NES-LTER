@@ -401,6 +401,7 @@ n = height(Fi);
 fprintf('classify: %d files\n', n)
 if n == 0, return, end
 ctag = strings(n, 1); % classifier_version tag per file
+bfall = nan(n, 1); % preserved: days to the furthest lab bead run used (0: same day; class_log, console note)
 
 [bs, bmeta] = load_beadstat(p.outpath); % skips runs marked exclude in the bead review
 bexcl = bmeta.excluded;
@@ -553,6 +554,7 @@ parfor (k = 1:n, M)
             end
         end
         nev(k) = numel(cls); ncomp(k) = field_or(info, 'ncomp', NaN);
+        if pres, bfall(k) = bead_fallback_days(ref); end
         counts(k, :) = [sum(cls(:) == ccodes, 1) sum(o.flag > 0) sum(o.flag == 7)];
     catch ME
         err(k) = string(ME.identifier) + ": " + string(ME.message);
@@ -566,6 +568,7 @@ L = [table(string(Fi.fcslist), t, pro, nev, ncomp, 'VariableNames', {'file' 'tim
     table(err, 'VariableNames', {'error'})];
 if pres, L.runtype = string(rt); end
 L.version = repmat(string(version), n, 1); L.classifier_tag = ctag; L.classified = repmat(datetime('now'), n, 1);
+if pres, L.bead_fallback_days = bfall; end % lab beads from another day (cruise console note)
 L.classified(err ~= "") = NaT;
 % a run on some files (Files, NewOnly) keeps the log rows of the other files
 lf = [p.outpath 'class_log.mat'];
@@ -673,6 +676,19 @@ for ch = {'SSC' 'BL3'}
     end
 end
 f = mean(near);
+end
+
+
+function d = bead_fallback_days(ref)
+% preserved bead reference: days to the furthest lab bead run used (0 when every
+% channel came from same-day runs; discrete_bead_reference ref.fallback per channel,
+% or ref.fallback_days for a whole-day fallback)
+d = 0;
+if isfield(ref, 'fallback') && isstruct(ref.fallback)
+    v = struct2cell(ref.fallback); v = [v{:}];
+    if ~isempty(v), d = max(d, max(v)); end
+end
+if isfield(ref, 'fallback_days'), d = max(d, ref.fallback_days); end
 end
 
 

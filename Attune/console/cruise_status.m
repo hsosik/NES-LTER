@@ -27,6 +27,8 @@ function S = cruise_status(cruise, opt)
 %
 % S.cruise, S.sample, S.outpath, S.exists, S.checked, S.needs_work, S.archive,
 % S.links (output folder, review pages), S.counts, S.bead_review (bead_review_status),
+% S.bead_fallback (preserved: n files normalized with lab beads from another day,
+% max_days, files 'name (d days)'; from class_log bead_fallback_days),
 % S.last_steps (latest process_state record per step)
 %
 % Nov 2026, cruise console (phase 1: status)
@@ -51,7 +53,8 @@ op = fullfile(base, 'bead_calibrated');
 if opt.OutPath ~= "", op = char(opt.OutPath); end
 S = struct('cruise', string(s.cruise), 'sample', opt.Sample, 'outpath', string(op), 'exists', isfolder(op), ...
     'checked', datetime('now'), 'needs_work', false, 'archive', strings(0, 1), 'links', struct(), ...
-    'counts', struct(), 'bead_review', struct(), 'last_steps', struct(), 'steps', []);
+    'counts', struct(), 'bead_review', struct(), 'bead_fallback', struct('n', 0, 'max_days', 0, 'files', {{}}), ...
+    'last_steps', struct(), 'steps', []);
 S.links = struct('outpath', string(op), 'bead_review', string(fullfile(op, 'bead_review', 'index.html')), ...
     'class_review', string(fullfile(op, 'review', 'index.html')), 'hbac_review', string(fullfile(op, 'review', 'hbac', 'index.html')));
 a = dir(fullfile(base, 'bead_calibrated_archive_*'));
@@ -204,6 +207,18 @@ if isfile(lf)
         if n, stl{end+1} = sprintf('%d files classified before a bead review decision changed', n); end
     end
     if ~isempty(stl), state = 'stale'; R = [stl R]; end
+    % preserved: files normalized with lab beads from another day (class_log
+    % bead_fallback_days; discrete_bead_reference fallback)
+    if ismember('bead_fallback_days', L.Properties.VariableNames)
+        fb = double(L.bead_fallback_days); fb(isnan(fb)) = 0;
+        use = good & fb > 0;
+        if any(use)
+            [~, io] = sort(fb(use), 'descend');
+            fn = string(L.file(use)); fd = fb(use);
+            S.bead_fallback = struct('n', sum(use), 'max_days', max(fd), ...
+                'files', {cellstr(compose('%s (%.1f d)', fn(io), fd(io)))});
+        end
+    end
     st(k) = set1(st(k), state, iif(isempty(R), sprintf('%d files', cnt.n_classified), strjoin(R, '; ')));
     st(k).detail = sprintf('%d of %d sample files classified, %d failed', cnt.n_classified, numel(smp), cnt.n_failed);
 elseif ~isempty(cdir)
