@@ -16,7 +16,11 @@ Codes, names, colours, table columns and scoring groups are in `class_scheme.m` 
 
 All channels are put on a bead-relative log10 scale (`attune_features`; same-day lab beads for preserved runs).
 - **size:** SSC, switching to scatter through the OD2 filter (GL1) for large particles.
-- **chl:** BL3. **PE:** GL2 (GL1-H before Aug 2019; channel map from `attune_config`).
+- **chl:** BL3, merged with GL4 where BL3 saturates (`chl_fill`, 18 Dec 2026). **PE:** GL2 (GL1-H before Aug 2019; channel map from `attune_config`).
+  - **Why:** BL3-H saturates in Pro-setting runs (AR95 BL3 at 400 V, ceiling 2.27 log) and in AR104 regular runs (410 V, from ~6 µm): 0.6–1.2% of the events, mostly large Euks. With chl capped, every rule reading chl, PE:chl or chl:size saw them wrong.
+  - **How:** right after the features, BL3 is fitted on GL4 (680/40, green laser) by a robust reduced-major-axis line through the file's no-PE events with neither channel saturated (at least `min_n` 50, r ≥ `min_r` 0.7; every surveyed file: BL3 = 0.4–0.6 + 0.91–0.97·GL4, r ≥ 0.94). Saturated events take the line's value, never below the capped BL3. Every rule then uses this merged chl; `BL3_raw` keeps the measured value.
+  - **No-PE events only:** GL2 − GL4 below `max_GL2GL4` (−2), with GL2 unsaturated. PE cells (Syn, cryptos, clumps) lie on their own branch: green light excites PE, which passes energy to chl, so GL4 reads ~0.8 log high for their chl. Euks sit at GL2 − GL4 of −4 to −2, PE cells above −2. Saturated PE cells, and events with BL3 and GL4 both saturated, keep the capped BL3.
+  - **Classes 4 and 5 stay at the BL3 ceiling:** saturated high-PE cryptos (class 4) and Euks with Syn (class 5) are PE cells, so they get no GL4 chl and sit at the ceiling in chl views (review panel 1; AR95 Pro runs 2.27 log, e.g. 358 of 648 saturated events in 19Oct2025 AltPro(21) Pro(5)). Their class does not depend on chl above the ceiling (crypto and Euk-with-Syn rules work on PE and the PE spectrum), so counts are unaffected; their chl value is a lower bound. Filling them would need a separate BL3-on-GL4 line for the PE branch (not done).
 - **chl:size** = BL3 − size; **PE:chl** = GL2 − BL3.
 - **PE spectrum:** GL2:GL3, and BL2:GL3 (blue- vs green-excited PE), which stays on scale where GL2 saturates. Spectral tests use BL2:GL3 relative to the file's Syn wherever BL2 and GL3 are usable.
 - **Trigger edges:** where events pile up just above each trigger, per file.
@@ -80,7 +84,7 @@ Events with no class. Some carry a flag (below).
   - chl no more than `chl_below` (0.4 log10) below the median chl of those large Euks, and chl:size above the detritus cut;
   - no Syn-like PE:chl, except events more than `synpe_size_above_syn` (2.5) above Syn size with PE:chl at least `synpe_PEchl_below_syn` (0.2) below Syn and no crypto spectrum: large cells carrying many Syn, class 5 (not Syn clumps).
 
-  Where BL3 saturates, chl is taken from GL4 (680/40, green laser): BL3 on GL4 by a robust reduced-major-axis line through the file's unsaturated Euks (when r ≥ `gl4_min_r`, 0.7), never below the capped BL3. Events with BL3 and GL4 both saturated pass (`sat_ok`).
+  Chl is the merged chl (see Features). Saturated events without GL4 chl (BL3 and GL4 both saturated, PE cells) pass (`sat_ok`).
 
   Class: 4 where the PE-euk test found PE with a crypto spectrum; 5 where it found PE without one and PE:chl is more than `pe_above` (1.0) above the large Euks'; otherwise 1.
 

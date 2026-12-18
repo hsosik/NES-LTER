@@ -146,9 +146,6 @@ if use_gl1
     F.size(hi) = F.GL1(hi);
     F.size(mid) = log10((10.^F.SSC(mid) + 10.^F.GL1(mid)) / 2);
 end
-F.PEchl = F.GL2 - F.BL3;
-F.GL2GL3 = F.GL2 - F.GL3;
-F.chlSSC = F.BL3 - F.size;
 sig = cfg.sig;
 % trigger edges in bead-relative units; events pile up just above them
 edge = struct();
@@ -166,6 +163,35 @@ info.floor = finfo.floor;
 % detected (OR_GL2 triggering picks up dim Syn by PE alone)
 chl_min = sig.chl_min;
 if isfield(edge, 'BL3'), chl_min = max(chl_min, edge.BL3 + sig.trigger_margin); end
+% merged chl (sig.chl_fill, 18 Dec 2026; user call): where BL3-H saturates (Pro-setting runs:
+% BL3 at 400 V on AR95, ceiling 2.27; AR104 regular runs at 410 V from ~6 um; 0.6-1.2% of the
+% events), chl comes from GL4 (680/40 under the green laser), so every rule (PE:chl, chl:size,
+% the mixture, the Euk lines and cuts, class 12, large_euk) sees one chl. BL3 on GL4 by a robust
+% reduced-major-axis line through this file's no-PE events with neither channel saturated
+% (gl4_chl; at least chl_fill.min_n, correlation at least chl_fill.min_r; AR95/AR104/AR92/EN727/
+% HRS2303: BL3 = 0.4-0.6 + 0.91-0.97 GL4, r >= 0.94 in every file), never below the capped BL3.
+% No-PE only: PE cells sit on their own branch, GL4 raised by PE passing green-laser energy to
+% chl (~0.8 log below the no-PE line in BL3), so the fill would overstate their chl. Branch by
+% GL2 - GL4: no-PE Euks -4 to -2, Syn, cryptos and clumps above -2 (chl_fill.max_GL2GL4), every
+% cruise surveyed (bead-relative units); GL2-saturated events are left out (their GL2 - GL4
+% slides down toward the Euks as GL4 brightens). Events with both BL3 and GL4 saturated, and
+% saturated PE cells, keep the capped BL3. F.BL3_raw keeps the measured value
+F.BL3_raw = F.BL3;
+info.chl_fill = struct('n', 0, 'n_sat', 0, 'fit', [NaN NaN NaN], 'ceil', NaN);
+chl_filled = false(n, 1);
+if isfield(sig, 'chl_fill') && sig.chl_fill.on && isfield(finfo.col, 'GL4') && finfo.col.GL4 > 0 && finfo.col.BL3 > 0
+    CF = sig.chl_fill;
+    satB0 = sat_col(fcsdat, finfo.col.BL3, sig.sat_frac);
+    nopeb = F.GL2 - F.GL4 < CF.max_GL2GL4 & ~sat_col(fcsdat, finfo.col.GL2, sig.sat_frac) & ~pdrop;
+    [F.BL3, info.chl_fill.fit, chl_filled] = gl4_chl(F, nopeb, satB0, sat_col(fcsdat, finfo.col.GL4, sig.sat_frac), ...
+        finfo.floor.GL4, chl_min, CF.min_n, CF.min_r, nopeb);
+    info.chl_fill.n = sum(chl_filled); info.chl_fill.n_sat = sum(satB0);
+    if any(satB0), info.chl_fill.ceil = min(F.BL3_raw(satB0)); end
+end
+info.trace.chl_filled = chl_filled;
+F.PEchl = F.GL2 - F.BL3;
+F.GL2GL3 = F.GL2 - F.GL3;
+F.chlSSC = F.BL3 - F.size;
 % PE:chl cut per file from the Euk autofluorescence mode (euk_af_cut; live files,
 % sig.euk_af_in_v2, Dec 2026; preserved runs set sig.pe_min_PEchl before calling v2)
 info.euk_af = struct('mode', NaN, 'n', 0, 'size_restricted', false);
@@ -2494,17 +2520,14 @@ end
 % whose chl:size is no more than chlsize_cap above the blob's (keeps the EN727 Jan 2025 blob,
 % drops the near-ceiling chl smear above it). Classes 0 and 1, the part below the detritus cut
 % included; FSC-saturated events are left out. Where BL3 saturates (Pro-setting runs, ceiling
-% ~2.27 log on AR95, through the middle of the blob), chl comes from GL4 as in large_euk
-% (class12.gl4; user call 18 Dec 2026); events with BL3 and GL4 both saturated are left out.
+% ~2.27 log on AR95, through the middle of the blob), chl is the merged chl from GL4
+% (sig.chl_fill; user call 18 Dec 2026); saturated events without GL4 chl are left out.
 % Their FSC x chl reference cell is looked up at chl no higher than the unsaturated Euks reach.
 % Size: FSC-H culture calibration (volume_file), not SSC
-info.class12 = struct('pass', false, 'n', 0, 'n_from_euk', 0, 'n_below_detritus', 0, 'n_cand', 0, 'valley', NaN, 'valley_ratio', NaN, 'peak', NaN, 'n_above', 0, 'FSC', NaN, 'BL3', NaN, 'chlsize', NaN, 'n_gl4', 0, 'gl4_fit', [NaN NaN NaN]);
+info.class12 = struct('pass', false, 'n', 0, 'n_from_euk', 0, 'n_below_detritus', 0, 'n_cand', 0, 'valley', NaN, 'valley_ratio', NaN, 'peak', NaN, 'n_above', 0, 'FSC', NaN, 'BL3', NaN, 'chlsize', NaN, 'n_gl4', 0);
 if isfield(sig, 'class12') && sig.class12.on
     C12 = sig.class12; satB12 = satch('BL3'); satF12 = satch('FSC');
-    chl12 = F.BL3; fill12 = false(size(chl12)); fit12 = [NaN NaN NaN];
-    if isfield(C12, 'gl4') && C12.gl4 && isfield(finfo.col, 'GL4') && finfo.col.GL4 > 0
-        [chl12, fit12, fill12] = gl4_chl(F, class == 1, satB12, satch('GL4'), finfo.floor.GL4, chl_min, C12.min_ref, C12.gl4_min_r);
-    end
+    chl12 = F.BL3; fill12 = chl_filled;
     ok12 = ~has_pe & (~satB12 | fill12) & ~info.trace.time_burst & ~info.trace.late_start & ~info.trace.start_transient & isfinite(F.FSC) & isfinite(F.size);
     ref12 = class == 1 & ok12 & ~satB12;
     if sum(ref12) >= C12.min_ref
@@ -2513,7 +2536,13 @@ if isfield(sig, 'class12') && sig.class12.on
         key12 = chl12; key12(fill12) = min(chl12(fill12), max(F.BL3(ref12))); %reference cell at chl the unsaturated Euks reach
         dS12 = c12_excess(F.FSC, F.size, key12, ref12, cand12, C12);
         [sel12, g12] = c12_gate(F.FSC, F.size, chl12, dS12, cand12, C12);
-        info.class12 = g12; info.class12.n_cand = sum(cand12); info.class12.n_gl4 = sum(sel12 & fill12); info.class12.gl4_fit = fit12;
+        % paired-run prior (class12.prior, set by the caller from a nearby run that passed; e.g. the
+        % Euk run next to a Pro run of an alternating sequence, which analyzes ~2.7x the volume):
+        % where this file's own gate fails, its valley and blob chl:size are used instead
+        if ~g12.pass && isfield(C12, 'prior') && ~isempty(C12.prior) && C12.prior.pass
+            [sel12, g12] = c12_apply_prior(F.FSC, F.size, chl12, dS12, cand12, C12, g12);
+        end
+        info.class12 = g12; info.class12.n_cand = sum(cand12); info.class12.n_gl4 = sum(sel12 & fill12);
         info.class12.n_from_euk = sum(sel12 & class == 1); info.class12.n_below_detritus = sum(sel12 & chl12 - F.size <= sig.detritus_max_chlSSC);
         class(sel12) = 12; info.trace.class12_dS = dS12;
     end
@@ -2527,10 +2556,8 @@ end
 % large_euk.ref_prc percentile of the Euks without PE, and above large_euk.min_size: ~10 um
 % from Aug 2019, ~14 um before) are Euk-group cells when their chl is no more than
 % large_euk.chl_below below those large Euks' median chl and their chl:size is above the
-% detritus cut. Where BL3 saturates, chl comes from GL4 (680/40, green laser): BL3 on GL4 by a
-% robust reduced-major-axis line through the file's unsaturated Euks (large_euk.gl4, when the
-% correlation is at least gl4_min_r); never below the capped BL3. Events with BL3 and GL4 both
-% saturated pass (large_euk.sat_ok). Left out: time bursts, late starts, start transients, the
+% detritus cut. Chl is the merged chl (GL4 where BL3 saturates, sig.chl_fill). Saturated events
+% without GL4 chl (BL3 and GL4 both saturated, PE cells) pass (large_euk.sat_ok). Left out: time bursts, late starts, start transients, the
 % trigger pile and Syn-like PE:chl (Syn, clumps, Syn on particles), except events far larger
 % than any clump (synpe_size_above_syn above the Syn) with PE:chl at least
 % synpe_PEchl_below_syn below the Syn's and no crypto spectrum: large cells carrying many Syn,
@@ -2539,18 +2566,13 @@ end
 % large_euk.pe_above above the large Euks'; else Euk (1). After the final rule check, as the
 % green-loss Syn. Held-out live files (255): Euk group 15-20 um 0.42 -> ~0.88 x old classes
 % (Euk runs), 0.18 -> ~0.76 (Pro runs); 97% of rescued old-class Euks kept at chl_below 0.4
-info.large_euk = struct('n', 0, 'ref_size', NaN, 'ref_BL3', NaN, 'n_sat', 0, 'n_gl4', 0, 'n_bothsat', 0, 'n_synpe', 0, 'gl4_fit', [NaN NaN NaN]);
+info.large_euk = struct('n', 0, 'ref_size', NaN, 'ref_BL3', NaN, 'n_sat', 0, 'n_gl4', 0, 'n_bothsat', 0, 'n_synpe', 0);
 if isfield(sig, 'large_euk') && sig.large_euk.on
     LE = sig.large_euk; er = class == 1 & ~has_pe;
     if sum(er) >= LE.min_n
-        % chl for saturated BL3 from GL4 (680/40 under the green laser; large_euk.gl4): BL3 on GL4
-        % by a robust reduced-major-axis line through this file's unsaturated Euks; never below the
-        % capped BL3. Events with both saturated keep the capped value (a lower bound)
-        satB = satch('BL3'); chl = F.BL3; bothsat = satB;
-        if isfield(LE, 'gl4') && LE.gl4 && isfield(finfo.col, 'GL4') && finfo.col.GL4 > 0
-            [chl, info.large_euk.gl4_fit, mg] = gl4_chl(F, class == 1, satB, satch('GL4'), finfo.floor.GL4, chl_min, LE.min_n, LE.gl4_min_r);
-            bothsat = satB & ~mg;
-        end
+        % chl: the merged chl (GL4 where BL3 saturates, sig.chl_fill). Saturated events without
+        % GL4 chl (BL3 and GL4 both saturated, PE cells) keep the capped value, a lower bound
+        satB = satch('BL3'); chl = F.BL3; bothsat = satB & ~chl_filled;
         s_ref = prctile(F.size(er), LE.ref_prc); top = er & F.size >= s_ref;
         b_ref = median(chl(top));
         if isfield(LE, 'min_size'), s_ref = max(s_ref, LE.min_size); end
@@ -2684,11 +2706,11 @@ if sum(sel) < C.min_n, sel(:) = false; return, end
 g.pass = true; g.n = sum(sel);
 end
 
-function [chl, fit, filled] = gl4_chl(F, isref, satB, satG4, floorGL4, chl_min, min_n, min_r)
-% chl for saturated BL3 from GL4 (680/40 under the green laser; large_euk and class 12): BL3 on
-% GL4 by a robust reduced-major-axis line through the reference events (isref) with neither
-% saturated, if there are at least min_n and their correlation is at least min_r; never below
-% the capped BL3. filled: the events given GL4 chl (BL3 saturated, GL4 not)
+function [chl, fit, filled] = gl4_chl(F, isref, satB, satG4, floorGL4, chl_min, min_n, min_r, fillok)
+% chl for saturated BL3 from GL4 (680/40 under the green laser; sig.chl_fill): BL3 on GL4 by a
+% robust reduced-major-axis line through the reference events (isref) with neither saturated, if
+% there are at least min_n and their correlation is at least min_r; never below the capped BL3.
+% filled: the events given GL4 chl (BL3 saturated, GL4 not, and fillok)
 chl = F.BL3; fit = [NaN NaN NaN]; filled = false(size(chl));
 ef = isref & ~satB & ~satG4 & isfinite(F.GL4) & F.GL4 > floorGL4 + 1 & F.BL3 > chl_min + 0.5;
 if sum(ef) < min_n, return, end
@@ -2696,8 +2718,20 @@ r_ = corr(F.GL4(ef), F.BL3(ef));
 if r_ < min_r, return, end
 sl = mad(F.BL3(ef), 1) / mad(F.GL4(ef), 1); ic = median(F.BL3(ef)) - sl * median(F.GL4(ef));
 fit = [ic sl r_];
-filled = satB & ~satG4 & isfinite(F.GL4);
+filled = satB & ~satG4 & isfinite(F.GL4) & fillok;
 chl(filled) = max(F.BL3(filled), ic + sl * F.GL4(filled));
+end
+
+function [sel, g] = c12_apply_prior(fsc, sz, chl, dS, cand, C, g)
+% class 12 from a paired run's gate (C.prior: valley, FSC, BL3, chlsize of a run that passed):
+% candidates above the prior's valley, within C.prior_box of its blob centre (FSC, chl), with
+% chl:size no more than C.chlsize_cap above the prior blob's; at least C.prior_min_n of them
+P = C.prior; e = cand & isfinite(dS);
+sel = e & dS > P.valley & dS < C.dS_max & abs(fsc - P.FSC) <= C.prior_box(1) & abs(chl - P.BL3) <= C.prior_box(2) & ...
+    chl - sz <= P.chlsize + C.chlsize_cap;
+g.prior_used = true; g.prior_valley = P.valley;
+if sum(sel) < C.prior_min_n, sel(:) = false; return, end
+g.pass = true; g.n = sum(sel); g.valley = P.valley; g.FSC = P.FSC; g.BL3 = P.BL3; g.chlsize = P.chlsize;
 end
 
 function s = sat_col(fcsdat, j, frac)

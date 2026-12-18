@@ -51,6 +51,11 @@ q.catchall_syn_share = q.n_catchall_syn / max(1, q.n2);
 q.euk_chl_gap = finite_or_nan(fieldor(info, 'euk_chl_gap', NaN));
 q.syn_PE_gap = finite_or_nan(fieldor(info, 'syn_PE_gap', NaN));
 q.syn_PE_floor = finite_or_nan(fieldor(info, 'syn_PE_floor', NaN));
+% merged chl (assign_class_v2 sig.chl_fill): events with chl from GL4, and the BL3 ceiling above
+% which their chl lies (NaN when none was filled); the viewer draws the ceiling on chl axes
+cf = fieldor(info, 'chl_fill', struct('n', 0, 'ceil', NaN));
+q.n_chl_gl4 = cf.n;
+q.bl3_ceil = NaN; if cf.n > 0, q.bl3_ceil = finite_or_nan(cf.ceil); end
 % cluster positions of the final classes (bead-relative log units): median size, chl
 % (BL3) and PE (GL2), and for Syn the size spread (IQR). The viewer compares them with
 % neighbouring files, so an abrupt shift of a cluster (a class taking a different
