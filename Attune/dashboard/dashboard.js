@@ -625,9 +625,22 @@ async function selectCruise(c) {
   const m = (uw || pr).meta
   $('footer').textContent = ex.map(e => `${e.sample}: ${e.n_samples} samples, exported ${e.exported}`).join(' · ') +
     ` · classifier ${[...new Set([uw, pr].filter(Boolean).flatMap(d => d.rows.map(r => r.classifier_tag)))].join(', ')} · format v${m.format_version}`
+  beadLinks(ex)
   setStatus('')
   history.replaceState(null, '', '#' + c)
   redraw()
+}
+// footer: a link to each sample's bead review page (shown only where the page exists)
+function beadLinks(ex) {
+  const box = document.createElement('div')
+  for (const e of ex) {
+    const rel = `${e.folder}/${e.sample === 'preserved' ? 'preserved/' : ''}bead_calibrated/bead_review/index.html`
+    const a = document.createElement('a'); a.href = new URL(rel, ROOT).href; a.target = '_blank'; a.rel = 'noopener'
+    a.textContent = `Bead review (${e.sample})`; a.title = 'open the bead review page for this cruise'
+    a.hidden = true; box.append(a, ' ')
+    fetch(a.href, { method: 'HEAD', cache: 'no-cache' }).then(r => { a.hidden = !r.ok }, () => {})
+  }
+  $('footer').append(box)
 }
 function showTab(t) {
   S.tab = t
