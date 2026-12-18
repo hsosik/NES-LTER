@@ -111,12 +111,24 @@ kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:3px; 
 const D = REVIEW, R = D.R, F = D.files, N = F.length;
 const $ = id => document.getElementById(id);
 const rgb = c => `rgb(${c.map(v => Math.round(v * 255)).join(',')})`;
+// preserved runs (process_cruise review_sample_meta): station, depth, cast / niskin, size fraction
+function sampleTxt(f) {
+  if (f.cast === undefined) return '';
+  const a = [];
+  if (f.station) a.push('station ' + f.station);
+  if (f.depth_m !== undefined && f.depth_m !== null && isFinite(f.depth_m)) a.push((f.depth_m < 10 ? f.depth_m.toFixed(1) : Math.round(f.depth_m)) + ' m');
+  if (f.cast !== null && f.cast > 0) a.push(`cast ${f.cast} niskin ${f.niskin}`); else if (f.sample_label) a.push(f.sample_label);
+  if (f.sizefrac && !/^(whole|all|wsw|)$/i.test(f.sizefrac)) a.push(f.sizefrac);
+  return a.join(', ');
+}
 const colOf = k => R.cols[R.codes.indexOf(k)];
 const nameOf = k => k === 0 ? 'unassigned' : R.names[R.codes.indexOf(k)];
 const fmt = (v, d = 2) => (v === null || v === undefined || Number.isNaN(v)) ? '–' : (typeof v === 'number' ? (Number.isInteger(v) ? v.toLocaleString() : v.toFixed(d)) : v);
 F.forEach(f => { f.t = new Date(f.time).getTime(); f.src = f.frame + '?v=' + encodeURIComponent(D.made); if (f.frame_nb) f.src_nb = f.frame_nb + '?v=' + encodeURIComponent(D.made); }); // stamp: no stale frames after a rerun
 const HB = R.mode === 'hbac'; // SYBR-stained bacteria runs (preserved samples): own panels, classes and QC
-const CK = HB ? [91, 92, 2, 7, 1, 0] : [1, 2, 7, 3, 4, 5, 8, 0]; // class keys for toggles and counts
+// class keys for toggles and counts: every phyto class of class_scheme (R.codes) whose count
+// the page has (classes added later are blank on older pages), Euk, Syn and Pro first
+const CK = HB ? [91, 92, 2, 7, 1, 0] : [1, 2, 7, ...R.codes.filter(k => ![1, 2, 7].includes(k))].filter(k => F.some(f => f['n' + k] !== undefined)).concat(0);
 $('title').textContent = HB ? `${D.cruise} SYBR run review` : `${D.cruise} class review`;
 document.title = HB ? `${D.cruise} SYBR review` : `${D.cruise} review`;
 if (R.link) [].concat(R.link).reverse().forEach(l => $('title').insertAdjacentHTML('afterend', `<a href="${l.href}" style="margin:0 6px;font-size:12px">${l.text} →</a>`));
@@ -133,6 +145,7 @@ const METRICS_PH = [
   { key: 'sp', label: 'Syn on particle (log)', f: q => lg(q.n8), floor: .35 },
   { key: 'c10', label: 'low-chl Euk-like (log)', f: q => q.n10 === undefined ? NaN : lg(q.n10), floor: .35 }, // class 10 (blank on pages built before it existed)
   { key: 'c11', label: 'Syn clump (log)', f: q => q.n11 === undefined ? NaN : lg(q.n11), floor: .35 }, // class 11 (blank on pages built before it existed)
+  { key: 'c12', label: 'high-SSC nano-Euk (log)', f: q => q.n12 === undefined ? NaN : lg(q.n12), floor: .35 }, // class 12 (blank on pages built before it existed)
   // burst: unassigned >= 3x the neighbours' median is a detritus burst (detritus_burst.m, AttuneTable
   // Detritus_burst): its upper tail reaches the small Euks, so their counts can be too high
   { key: 'un', label: 'unassigned (log)', f: q => lg(q.n0), floor: .12, burst: 3 },
@@ -276,7 +289,7 @@ const counts = r => !OFF.has(r.m.key) && (!r.minor || $('gapflag').checked);
 // ---------- state ----------
 let cur = 0;
 const hasOld = F.some(f => f.old_n1 !== undefined);
-const SHOW = HB ? { 91: true, 92: true, 2: true, 7: true, 1: true, 0: false } : { 1: true, 2: true, 7: true, 3: true, 4: true, 5: true, 8: true, 0: false };
+const SHOW = HB ? { 91: true, 92: true, 2: true, 7: true, 1: true, 0: false } : Object.fromEntries(CK.map(k => [k, k !== 0]));
 // which runs are shown: all, Pro-setting runs only, or the others only. Unusual-file
 // detection is unchanged (it already compares each file with neighbours of the same setting)
 const LSP = 'attune-review:pro:' + D.cruise;
@@ -382,7 +395,7 @@ function nearest(c, ev) {
 for (const id of ['ts1', 'ts2']) {
   const c = $(id);
   c.addEventListener('click', ev => go(nearest(c, ev)));
-  c.addEventListener('mousemove', ev => { const i = nearest(c, ev), t = $('tip'); t.style.display = 'block'; t.style.left = ev.clientX + 12 + 'px'; t.style.top = ev.clientY + 12 + 'px'; t.textContent = `${i + 1}  ${F[i].file}  ${F[i].time.replace('T', ' ')}` + (F[i].unusual ? '  (unusual)' : ''); });
+  c.addEventListener('mousemove', ev => { const i = nearest(c, ev), t = $('tip'); t.style.display = 'block'; t.style.left = ev.clientX + 12 + 'px'; t.style.top = ev.clientY + 12 + 'px'; t.textContent = `${i + 1}  ${F[i].file}  ${F[i].time.replace('T', ' ')}` + (sampleTxt(F[i]) ? '  ' + sampleTxt(F[i]) : '') + (F[i].unusual ? '  (unusual)' : ''); });
   c.addEventListener('mouseleave', () => $('tip').style.display = 'none');
 }
 
@@ -836,7 +849,7 @@ function go(i) {
   cur = Math.max(0, Math.min(N - 1, i));
   const f = F[cur], p = pos[cur];
   $('slider').value = Math.max(0, p);
-  $('fidx').textContent = V.length === N ? `${cur + 1} / ${N}` : (p >= 0 ? `${p + 1} / ${V.length} (file ${cur + 1} of ${N})` : `file ${cur + 1} of ${N}, not in this view`); $('fname').textContent = f.file; $('ftime').textContent = f.time.replace('T', ' ');
+  $('fidx').textContent = V.length === N ? `${cur + 1} / ${N}` : (p >= 0 ? `${p + 1} / ${V.length} (file ${cur + 1} of ${N})` : `file ${cur + 1} of ${N}, not in this view`); $('fname').textContent = f.file; $('ftime').textContent = f.time.replace('T', ' ') + (sampleTxt(f) ? '  ·  ' + sampleTxt(f) : '');
   badge(); drawFrame(); side(); review(); drawStrips();
   document.querySelectorAll('#list tr[data-i]').forEach(tr => tr.classList.toggle('cur', +tr.dataset.i === cur));
   history.replaceState(null, '', '#' + (cur + 1));

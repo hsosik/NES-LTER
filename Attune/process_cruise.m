@@ -602,8 +602,35 @@ if do_review
     if ~isempty(Rh) || exist(fullfile(revdir_h, 'review_qc.mat'), 'file')
         R.link = struct('href', 'hbac/index.html', 'text', 'SYBR bacteria runs');
     end
+    if pres % preserved: cast, niskin, station and depth on the review pages
+        Q = review_sample_meta(Q, pmeta, p); Qh = review_sample_meta(Qh, pmeta, p);
+    end
     review_step(revdir, Q, R, p, version)
     if ~isempty(Rh), review_step(revdir_h, Qh, Rh, p, version), end
+end
+end
+
+
+function Q = review_sample_meta(Q, pmeta, p)
+% preserved runs: add cast, niskin, sample label, size fraction and, from
+% BottleMetadata.mat (preserved_metadata) when there, depth_m and nearest_station
+% to each file's review QC struct, for the review page header
+M = [];
+mf = fullfile(p.outpath, 'BottleMetadata.mat');
+if exist(mf, 'file'), B = load(mf, 'M'); if isfield(B, 'M'), M = B.M; end, end
+for k = 1:numel(Q)
+    if isempty(Q{k}), continue, end
+    m = pmeta(k);
+    Q{k}.cast = m.cast; Q{k}.niskin = m.niskin;
+    Q{k}.sample_label = char(string(m.sample_label)); Q{k}.sizefrac = char(string(m.sizefrac));
+    Q{k}.depth_m = NaN; Q{k}.station = '';
+    if ~isempty(M) && all(ismember({'sample_label' 'sizefrac'}, M.Properties.VariableNames))
+        j = find(string(M.sample_label) == string(m.sample_label) & string(M.sizefrac) == string(m.sizefrac), 1);
+        if ~isempty(j)
+            if ismember('depth_m', M.Properties.VariableNames), Q{k}.depth_m = double(M.depth_m(j)); end
+            if ismember('nearest_station', M.Properties.VariableNames), st = string(M.nearest_station(j)); if ~ismissing(st), Q{k}.station = char(st); end, end
+        end
+    end
 end
 end
 
