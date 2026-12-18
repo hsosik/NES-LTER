@@ -14,10 +14,13 @@ function [d, flag, note] = class12_fsc_anchor(cruise, first_time)
 %       pre-2019 cruise: median of the anchored cruises (higher uncertainty still)
 % note  text for the class file's vol_notes
 %
-% Anchors from 40 evenly spaced regular runs per cruise (Dec 2026 cross-cruise scan).
-% Pre-2019 cruises without one yet: SR1812, AR32, AL, RB1904, TN368, HB1907
+% Anchors from 40 evenly spaced regular runs per cruise: EN608-AR34B from the Dec 2026
+% cross-cruise scan (existing class files); RB1904 and TN368 from v2 2026-12-17b run on
+% the files (AR34B the same way: -0.11, within 0.02 of the scan's -0.13; per-file IQR
+% 0.05-0.13). SR1812, AR32, AL and HB1907 have preserved samples only (no class 12)
 
-A = struct('EN608', -0.25, 'AR28B', -0.25, 'AR29', -0.21, 'EN617', -0.30, 'AR31A', -0.15, 'EN627', -0.03, 'AR34B', -0.13);
+A = struct('EN608', -0.25, 'AR28B', -0.25, 'AR29', -0.21, 'EN617', -0.30, 'AR31A', -0.15, 'EN627', -0.03, 'AR34B', -0.13, ...
+    'RB1904', -0.12, 'TN368', -0.16);
 d = 0; flag = 0; note = "class 12 volume: FSC-H culture calibration (July 2026), no FSC shift";
 if nargin > 1 && ~isempty(first_time) && first_time >= datetime(2019, 8, 19)
     return

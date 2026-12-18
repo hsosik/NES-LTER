@@ -481,8 +481,10 @@ Rule (in `assign_class_v2.m` since v2 2026-12-17b, live runs only; `cfg.sig.clas
 - **Volumes** (`volume_file` `class12_volume`):
   - FSC-H from the class file's bead reference, then the 2026 quadratic.
   - Before Aug 2019, FSC is first shifted by `class12_fsc_anchor` (flag 1).
-  - Pre-2019 cruises with no anchor yet (SR1812, AR32, AL, RB1904, TN368, HB1907) get the
-    median anchor −0.21 (flag 2).
+  - RB1904 −0.12 and TN368 −0.16, computed with v2 2026-12-17b on 40 runs each. AR34B
+    computed the same way gives −0.11, within 0.02 of the scan's −0.13.
+  - SR1812, AR32, AL and HB1907 have only preserved samples, so they need no anchor.
+    Any other pre-2019 cruise would get the median anchor (flag 2).
   - AttuneTable columns: `Euk_high_SSC_count`, `_biovolume`, `_carbon` and
     `Euk_high_SSC_size_flag`.
 - **FSC saturation:** class 12 raw FSC-H has a median of 0.30–0.40 of the file maximum and
@@ -491,8 +493,8 @@ Rule (in `assign_class_v2.m` since v2 2026-12-17b, live runs only; `cfg.sig.clas
   disruptions; user call).
 
 **Not done yet:**
-- Class 12: no cruise reclassified yet. Anchors are still needed for SR1812, AR32, AL,
-  RB1904, TN368 and HB1907. IFCB has no small-coccolithophore class: small cells sit in
+- Class 12: no cruise reclassified yet. Off for preserved runs, although preserved CHL runs
+  on AR77 and EN727 show the blob (5–50 events per passing run). IFCB has no small-coccolithophore class: small cells sit in
   nanoplankton_mix, and the IFCB coccolithophore classes are mainly larger types.
 - Class-file volumes have not been regenerated for any cruise (rerun wrapper steps 5–6).
 - `compile_attune_histograms.m` still makes linear-bin modes.
