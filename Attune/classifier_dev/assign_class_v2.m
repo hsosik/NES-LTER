@@ -2493,20 +2493,28 @@ end
 % FSC/chl, e.g. AR95 22Oct2025, drop out of the test). Class 12: candidates above the valley
 % whose chl:size is no more than chlsize_cap above the blob's (keeps the EN727 Jan 2025 blob,
 % drops the near-ceiling chl smear above it). Classes 0 and 1, the part below the detritus cut
-% included; BL3- or FSC-saturated events are left out (chl or FSC clipped). Size: FSC-H culture
-% calibration (volume_file), not SSC
-info.class12 = struct('pass', false, 'n', 0, 'n_from_euk', 0, 'n_below_detritus', 0, 'n_cand', 0, 'valley', NaN, 'valley_ratio', NaN, 'peak', NaN, 'n_above', 0, 'FSC', NaN, 'BL3', NaN, 'chlsize', NaN);
+% included; FSC-saturated events are left out. Where BL3 saturates (Pro-setting runs, ceiling
+% ~2.27 log on AR95, through the middle of the blob), chl comes from GL4 as in large_euk
+% (class12.gl4; user call 18 Dec 2026); events with BL3 and GL4 both saturated are left out.
+% Their FSC x chl reference cell is looked up at chl no higher than the unsaturated Euks reach.
+% Size: FSC-H culture calibration (volume_file), not SSC
+info.class12 = struct('pass', false, 'n', 0, 'n_from_euk', 0, 'n_below_detritus', 0, 'n_cand', 0, 'valley', NaN, 'valley_ratio', NaN, 'peak', NaN, 'n_above', 0, 'FSC', NaN, 'BL3', NaN, 'chlsize', NaN, 'n_gl4', 0, 'gl4_fit', [NaN NaN NaN]);
 if isfield(sig, 'class12') && sig.class12.on
     C12 = sig.class12; satB12 = satch('BL3'); satF12 = satch('FSC');
-    ok12 = ~has_pe & ~satB12 & ~info.trace.time_burst & ~info.trace.late_start & ~info.trace.start_transient & isfinite(F.FSC) & isfinite(F.size);
-    ref12 = class == 1 & ok12;
+    chl12 = F.BL3; fill12 = false(size(chl12)); fit12 = [NaN NaN NaN];
+    if isfield(C12, 'gl4') && C12.gl4 && isfield(finfo.col, 'GL4') && finfo.col.GL4 > 0
+        [chl12, fit12, fill12] = gl4_chl(F, class == 1, satB12, satch('GL4'), finfo.floor.GL4, chl_min, C12.min_ref, C12.gl4_min_r);
+    end
+    ok12 = ~has_pe & (~satB12 | fill12) & ~info.trace.time_burst & ~info.trace.late_start & ~info.trace.start_transient & isfinite(F.FSC) & isfinite(F.size);
+    ref12 = class == 1 & ok12 & ~satB12;
     if sum(ref12) >= C12.min_ref
         cand12 = ismember(class, [0 1]) & ok12 & ~satF12 & F.FSC > C12.fsc(1) & F.FSC < C12.fsc(2) & ...
-            F.BL3 - F.size > C12.min_chlsize & F.BL3 > finfo.floor.BL3 + C12.chl_above_floor;
-        dS12 = c12_excess(F.FSC, F.size, F.BL3, ref12, cand12, C12);
-        [sel12, g12] = c12_gate(F.FSC, F.size, F.BL3, dS12, cand12, C12);
-        info.class12 = g12; info.class12.n_cand = sum(cand12);
-        info.class12.n_from_euk = sum(sel12 & class == 1); info.class12.n_below_detritus = sum(sel12 & F.BL3 - F.size <= sig.detritus_max_chlSSC);
+            chl12 - F.size > C12.min_chlsize & chl12 > finfo.floor.BL3 + C12.chl_above_floor;
+        key12 = chl12; key12(fill12) = min(chl12(fill12), max(F.BL3(ref12))); %reference cell at chl the unsaturated Euks reach
+        dS12 = c12_excess(F.FSC, F.size, key12, ref12, cand12, C12);
+        [sel12, g12] = c12_gate(F.FSC, F.size, chl12, dS12, cand12, C12);
+        info.class12 = g12; info.class12.n_cand = sum(cand12); info.class12.n_gl4 = sum(sel12 & fill12); info.class12.gl4_fit = fit12;
+        info.class12.n_from_euk = sum(sel12 & class == 1); info.class12.n_below_detritus = sum(sel12 & chl12 - F.size <= sig.detritus_max_chlSSC);
         class(sel12) = 12; info.trace.class12_dS = dS12;
     end
 end
@@ -2540,17 +2548,8 @@ if isfield(sig, 'large_euk') && sig.large_euk.on
         % capped BL3. Events with both saturated keep the capped value (a lower bound)
         satB = satch('BL3'); chl = F.BL3; bothsat = satB;
         if isfield(LE, 'gl4') && LE.gl4 && isfield(finfo.col, 'GL4') && finfo.col.GL4 > 0
-            satG4 = satch('GL4');
-            ef = class == 1 & ~satB & ~satG4 & isfinite(F.GL4) & F.GL4 > finfo.floor.GL4 + 1 & F.BL3 > chl_min + 0.5;
-            if sum(ef) >= LE.min_n
-                r_ = corr(F.GL4(ef), F.BL3(ef));
-                if r_ >= LE.gl4_min_r
-                    sl = mad(F.BL3(ef), 1) / mad(F.GL4(ef), 1); ic = median(F.BL3(ef)) - sl * median(F.GL4(ef));
-                    info.large_euk.gl4_fit = [ic sl r_];
-                    mg = satB & ~satG4 & isfinite(F.GL4);
-                    chl(mg) = max(F.BL3(mg), ic + sl * F.GL4(mg)); bothsat = satB & ~mg;
-                end
-            end
+            [chl, info.large_euk.gl4_fit, mg] = gl4_chl(F, class == 1, satB, satch('GL4'), finfo.floor.GL4, chl_min, LE.min_n, LE.gl4_min_r);
+            bothsat = satB & ~mg;
         end
         s_ref = prctile(F.size(er), LE.ref_prc); top = er & F.size >= s_ref;
         b_ref = median(chl(top));
@@ -2683,6 +2682,22 @@ g.chlsize = median(cs(core));
 sel = a & cs <= g.chlsize + C.chlsize_cap;
 if sum(sel) < C.min_n, sel(:) = false; return, end
 g.pass = true; g.n = sum(sel);
+end
+
+function [chl, fit, filled] = gl4_chl(F, isref, satB, satG4, floorGL4, chl_min, min_n, min_r)
+% chl for saturated BL3 from GL4 (680/40 under the green laser; large_euk and class 12): BL3 on
+% GL4 by a robust reduced-major-axis line through the reference events (isref) with neither
+% saturated, if there are at least min_n and their correlation is at least min_r; never below
+% the capped BL3. filled: the events given GL4 chl (BL3 saturated, GL4 not)
+chl = F.BL3; fit = [NaN NaN NaN]; filled = false(size(chl));
+ef = isref & ~satB & ~satG4 & isfinite(F.GL4) & F.GL4 > floorGL4 + 1 & F.BL3 > chl_min + 0.5;
+if sum(ef) < min_n, return, end
+r_ = corr(F.GL4(ef), F.BL3(ef));
+if r_ < min_r, return, end
+sl = mad(F.BL3(ef), 1) / mad(F.GL4(ef), 1); ic = median(F.BL3(ef)) - sl * median(F.GL4(ef));
+fit = [ic sl r_];
+filled = satB & ~satG4 & isfinite(F.GL4);
+chl(filled) = max(F.BL3(filled), ic + sl * F.GL4(filled));
 end
 
 function s = sat_col(fcsdat, j, frac)
