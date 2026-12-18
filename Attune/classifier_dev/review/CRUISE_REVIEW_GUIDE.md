@@ -91,7 +91,7 @@ wins.
   log scale.
   - Red ticks mark unusual files. Ticks above them show the review status.
   - Click the strip to jump to a file. The tick boxes show or hide classes, and the
-    x axis can be sample order or time.
+    x axis can be sample order or time; on preserved pages also cast / niskin (cast 1 niskin 1, cast 1 niskin 2, ...; runs of one bottle by time, underway discretes last), which the arrows, slider and n / p then follow. Unusual files are still found among neighbours in time.
 - **QC metric strip.** It shows one metric through the cruise, with the band its
   neighbours allow (see below). Pick the metric from the menu.
 - **Frame.** These are the cytograms for the current file, with fixed axes in

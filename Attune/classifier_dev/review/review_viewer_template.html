@@ -76,7 +76,7 @@ kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:3px; 
     <div class="striphead">
       <b style="color:var(--fg)">Class counts</b> <span>log scale; red ticks mark unusual files, ticks above them review status; click to jump</span>
       <span id="cls_toggles"></span>
-      <span style="margin-left:auto">x axis <select id="xmode"><option value="idx">sample order</option><option value="time">time</option></select></span>
+      <span style="margin-left:auto">x axis <select id="xmode"><option value="idx">sample order</option><option value="time">time</option><option value="cn" hidden>cast / niskin</option></select></span>
     </div>
     <canvas id="ts1" height="150"></canvas>
     <div class="striphead" style="margin-top:6px">
@@ -297,10 +297,16 @@ let V = [], pos = new Int32Array(N);
 function setView(mode) {
   V = F.map((f, i) => i).filter(i => mode === 'all' || (+mode === 1) === !!F[i].pro_measured);
   if (!V.length) { mode = 'all'; V = F.map((f, i) => i); }
+  // cast / niskin order (preserved runs): strips, arrows, slider and n / p follow it; runs of
+  // one bottle (CHL, PE, Pro, size fractions, repeats) by time; underway discretes (no cast) last
+  if ($('xmode').value === 'cn') V.sort((a, b) => castKey(a) - castKey(b) || niskinKey(a) - niskinKey(b) || F[a].t - F[b].t || a - b);
   $('prosel').value = mode;
   pos.fill(-1); V.forEach((i, p) => pos[i] = p);
   $('slider').max = Math.max(0, V.length - 1);
 }
+function castKey(i) { const c = F[i].cast; return c > 0 ? c : Infinity; }
+function niskinKey(i) { const n = F[i].niskin; return n > 0 ? n : Infinity; }
+if (F.some(f => f.cast > 0)) $('xmode').querySelector('[value=cn]').hidden = false;
 function visible(i) {
   // the shown file nearest to file i
   if (pos[i] >= 0) return i;
@@ -341,6 +347,11 @@ function setupCanvas(c) {
 }
 function dayTicks(g, X, h, top) {
   g.fillStyle = '#6b7078'; g.strokeStyle = '#eef0f3'; let last = '';
+  if ($('xmode').value === 'cn') { // a line at each new cast, labelled where there is room
+    let lx = -Infinity;
+    for (const i of V) { const c = F[i].cast > 0 ? 'C' + F[i].cast : 'no cast'; if (c !== last) { last = c; const x = X(i); g.beginPath(); g.moveTo(x, top); g.lineTo(x, h - 14); g.stroke(); if (x - lx > g.measureText(c).width + 6) { g.fillText(c, x + 2, h - 3); lx = x; } } }
+    return;
+  }
   for (const i of V) { const d = F[i].time.slice(5, 10); if (d !== last) { last = d; const x = X(i); g.beginPath(); g.moveTo(x, top); g.lineTo(x, h - 14); g.stroke(); g.fillText(d, x + 2, h - 3); } }
 }
 function cursorAndFlags(g, X, h, top) {
@@ -857,7 +868,7 @@ function go(i) {
 }
 function jumpFlag(dir) {
   const skip = $('skiprev').checked;
-  for (let i = cur + dir; i >= 0 && i < N; i += dir) if (pos[i] >= 0 && F[i].unusual && !(skip && DEC[F[i].file] && ST[DEC[F[i].file].status])) return go(i);
+  for (let p = pos[visible(cur)] + dir; p >= 0 && p < V.length; p += dir) { const i = V[p]; if (F[i].unusual && !(skip && DEC[F[i].file] && ST[DEC[F[i].file].status])) return go(i); }
 }
 function step(d) {
   // d shown files on from the current one
@@ -869,7 +880,7 @@ $('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
 $('nflag').onclick = () => jumpFlag(1); $('pflag').onclick = () => jumpFlag(-1);
 $('slider').oninput = e => go(V[+e.target.value]);
 $('prosel').onchange = e => { lsSet(LSP, e.target.value); setView(e.target.value); list(); go(visible(cur)); };
-$('metric').onchange = drawStrips; $('xmode').onchange = drawStrips;
+$('metric').onchange = drawStrips; $('xmode').onchange = () => { setView($('prosel').value); go(visible(cur)); };
 $('gapflag').onchange = () => { stats(); list(); go(cur); };
 $('zthr').onchange = e => { zthr = +e.target.value || 4; stats(); list(); go(cur); };
 // metrics that count: one checkbox per metric on this page (a metric's gap-change notes
