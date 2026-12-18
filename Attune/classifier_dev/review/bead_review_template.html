@@ -444,7 +444,7 @@ function coverage() {
     `<table><tr><th>files</th><th>n</th><th class="l">from</th><th class="l">to</th><th class="l">${RUNS} in the median (#)</th></tr>${rows}</table>` +
     (D.lab ? `<div class="head" style="margin-top:8px"><b>Run days</b> <span>preserved samples are normalized against lab bead runs from the same day</span></div>` +
       `<table><tr><th class="l">day</th><th>samples</th><th>same-day bead runs</th><th class="l">channels using a run from another day</th></tr>` +
-      arr(D.lab_days).map(d => `<tr><td class="l">${esc(d.day)}</td><td>${d.n_samples}</td><td class="${d.n_bead_runs ? '' : 'bad'}">${d.n_bead_runs || 'none: samples skipped'}</td><td class="l ${d.fallback_channels ? 'minor' : ''}">${esc(d.fallback_channels) || '–'}</td></tr>`).join('') + '</table>' : '');
+      arr(D.lab_days).map(d => `<tr><td class="l">${esc(d.day)}</td><td>${d.n_samples}</td><td class="${d.n_bead_runs ? '' : (d.bead_day_used ? 'minor' : 'bad')}">${d.n_bead_runs || (d.bead_day_used ? `none: ${d.n_bead_runs_other_day} run(s) of ${esc(d.bead_day_used)} used (${d.bead_day_offset} d)` : 'none: samples skipped')}</td><td class="l ${d.fallback_channels ? 'minor' : ''}">${esc(d.fallback_channels) || '–'}</td></tr>`).join('') + '</table>' : '');
 }
 // ---------- review decisions (as in the class review) ----------
 const ST = {

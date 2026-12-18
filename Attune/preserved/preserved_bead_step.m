@@ -12,8 +12,11 @@ function made = preserved_bead_step(p, force)
 %    same-day bead population the nearest good runs before and after that day
 %    (discrete_bead_reference's per-channel fallback), so a cruise's bead
 %    reference does not change when the lab table grows. meta.days lists each
-%    run day: samples, same-day bead runs, channels needing a fallback; days
-%    with no lab bead run are reported, and their samples are skipped by classify.
+%    run day: samples, same-day bead runs, channels needing a fallback. A day
+%    with no lab bead run uses the runs of the nearest day within
+%    cfg.preserved_bead_day_window days (default 1; bead_day_used,
+%    bead_day_offset); days with none in reach are reported, and their samples
+%    are skipped by classify.
 % 3. Bead review exclusions: runs marked exclude in this cruise's
 %    <outpath>\bead_review_decisions.csv (bead review page) do not count as good
 %    when fallback runs are chosen, and load_beadstat drops them for classify
@@ -55,8 +58,20 @@ cfg = classifier_config();
 P = {'05' '1' '6'};
 keep = false(height(lab), 1);
 D = table;
+win = 1; if isfield(cfg, 'preserved_bead_day_window'), win = cfg.preserved_bead_day_window; end
 for d = days'
     same = lday == d;
+    nsame = sum(same);
+    % no lab bead run that day: the runs of the nearest day within win days
+    % (discrete_bead_reference; ties keep both days, each file takes the closer runs)
+    used = NaT; off = 0;
+    if ~any(same) && win >= 1
+        dd = abs(lday - d); cand = dd >= 1 & dd <= win;
+        if any(cand)
+            off = min(dd(cand)); same = cand & dd == off;
+            used = datetime(unique(lday(same)), 'ConvertFrom', 'datenum'); used = used(1);
+        end
+    end
     keep = keep | same;
     fb = strings(0, 1);
     if any(same)
@@ -70,8 +85,9 @@ for d = days'
             keep([b; a]) = true;
         end
     end
-    D = [D; table(datetime(d, 'ConvertFrom', 'datenum'), sum(floor(F.matdate_start) == d), sum(same), ...
-        strjoin(fb, ' '), 'VariableNames', {'day' 'n_samples' 'n_bead_runs' 'fallback_channels'})]; %#ok<AGROW>
+    D = [D; table(datetime(d, 'ConvertFrom', 'datenum'), sum(floor(F.matdate_start) == d), nsame, ...
+        strjoin(fb, ' '), used, off, sum(same) * (nsame == 0), ...
+        'VariableNames', {'day' 'n_samples' 'n_bead_runs' 'fallback_channels' 'bead_day_used' 'bead_day_offset' 'n_bead_runs_other_day'})]; %#ok<AGROW>
 end
 beadstat = lab(keep, :);
 meta.source = "lab FCB bead checks";
@@ -86,6 +102,7 @@ meta.notes = ["Lab FCB bead checks (between cruises) from the run days of this c
     "plus the nearest good runs on other days where a channel had no good same-day run."; ...
     "References: same-day runs only (discrete_bead_reference); a channel without a good same-day " + ...
     "population uses the nearest good run (orange ticks)."; ...
+    "A run day without any lab bead run uses the runs of the nearest day within " + win + " day (meta.days.bead_day_used)."; ...
     "Exclusions here apply to this cruise only; rerun process_cruise from the beads step after changing them."];
 meta.code = "preserved\preserved_bead_step (lab table: measure_beads on the lab bead checks)";
 fn = [p.outpath 'beadstat.mat'];
@@ -99,9 +116,15 @@ end
 save(fn, 'beadstat', 'meta')
 made = true;
 fprintf('beads: %d lab bead runs for %d run days -> %s\n', height(beadstat), numel(days), fn)
-nob = D.n_bead_runs == 0;
+oth = D.n_bead_runs == 0 & D.n_bead_runs_other_day > 0;
+for i = find(oth)'
+    fprintf('beads: no lab bead run on %s: using %d run(s) of %s (%d day away) for its %d samples\n', ...
+        string(D.day(i), 'dd-MMM-yyyy'), D.n_bead_runs_other_day(i), string(D.bead_day_used(i), 'dd-MMM-yyyy'), ...
+        D.bead_day_offset(i), D.n_samples(i))
+end
+nob = D.n_bead_runs == 0 & D.n_bead_runs_other_day == 0;
 if any(nob)
-    fprintf('beads: no lab bead run on %s (%d samples will be skipped)\n', ...
+    fprintf('beads: no lab bead run on or within %d day of %s (%d samples will be skipped)\n', win, ...
         strjoin(string(D.day(nob), 'dd-MMM-yyyy'), ', '), sum(D.n_samples(nob)))
 end
 fbd = strlength(D.fallback_channels) > 0 & ~nob;

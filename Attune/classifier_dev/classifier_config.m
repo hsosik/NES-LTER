@@ -25,6 +25,7 @@ cfg.bead_pop = struct('FSC', 2, 'SSC', 2, 'GL1', 2, 'BL1', 2, 'BL2', 1, 'BL3', 2
 % the thresholds were tuned on: GL3 +0.138 = median 6 um minus 0.5 um GL3 peak over the 43 FCB
 % cruises, so normalized GL3 stays on the former 6 um scale on average
 cfg.bead_offset = struct('GL3', 0.138);
+cfg.preserved_bead_day_window = 1; %preserved runs on a day with no lab bead run use the nearest day's lab runs within this many days (discrete_bead_reference; 0 = skip those runs)
 cfg.bead_window_days = 1.5;
 % size merge (assign_class_v2): GL1 is side scatter through the OD2 filter on these
 % cruises (p.OD2setting = 'GL1'); switch to it above this GL1 level, averaging with

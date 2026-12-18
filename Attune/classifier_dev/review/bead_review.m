@@ -215,6 +215,9 @@ D.lab = lab;
 if lab
     D.source = char(src); D.notes = cellstr(meta.notes);
     dd = meta.days; dd.day = cellstr(string(dd.day, 'yyyy-MM-dd')); dd.fallback_channels = cellstr(dd.fallback_channels);
+    if ismember('bead_day_used', dd.Properties.VariableNames) % no-run day: runs of a nearby day (preserved_bead_step)
+        u = string(dd.bead_day_used, 'yyyy-MM-dd'); u(ismissing(u)) = ""; dd.bead_day_used = cellstr(u);
+    end
     D.lab_days = num2cell(table2struct(dd));
     D.window_days = 0; % same day only
 end
