@@ -59,6 +59,20 @@ ex = review_exclude_column({S.file}', fullfile(p.outpath, 'review_decisions.csv'
 if any(ex), fprintf('preserved_table: %d run(s) marked exclude in the class review left out\n', sum(ex)); end
 S = S(~ex);
 if isempty(S), error('preserved_table:none', 'every preserved class file in %s is marked exclude', p.classpath), end
+% Tube labels that do not match the bottle sampled (sample-log review,
+% label_lookup_table_Attune_cruise.csv): use the bottle's cast and niskin, from the
+% file name so class files written before the fix are corrected too
+L = struct2table([S.meta], 'AsArray', true);
+L = preserved_label_fixes(L, p.cruise);
+for i = 1:numel(S)
+    S(i).meta.cast = L.cast(i); S(i).meta.niskin = L.niskin(i); S(i).meta.label_fix = L.label_fix(i);
+    if L.label_fix(i) ~= ""
+        S(i).key = sprintf('%d_%d_%s', L.cast(i), L.niskin(i), S(i).meta.sizefrac);
+    end
+end
+if any(L.label_fix ~= "")
+    fprintf('preserved_table: relabelled %s\n', strjoin(unique(L.label_fix(L.label_fix ~= "")), ', '))
+end
 F = load([p.outpath 'FCSfileinfo.mat'], 'FCSfileinfo'); F = F.FCSfileinfo;
 [~, ia] = ismember({S.file}, F.fcslist);
 tstart = F.matdate_start(ia);
@@ -112,7 +126,8 @@ table_metadata = {"process_cruise preserved table (preserved_table)"; string(dat
     "bacteria = heterotrophic bacteria (class 9) in the SYBR run; pro_sybr = Pro (7) in the SYBR run; bacteria_incl_pro = 7 + 9"; ...
     "bacteria_LNA / bacteria_HNA: class 9 split by bact_type (sum = bacteria); bacteria_hna_method 'valley' = cut at the run's SYBR density valley, 'fixed' = no valley (HNA and LNA merged), split nominal"; ...
     "volumes: live size calibration applied as is (no preservation correction); class 12 from the live FSC-H culture calibration"; ...
-    "<group>_storage_days: run start minus collection time (days) for the run used; treat Pro from long-stored reruns as uncertain"};
+    "<group>_storage_days: run start minus collection time (days) for the run used; treat Pro from long-stored reruns as uncertain"; ...
+    "label_fix: tube label corrected to the bottle sampled (label_lookup_table_Attune_cruise.csv, from the Dec 2023 sample-log review), e.g. 'C05N01 -> C06N01'; cast and niskin are the corrected ones, sample_label is the file's"};
 save([p.outpath 'DiscreteTable.mat'], 'T', 'table_metadata')
 fprintf('table: %d samples -> %sDiscreteTable.mat\n', height(T), p.outpath)
 end

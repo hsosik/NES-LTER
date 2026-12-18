@@ -22,6 +22,7 @@ function M = preserved_metadata(p, s)
 
 load([p.outpath 'FCSfileinfo.mat'], 'FCSfileinfo')
 F = FCSfileinfo(~contains(FCSfileinfo.fcslist, p.filetype2exclude) & ~strcmp(FCSfileinfo.runtype, 'other'), :);
+F = preserved_label_fixes(F, s.cruise); % tube label -> bottle sampled (FCSfileinfo made before the fix)
 [~, i] = unique(F(:, {'cast' 'niskin' 'sample_label' 'sizefrac'}), 'rows', 'stable');
 M = F(i, {'cast' 'niskin' 'sample_label' 'sizefrac' 'fcslist'});
 M = renamevars(M, 'fcslist', 'example_file');

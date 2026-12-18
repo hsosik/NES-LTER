@@ -26,8 +26,12 @@ function [M, E] = merge_discrete_tables(cruises, outpath, opt)
 %   hetprok_carbon_concentration   hetprok_cells_per_ml x 20 fg C per cell (Lee & Fuhrman 1987)
 %   potential_temperature_c = potemp090c; date_processed = date sampled + storage days
 %   of the euk run (else Syn, Pro, SYBR run), as a date
-%   samplelog_QC           flag from the SampleLogQC csv (cruisename, cast, niskin, flag);
-%                          NaN without it
+%   samplelog_QC           sample-log check (compare_filenames_to_samplelog, Dec 2023):
+%                          1 sample logged and run; 2 logged, no run (or not evaluated);
+%                          3 tube label corrected to the bottle sampled (label_fix,
+%                          label_lookup_table_Attune_cruise.csv); 4 run but no matching
+%                          logged sample and no correction (as published, leave out);
+%                          NaN for cruises the check did not cover (after 2023)
 %   station_distance       NaN (not in DiscreteTable yet)
 %
 % Options (Name=Value)
@@ -62,7 +66,8 @@ function [M, E] = merge_discrete_tables(cruises, outpath, opt)
 %               "processing"      processing: "v2 classes" or "hand gates" (Legacy)
 %   Legacy      cruises taken from the old pipeline (<cruise>\preserved\outputs\EDI_table.mat)
 %               instead of a DiscreteTable; their extra columns are NaN (default none)
-%   SampleLogQC csv of sample-log flags (default "": samplelog_QC NaN)
+%   SampleLogQC csv of sample-log flags (cruisename, cast, niskin, flag; default
+%               <Root>\Compare_attune_discrete_files_to_samplelog.csv; "none": all NaN)
 %   CsvName     default "attune-transect-discrete-samples.csv"
 %   AllowNAS    false (default): refuse to write into the EDI package folder or the
 %               cruise_data root, where the published and merged tables live
@@ -90,6 +95,8 @@ if opt.Root == "" % the share the NAS drive letter is mapped to
     opt.Root = string(nas_drive('root'));
 end
 root = char(opt.Root); if ~endsWith(root, filesep), root = [root filesep]; end
+if opt.SampleLogQC == "", opt.SampleLogQC = string([root 'Compare_attune_discrete_files_to_samplelog.csv']); end
+if opt.SampleLogQC == "none", opt.SampleLogQC = ""; end
 
 % ---- DiscreteTables
 files = find_tables(cruises, root, opt.Legacy);
@@ -110,13 +117,22 @@ end
 
 % ---- EDI table
 E = edi_table(M, opt);
+fixed = false(height(E), 1); % rows whose tube label was corrected (preserved_label_fixes)
+if ismember('label_fix', M.Properties.VariableNames), fixed = string(M.label_fix) ~= "" & ~ismissing(string(M.label_fix)); end
 if ~isempty(opt.Legacy)
     E = stack({E; legacy_table(opt.Legacy, root, E)});
+    fixed(end+1:height(E)) = false;
 end
 if opt.SampleLogQC ~= "" && ~isempty(E)
-    Q = readtable(opt.SampleLogQC, 'TextType', 'string');
+    if ~isfile(opt.SampleLogQC), error('merge_discrete_tables:qc', 'no sample-log QC csv %s (SampleLogQC="none" to skip)', opt.SampleLogQC), end
+    Q = readtable(opt.SampleLogQC, 'TextType', 'string', 'Delimiter', ',');
     [ok, j] = ismember(upper(E.cruise) + "|" + E.cast + "|" + E.niskin, upper(Q.cruisename) + "|" + Q.cast + "|" + Q.niskin);
     E.samplelog_QC(ok) = Q.flag(j(ok));
+    % as the published table (Adjust_Discrete_Table_with_manual_QC): a corrected label
+    % keeps flag 3 at its new cast and niskin; a run with no logged sample and no
+    % correction (still 3 here) becomes 4
+    E.samplelog_QC(E.samplelog_QC == 3 & ~fixed) = 4;
+    E.samplelog_QC(fixed) = 3;
 end
 if ~isempty(E), E = sortrows(E, {'date_sampled' 'cruise' 'cast' 'niskin'}); end
 

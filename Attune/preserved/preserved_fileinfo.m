@@ -1,5 +1,5 @@
-function T = preserved_fileinfo(T)
-% function T = preserved_fileinfo(T)
+function T = preserved_fileinfo(T, cruise)
+% function T = preserved_fileinfo(T, cruise)
 % Add the preserved-sample columns to an FCSfileinfo table (FCS_DateTimeList
 % on <cruise>\preserved\FCS), from the file names:
 %   sample_label  last name token without the repeat suffix, e.g. 'C01N05',
@@ -15,6 +15,9 @@ function T = preserved_fileinfo(T)
 %                 Replaces the voltage rule (attune_pro_measured), which gives 0
 %                 for hbac runs (AND_SSC + AND_BL1) although they count Pro.
 %                 The rule's value is kept as pro_measured_trigger.
+%   label_fix     with cruise given: tube labels that do not match the bottle
+%                 sampled get the bottle's cast and niskin (preserved_label_fixes);
+%                 e.g. "C05N01 -> C06N01", else ""
 %
 % Nov 2026, process_cruise preserved mode
 
@@ -42,6 +45,7 @@ T.cast = zeros(n, 1); T.niskin = zeros(n, 1);
 ok = ~cellfun(@isempty, cn);
 T.cast(ok) = cellfun(@(x) str2double(x{1}), cn(ok));
 T.niskin(ok) = cellfun(@(x) str2double(x{2}), cn(ok));
+if nargin > 1 && ~isempty(cruise), T = preserved_label_fixes(T, cruise); end
 
 rt = repmat("other", n, 1);
 rt(contains(name, "phyto_CHL", 'IgnoreCase', true)) = "CHL";

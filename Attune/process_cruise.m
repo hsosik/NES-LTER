@@ -217,7 +217,7 @@ if do("files")
     else
         FCSfileinfo = FCS_DateTimeList(p.fpath);
     end
-    if pres, FCSfileinfo = preserved_fileinfo(FCSfileinfo); end % cast, niskin, runtype...
+    if pres, FCSfileinfo = preserved_fileinfo(FCSfileinfo, p.cruise); end % cast, niskin (tube-label fixes), runtype...
     save(fi, 'FCSfileinfo')
     fprintf('files: %d FCS files listed\n', height(FCSfileinfo))
     record_step(p, cur, t0, true, struct('n_files', height(FCSfileinfo)));
