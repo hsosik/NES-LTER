@@ -36,9 +36,17 @@ fwrite(fid, jsonencode(struct('built', char(datetime('now', 'Format', 'yyyy-MM-d
 fclose(fid);
 if publish
     here = fileparts(mfilename('fullpath'));
-    for f = ["index.html" "dashboard.js" "dashboard.css"]
+    for f = ["dashboard.js" "dashboard.css"]
         if exist(fullfile(here, f), 'file'), copyfile(fullfile(here, f), fullfile(out, f)); end
     end
+    % index.html asks for the script and style with ?v=<their latest change>, so a
+    % browser fetches them again after they change instead of using a cached copy
+    L = [dir(fullfile(here, 'dashboard.js')); dir(fullfile(here, 'dashboard.css'))];
+    v = char(datetime(max([L.datenum]), 'ConvertFrom', 'datenum', 'Format', 'yyyyMMddHHmmss'));
+    html = fileread(fullfile(here, 'index.html'));
+    html = strrep(html, 'href="dashboard.css"', ['href="dashboard.css?v=' v '"']);
+    html = strrep(html, 'src="dashboard.js"', ['src="dashboard.js?v=' v '"']);
+    fid = fopen(fullfile(out, 'index.html'), 'w', 'n', 'UTF-8'); fwrite(fid, unicode2native(html, 'UTF-8')); fclose(fid);
 end
 fprintf('dashboard_index: %d exports -> %s\n', numel(idx), fullfile(out, 'cruises.json'));
 end
