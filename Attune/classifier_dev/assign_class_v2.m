@@ -2526,7 +2526,7 @@ end
 % (sig.chl_fill; user call 18 Dec 2026); saturated events without GL4 chl are left out.
 % Their FSC x chl reference cell is looked up at chl no higher than the unsaturated Euks reach.
 % Size: FSC-H culture calibration (volume_file), not SSC
-info.class12 = struct('pass', false, 'n', 0, 'tier', 0, 'ratio', NaN, 'n_group', 0, 'n_peak', 0, 'median_dS', NaN, 'blob_size', NaN, 'blob_chl', NaN, 'euk_size', NaN, 'euk_chl', NaN, 'valley', NaN, 'n_sparse', 0, 'n_from_euk', 0, 'n_below_detritus', 0, 'n_cand', 0, 'n_gl4', 0);
+info.class12 = struct('pass', false, 'n', 0, 'tier', 0, 'ratio', NaN, 'n_group', 0, 'n_peak', 0, 'median_dS', NaN, 'blob_size', NaN, 'blob_chl', NaN, 'euk_size', NaN, 'euk_chl', NaN, 'valley', NaN, 'n_sparse', 0, 'n_from_euk', 0, 'n_below_detritus', 0, 'n_cand', 0, 'n_gl4', 0, 'vol_ml', NaN, 'min_group', NaN);
 if isfield(sig, 'class12') && sig.class12.on
     C12 = sig.class12; satB12 = satch('BL3'); satF12 = satch('FSC');
     chl12 = F.BL3; fill12 = chl_filled;
@@ -2537,12 +2537,18 @@ if isfield(sig, 'class12') && sig.class12.on
             chl12 - F.size > C12.min_chlsize & chl12 > finfo.floor.BL3 + C12.chl_above_floor;
         key12 = chl12; key12(fill12) = min(chl12(fill12), max(F.BL3(ref12))); %reference cell at chl the unsaturated Euks reach
         dS12 = c12_excess(F.FSC, F.size, key12, ref12, cand12, C12);
-        [sel12, g12] = c12_group2d(F.size, chl12, dS12, cand12, class, ismember(class, [0 1]) & ok12 & isfinite(chl12) & F.size > 0.2, C12);
+        C12v = C12; vol12 = NaN; %group minimums scale with analysed volume (Pro runs 0.15 ml vs Euk runs 0.4 ml; same cells per ml), never above the vol_ref values (19 Dec 2026, user pick floor 6)
+        if isfield(fcshdr, 'VOL') && isnumeric(fcshdr.VOL) && isscalar(fcshdr.VOL), vol12 = double(fcshdr.VOL) / 1e6; end
+        if isfinite(vol12) && vol12 > 0
+            f12 = min(1, vol12 / C12.vol_ref);
+            C12v.min_group = max(C12.min_floor, round(C12.min_group * f12)); C12v.min_peak_n = max(C12.min_floor, round(C12.min_peak_n * f12));
+        end
+        [sel12, g12] = c12_group2d(F.size, chl12, dS12, cand12, class, ismember(class, [0 1]) & ok12 & isfinite(chl12) & F.size > 0.2, C12v);
         if ~g12.pass && C12.sparse_on
             [sel12, g12] = c12_sparse(F.size, chl12, dS12, cand12, class == 1 & ok12 & isfinite(chl12), C12, g12);
         end
         info.class12 = g12; info.class12.n_cand = sum(cand12); info.class12.n_gl4 = sum(sel12 & fill12);
-        info.class12.n_from_euk = sum(sel12 & class == 1); info.class12.n_below_detritus = sum(sel12 & chl12 - F.size <= sig.detritus_max_chlSSC);
+        info.class12.n_from_euk = sum(sel12 & class == 1); info.class12.vol_ml = vol12; info.class12.min_group = C12v.min_group; info.class12.n_below_detritus = sum(sel12 & chl12 - F.size <= sig.detritus_max_chlSSC);
         class(sel12) = 12; info.trace.class12_dS = dS12;
     end
 end
