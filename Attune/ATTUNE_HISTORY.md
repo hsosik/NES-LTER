@@ -194,6 +194,12 @@ Software versions: 2.6 → 2.7.0 (Oct 2018) → 3.1.2 (Jul 2019) → 4.2 (Aug 20
 
 See `classifier_dev/README.md`.
 
+**Chl where BL3 saturates** (Dec 2026, `assign_class_v2` 2026-12-18b to 19e; details in `classifier_dev/CLASSIFIER_RULES.md`):
+- BL3-H (chl) saturates for the largest cells in Pro-measuring runs (BL3 hv 370–420; AR95 at 400) and in the Sep 2026 regular setting (BL3 410; AR104 from ~6 µm): 0.6–1.2% of events, mostly large Euks and about a fifth high-PE cryptos. Before this, their chl stopped at the ceiling.
+- v2 now fills chl from GL4 (680/40, green laser). Euks without PE: a per-file line through the unsaturated no-PE events, applied before classification so every rule uses it. Cryptos (class 4) and Euks with Syn (class 5): a separate fit after classification, BL3 on GL4 + BL2 for cryptos. PE cells need their own fit because green light excites PE, which passes energy to chl, so their GL4 reads ~0.8 log high.
+- BL3-H starts compressing at about 0.9 of the channel maximum, so events from there up count as clipped. BL3 against GL4 bends near the top in some files (AR104), so the fill line is fitted on the top 1 log of each file.
+- Effect on classes is small (0.01–0.06% of events on AR95/AR104; live hold-out unchanged). Review frames' first panel shows merged chl against merged size (SSC/GL1).
+
 **Size calibration** (`CALIBRATION_SUMMARY.md`). Volume calibrations by era:
 - **Current layout (Era D):**
   - Uses the merged SSC/GL1 signal in bead units.
