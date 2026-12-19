@@ -428,6 +428,7 @@ names = Fi.fcslist; t = Fi.matdate_start; pro = Fi.pro_measured;
 nev = nan(n, 1); ncomp = nan(n, 1); counts = nan(n, numel(ccodes) + 2); err = strings(n, 1);
 tgf = 0.8; % preserved: count only the last 80% of acquisition time (as the hand gates)
 if pres
+    Fi = preserved_label_fixes(Fi, p.cruise); % tube label -> bottle sampled, also for an FCSfileinfo made before the fix
     rt = Fi.runtype; pmeta = table2struct(Fi(:, {'cast' 'niskin' 'sample_label' 'repeat' 'sizefrac' 'vol_analyzed'}));
     codes.class = codes.class + "; in SYBR-stained runs Pro are 7 and heterotrophic bacteria 9";
 else
