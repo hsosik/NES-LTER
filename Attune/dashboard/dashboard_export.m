@@ -295,7 +295,7 @@ switch gr.kind
     case "class", sel = cl == gr.class;
     case "syn_type", sel = cl == gr.class & st == gr.code;
     case "bact_type", sel = cl == gr.class & bt == gr.code;
-    otherwise, sel = cl == 0 & fl == gr.code; % flag
+    otherwise, sel = fl == gr.code & (cl == 0 | gr.code == 10); % flag (class 0; flag 10 on Euks)
 end
 end
 

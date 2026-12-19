@@ -2644,6 +2644,15 @@ info.flag_names = {'Syn-pigment particle, low chl (degraded Syn/Euk, grazer, det
     'unpaired green part of a split Syn (Syn-like PE under green, no SSC/chl pulse): separate Syn count' ...
     'unpaired blue part of a split Syn (no green-laser PE): not counted' 'unpaired green part, not Syn-like: not counted'};
 info.syn_type_names = sig.syn_type_names; info.syn_type_edges = sig.syn_type_edges;
+% long-pulse Euks (flag 10, sig.long_pulse, live; user OK 19 Dec 2026): SSC log10(A/H) of events with
+% unsaturated chl at the GL4 position above long_pulse.min_chl_H; class_labels compares them with the
+% file's Euk median once the classes are final. Not in green-loss files (no green-laser chl)
+L.lp_ssc_ah = []; L.lp_ok = [];
+if isfield(sig, 'long_pulse') && sig.long_pulse.on && ~info.greenloss && isfield(finfo.col, 'GL4') && finfo.col.GL4 > 0 && all(ismember({'SSC-A' 'SSC-H'}, pn))
+    sa = fcsdat(:, find(strcmp(pn, 'SSC-A'), 1)); sh = fcsdat(:, find(strcmp(pn, 'SSC-H'), 1));
+    L.lp_ssc_ah = log10(max(sa, 1) ./ max(sh, 1));
+    L.lp_ok = fcsdat(:, finfo.col.GL4) > sig.long_pulse.min_chl_H & ~sat_col(fcsdat, finfo.col.GL4, sig.sat_frac) & ~pdrop;
+end
 info.syn_typeA_min_above_floor = sig.syn_typeA_min_above_floor; info.syn_typeA_dim_slope = sig.syn_typeA_dim_slope;
 [F, info] = chl_fill_pe(F, info, class, fcsdat, finfo, sig, satch);
 info.features = F;

@@ -39,6 +39,11 @@ function [class, info] = class_labels(class, info, sig)
 %   noblue_syn_GL2_above), a separate Syn count (Syn total = class 2 + flag 7); 8 unpaired
 %   blue part, not counted; 9 other unpaired green parts, not counted.
 %   Green-loss Syn (label_ref.greenloss_syn, assign_class_v2 step 27) are class 2, type 9.
+%   10 (Euks, class 1 or 12, which keep their class): very long side-scatter pulse, SSC
+%   log10(A/H) more than long_pulse.min_excess above the median of the file's reference Euks
+%   (label_ref.lp_ok: unsaturated chl above min_chl_H; at least min_ref of them). Chain-forming
+%   diatoms (and colonial pennates): 11 cruises vs IFCB, partial r 0.39-0.86 holding Euk
+%   abundance fixed; an index, not a count (0.15-10x the IFCB chains). Live only (19 Dec 2026)
 % Flag 5 comes before flag 4 (review §2: small no-PE Euks cut for low chl got flag 4),
 % and flag 3 from the Pro-in-Euk-run pile no longer overwrites flags 1, 2 and 5.
 %
@@ -82,6 +87,15 @@ syn_g = class == 2; if isfield(L, 'greenloss_syn'), syn_g = syn_g & ~L.greenloss
 if any(syn_g), gl2s = median(L.GL2(syn_g)); else, gl2s = Inf; end
 syn_noblue = L.noblue & L.GL2GL3 > sig.syn_min_GL2GL3 & L.GL2 < gl2s + sig.noblue_syn_GL2_above;
 fl(L.mergedg) = 6; fl(L.noblue) = 9; fl(syn_noblue) = 7; fl(L.nogreen) = 8;
+info.n_long_pulse = 0; info.long_pulse_ref_median = NaN;
+if isfield(L, 'lp_ok') && numel(L.lp_ok) == n && isfield(sig, 'long_pulse')
+    eref = ismember(class, [1 12]) & L.lp_ok & fl == 0;
+    if sum(eref) >= sig.long_pulse.min_ref
+        info.long_pulse_ref_median = median(L.lp_ssc_ah(eref));
+        lp = eref & L.lp_ssc_ah > info.long_pulse_ref_median + sig.long_pulse.min_excess;
+        fl(lp) = 10; info.n_long_pulse = sum(lp);
+    end
+end
 info.flag = fl;
 info.n_noblue = sum(L.noblue);
 info.n_syn_noblue = sum(syn_noblue);

@@ -77,6 +77,7 @@ c = {
     7 'Flag_split_Syn_unpaired_green_part'  'split Syn, unpaired green' [NaN NaN NaN] 'unpaired green part of a split Syn (Syn-like PE under green, no SSC/chl pulse): a separate Syn count in the live AttuneTable, not in class 2 (Syn total = class 2 + flag 7)'
     8 'Flag_split_Syn_unpaired_blue_part'   'split Syn, unpaired blue' [NaN NaN NaN] 'unpaired blue part of a split Syn (no green-laser PE): not counted'
     9 'Flag_split_other_green_part'         'split, other green'      [NaN NaN NaN] 'unpaired green part, not Syn-like: not counted'
+    10 'Flag_long_pulse_Euk'               'long-pulse Euk'          [NaN NaN NaN] 'Euk (class 1 or 12, counted there) with a very long side-scatter pulse (SSC log10 A/H > 0.45 above the file''s Euk median): chain-forming diatom index (live only)'
 };
 S.flag = cell2table(c, 'VariableNames', {'code' 'column' 'name' 'colour' 'note'});
 S.flag.colour = vertcat(c{:, 4});
@@ -88,7 +89,7 @@ S.notes.syn_type = "syn_type (classes " + strjoin(string(S.syn_classes), ", ") +
     strjoin(compose("%d = %s", S.syn_type.code, string(S.syn_type.note)), ", ") + ", 0 = not Syn-bearing";
 S.notes.bact_type = "bact_type (SYBR runs, class 9 only): 1 = LNA, 2 = HNA (low / high nucleic acid; cut on BL1 - slope*(SSC+2), " + ...
     "class_meta.hbac.hna: method 'fixed' = no SYBR valley, split nominal), 0 = not bacteria";
-S.notes.flag = "flag (class 0 only): " + strjoin(compose("%d = %s", S.flag.code, string(S.flag.note)), ", ") + ", 0 = none";
+S.notes.flag = "flag (class 0, except 10 on Euks): " + strjoin(compose("%d = %s", S.flag.code, string(S.flag.note)), ", ") + ", 0 = none";
 
 % score maps
 S.score_auto = @(x) score_map(x, S.class.code, S.class.score);

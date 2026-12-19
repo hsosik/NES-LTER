@@ -301,7 +301,7 @@ Classes 2, 5, 8 and 11 carry a type from BL2 − GL2:
 
 Fixed windows `syn_type_edges` apply, with the type-A edge moved for dim Syn. Where a file has at least `syn_mix.min_n` typed class-2 Syn, a per-file mixture (`syn_mix`) replaces the windows: events with no type posterior of `syn_mix.pmin` (0.8) or more are ambiguous. Preserved edges and positions are shifted by +0.06. Details in `SYN_TYPING.md`.
 
-## Flags (class 0 only)
+## Flags (class 0, except 10)
 
 The first that applies, in this order: 1, 2, 3, 5, 4. Split-Syn parts (6–9) always replace the others.
 
@@ -316,6 +316,13 @@ The first that applies, in this order: 1, 2, 3, 5, 4. Split-Syn parts (6–9) al
 | 7 | Split Syn: unpaired green part with a Syn-type spectrum (own Syn count in the live AttuneTable) |
 | 8 | Split Syn: unpaired blue part (not counted) |
 | 9 | Unpaired green part, not Syn-like (not counted) |
+| 10 | Long-pulse Euk (live only; class 1 or 12, which it keeps): chain-forming diatom index, see below |
+
+**Flag 10, long-pulse Euks** (`long_pulse`, v2 2026-12-19d; user OK 19 Dec 2026). Reference Euks: class 1 or 12, unflagged, raw chl height at the GL4 position (file GL3 before Aug 2019) above `min_chl_H` (100) and not saturated, at least `min_ref` (50) in the file. Those whose SSC log10(area/height) is more than `min_excess` (0.45) above the reference median get flag 10. Not set in green-laser-loss files or preserved runs.
+- 11 whole cruises (EN695, AR66B, AR92, AR95, AR104, EN727, AR77, HRS2601, AR34B, AT46, AE2426) against matched IFCB samples (236–453 per cruise, within 12 min): partial Spearman r with IFCB centric chain-formers 0.39–0.86 (median 0.69), with Attune Euk rate, IFCB nanoplankton mix and single pennates held fixed; positive with 95% block-bootstrap CI on every cruise. Colonial pennates (*Pseudo-nitzschia*, *Thalassionema*) 0.53 (10 of 11); single pennates, Bacillariophyceae, flagellates, detritus, fiber ≤ 0.15, ciliates 0.21, dinoflagellates 0.17. The chain link rises from an excess of ~0.1 and peaks at 0.6–0.75.
+- An index, not a count: flagged events per ml are 0.15–10× the IFCB chain count (median ~1.8): blooms catch part of the chains (EN695 0.15), and a background of other long events stays outside them (AR92, HRS2601).
+- No pennate flag: no pulse-length band tracks single pennates or Bacillariophyceae (small elongated diatoms) better than chains (partial r 0.2–0.27 at excess 0.15–0.35, chains 0.41–0.46 there).
+- Two cells in one trigger window raise A/H by at most +0.30, and the long fraction does not rise with event rate: not coincidence. A and H are fine in the AR92–AR98A width-threshold period.
 
 ## Preserved-run settings that differ from live
 
