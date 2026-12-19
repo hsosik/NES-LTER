@@ -96,7 +96,7 @@ wins.
   neighbours allow (see below). Pick the metric from the menu.
 - **Frame.** These are the cytograms for the current file, with fixed axes in
   bead-relative log10 units, so frames are comparable across files and cruises.
-  - Size vs chl, and chl vs PE.
+  - Size vs chl, and chl vs PE. The first panel is merged chl (BL3, from GL4 where BL3 saturates) against merged size (SSC, from GL1 for large particles); a grey dotted line marks the BL3 ceiling, and the side panel gives the events with chl from GL4. Saturated PE cells (high-PE cryptos, Euks with Syn) get no GL4 chl and stay at the ceiling.
   - Chl:size vs GL2:GL3, which shows the Pro colour.
   - Chl pulse shape, which shows the Pro wide-pulse cut and trigger-floor debris.
   - The Syn type view, PE (GL2) vs PE (BL2), with Syn coloured by type A/B/C/D (in order of BL2 − GL2; A = lowest PUB:PEB). It shows brightness, which explains untyped events; the type edges are the dashed diagonals.
@@ -171,7 +171,7 @@ natural variation, and untick it if it isn't.
 ## The QC metrics
 
 Count metrics use log10(count + 1). Cluster and reference positions are in
-bead-relative log10 units: size from SSC relative to the 1 µm bead, chl from BL3, and
+bead-relative log10 units: size from SSC relative to the 1 µm bead, chl from BL3 (from GL4 where BL3 saturates), and
 PE from GL2. A cluster position is the median of the class's events, and is blank when
 the class has too few events (50 for Syn and Euk, 20 for each crypto class).
 
