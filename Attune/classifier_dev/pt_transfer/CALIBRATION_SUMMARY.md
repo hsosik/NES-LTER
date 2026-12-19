@@ -488,6 +488,8 @@ Rule (in `assign_class_v2.m` since v2 2026-12-17b; preserved runs too since disc
     Any other pre-2019 cruise would get the median anchor (flag 2).
   - AttuneTable columns: `Euk_high_SSC_count`, `_biovolume`, `_carbon` and
     `Euk_high_SSC_size_flag`.
+  - Since v2 2026-12-19a the gate is a 2-D group rule with a sparse tier; sparse-tier files go
+    to `Euk_high_SSC_sparse_*` (rules: `CLASSIFIER_RULES.md`, class 12).
 - **Preserved runs** (user call 17 Dec 2026):
   - Preserved CHL runs show the same blob: AR77 9 of 36 runs, EN727 13 of 65; EN657, AR39B
     and AR66B essentially none.

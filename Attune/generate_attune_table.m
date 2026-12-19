@@ -66,6 +66,7 @@ flag_codes = [num2cell(CS.flag.code) CS.flag.column];
 %Syn_count + Flag_split_Syn_unpaired_green_part_count); flags 6, 8 and 9 are not counted
 Pro_near_trigger_fraction = NaN(length(filelist), 1); %class_meta.pro_near_trigger_frac (Pro-setting files)
 ProMeasured = NaN(length(filelist), 1); %class_meta.pro_measured: the setting the file was classified with
+Euk_high_SSC_sparse = NaN(length(filelist), 3); %class 12 sparse tier (class_meta.class12.tier 2): count, biovolume, carbon; not in Euk_high_SSC_*
 Euk_high_SSC_size_flag = NaN(length(filelist), 1); %class 12 volumes: 0 FSC-H calibration as is, 1 pre-Aug 2019 per-cruise FSC anchor (higher uncertainty), 2 no anchor for the cruise (default shift); NaN no class 12
 FlagCount = NaN(length(filelist), size(flag_codes, 1));
 Num_particles= NaN(length(filelist), 1); 
@@ -98,6 +99,7 @@ for count = 1:length(filelist) %go through each of the files in the FCSfileinfo
     SynTypeCount(count,:) = r.SynTypeCount; SynTypeSoft(count,:) = r.SynTypeSoft; FlagCount(count,:) = r.FlagCount;
     Pro_near_trigger_fraction(count) = r.Pro_near_trigger_fraction; ProMeasured(count) = r.ProMeasured;
     if isfield(r, 'Euk_high_SSC_size_flag'), Euk_high_SSC_size_flag(count) = r.Euk_high_SSC_size_flag; end
+    if isfield(r, 'Euk_high_SSC_sparse'), Euk_high_SSC_sparse(count,:) = r.Euk_high_SSC_sparse; end
     Num_particles(count) = r.Num_particles; Scatter_hv(count) = r.Scatter_hv;
     if isfield(r, 'TimeBurst_frac'), TimeBurst_frac(count) = r.TimeBurst_frac; end
     if isfield(r, 'LateStart_frac'), LateStart_frac(count) = r.LateStart_frac; LateStart_flag(count) = r.LateStart_flag; end
@@ -148,6 +150,7 @@ AttuneTable.Euk_high_SSC_size_flag = Euk_high_SSC_size_flag;
 AttuneTable = [AttuneTable array2table(NewCount, 'VariableNames', regexprep(newclassnames, 'X', '_count'))];
 AttuneTable = [AttuneTable array2table(NewBiovol, 'VariableNames', regexprep(newclassnames, 'X', '_biovolume'))];
 AttuneTable = [AttuneTable array2table(NewCarbon, 'VariableNames', regexprep(newclassnames, 'X', '_carbon'))];
+AttuneTable = [AttuneTable array2table(Euk_high_SSC_sparse, 'VariableNames', {'Euk_high_SSC_sparse_count' 'Euk_high_SSC_sparse_biovolume' 'Euk_high_SSC_sparse_carbon'})];
 AttuneTable.Syn_on_particle_count = SynPart_count;
 stnames = {};
 for ii = 1:size(syntype_classes, 1)
@@ -197,7 +200,7 @@ else
     table_metadata = {notes(2); classpath; string(datetime())};
     if numel(notes) >= 5 %assign_class_v2 class files: class, syn_type and flag code descriptions
         table_metadata = [table_metadata; {notes(1); notes(4); notes(5); ...
-            'Crypto_lowPE/Crypto_highPE = classes 3/4; Euk_PE_shift = class 6 (Euks whose PE channels are raised by preservation; not in the Euk columns: Euk total = Euk_without_PE_leq20um + Euk_PE_shift for cells up to 20 um); Euk_with_Syn = class 5; Syn_on_particle = class 8 (not in Syn_count); Euk_like_low_chl = class 10 (low-chl Euk-like cells, identity uncertain; not in the Euk columns); Syn_clump = class 11 (Syn-type PE spectrum and PE:chl, several Syns'' worth of pigment, much larger than Syn; not in Syn_count); Euk_high_SSC = class 12 (high side-scatter nano-Euks, possible coccolithophores; biovolume from FSC-H, not SSC; not in the Euk columns; Euk_high_SSC_size_flag 1/2 = pre-Aug 2019 FSC anchored, higher size uncertainty); Syn type counts by class (Syn, Euk_with_Syn, Syn_on_particle, Syn_clump; type_ambiguous: the per-file mixture gives no type a posterior of 0.8); Syn_typeX_soft = class 2 Syn by summed mixture posteriors, ambiguous events shared out (NaN where the file had too few Syn and fixed windows were used); flags are class 0 events'; ...
+            'Crypto_lowPE/Crypto_highPE = classes 3/4; Euk_PE_shift = class 6 (Euks whose PE channels are raised by preservation; not in the Euk columns: Euk total = Euk_without_PE_leq20um + Euk_PE_shift for cells up to 20 um); Euk_with_Syn = class 5; Syn_on_particle = class 8 (not in Syn_count); Euk_like_low_chl = class 10 (low-chl Euk-like cells, identity uncertain; not in the Euk columns); Syn_clump = class 11 (Syn-type PE spectrum and PE:chl, several Syns'' worth of pigment, much larger than Syn; not in Syn_count); Euk_high_SSC = class 12 (high side-scatter nano-Euks, possible coccolithophores; biovolume from FSC-H, not SSC; not in the Euk columns; Euk_high_SSC_size_flag 1/2 = pre-Aug 2019 FSC anchored, higher size uncertainty; Euk_high_SSC_sparse = class 12 in files with no compact class 12 group, only the high side-scatter events well below the Euk chl-size curve, at least 3: a conservative low-abundance estimate with a floor of ~0.2-0.5 cells/ml, not in Euk_high_SSC); Syn type counts by class (Syn, Euk_with_Syn, Syn_on_particle, Syn_clump; type_ambiguous: the per-file mixture gives no type a posterior of 0.8); Syn_typeX_soft = class 2 Syn by summed mixture posteriors, ambiguous events shared out (NaN where the file had too few Syn and fixed windows were used); flags are class 0 events'; ...
             'Pro_count/biovolume/carbon NaN in files run without Pro settings; Pro_lower_bound_count = class 7 (Pro above the chl trigger) plus Pro-like events (flag 4) there, NaN in Pro-setting files; Pro_near_trigger_fraction = share of Pro within 0.1 log of the SSC or chl trigger edge (Pro-setting files)'; ...
             'TimeBurst_frac = share of the run time in junk bursts (many times the usual event rate; their events unassigned), already taken out of VolAnalyzed_ml'; ...
             'LateStart_frac = share of the run time before a late-arriving sample (run starting with particle-free fluid; those events unassigned), already taken out of VolAnalyzed_ml; LateStart_flag = 1 corrected that way, 2 late start whose cell rate never levels off (not corrected; review)'; ...

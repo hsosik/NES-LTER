@@ -265,6 +265,21 @@ Identity uncertain.
 - **Type:** the Syn type.
 - **Tables:** own column `Syn_clump`; not in the Syn counts.
 
+### 12 High side-scatter nano-Euk (possible coccolithophore)
+
+No PE; FSC and chl of ~4–6 µm Euks but 10–30× their side scatter (HRS2303, AR77, AR95, EN727, AR92 18 Aug and others). Identity not confirmed. Runs before `large_euk`. Live and preserved runs; settings `class12.*`.
+- **Candidates:** classes 0 and 1 without PE, FSC in `fsc`, chl:size above `min_chlsize`, chl (merged with GL4) `chl_above_floor` above the BL3 floor; FSC-saturated events, bursts and late starts left out.
+- **dS:** each candidate's size above the `ref_prc` (30th) percentile size of the file's no-PE Euks in the same FSC × chl cell.
+- **2-D group** (`c12_group2d`; user calls 19 Dec 2026). Replaces the dS valley gate, which merged EN727 and AR77 blobs at dS ~0.8–1.0 into the Euk tail and missed ~40% of their files.
+  - Blob peak: densest spot on chl vs size of candidates with dS above `dS_cand` (0.7), size above `min_size` (0.6), chl below `ceil` (2.8). Euk mode: densest spot of class-1 candidates with dS below `euk_dS` (0.5).
+  - Events within `strip` (0.3) of the Euk-mode → blob axis are projected on it; the smoothed histogram must dip to at most `max_ratio` (0.6) of the blob's peak.
+  - Class 12: candidates beyond the dip, within `strip_sel` (0.35), dS above `dS_sel` (0.4); at least `min_group` (15), at least `min_peak_n` (15) within `r_peak` (0.2) of the blob peak, median dS at least `min_median_dS` (0.7).
+- **Sparse tier** (`c12_sparse`; user idea and call 19 Dec 2026), only in files without a group: candidates with dS above `sparse_dS` (1.2) and chl at least `sparse_margin` (0.3) below the file's Euk chl-size curve (class-1 medians in 0.1 size bins, extended with the straight-line slope); at least `sparse_min_n` (3). `class_meta.class12.tier` = 2.
+- **Test segments** (event tables, every file; Euk runs, current gate → new): HRS2303 159 → 153 /ml; AR77 239 → 270; AR95 44 → 41; EN727 37 → 44 (26 Jan 00–14h: 354 of 354 files, was 200); AR92 2.8 → 5.8; EN695 (winter) 1.1 → 0. Sparse tier, in files without a group: 22–25 /ml on HRS2303/AR77 (thin edges of the cluster), 2–8 on EN727/AR95, a floor of 0.2–0.5 on EN695/AR92.
+- **Hold-out** (against 18b): live median agreement unchanged, no pass/fail change, largest single file ±0.007; preserved set means within ±0.0003.
+- **Size:** FSC-H culture calibration (`volume_file` `class12_volume`), not SSC (`pt_transfer/CALIBRATION_SUMMARY.md` section 8).
+- **Tables:** own columns `Euk_high_SSC_*`, not in Euk; sparse-tier files in `Euk_high_SSC_sparse_*` (preserved: `euk_high_ssc_sparse_*`), not in `Euk_high_SSC_*`.
+
 ## Syn types
 
 Classes 2, 5, 8 and 11 carry a type from BL2 − GL2:

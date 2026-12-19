@@ -2513,18 +2513,20 @@ end
 % large_euk, which would otherwise take them (SSC sizes 12-19 um) and use them as its
 % reference. dS: each candidate's SSC/GL1 size above the class12.ref_prc percentile size of
 % the file's no-PE Euks in its FSC x chl cell (cells class12.cell log10, coarse first). Gate
-% (2-D gap): centre of the events with dS above dS_seed in FSC and chl; dS histogram of the
-% candidates within class12.box of it; its lowest point between class12.valley must be at most
-% max_valley_ratio of the peak above it, with at least min_n events above (strays at other
-% FSC/chl, e.g. AR95 22Oct2025, drop out of the test). Class 12: candidates above the valley
-% whose chl:size is no more than chlsize_cap above the blob's (keeps the EN727 Jan 2025 blob,
-% drops the near-ceiling chl smear above it). Classes 0 and 1, the part below the detritus cut
+% (19 Dec 2026, user calls): 2-D group on chl vs size, where the blob separates (a dS histogram
+% merged EN727 and AR77 blobs at dS ~0.8-1.0 into the Euk tail and missed ~40% of their files):
+% blob peak of high-dS candidates, Euk mode, events in a strip along the axis between them must
+% dip between the two; class 12 = the compact group beyond the dip (c12_group2d). Files without
+% a group: sparse tier, at least sparse_min_n candidates with dS above sparse_dS and chl
+% sparse_margin below the file's Euk chl-size curve (c12_sparse; info.class12.tier 2, own
+% table columns Euk_high_SSC_sparse_*; floor ~0.2-0.5 /ml in winter/summer test segments).
+% Classes 0 and 1, the part below the detritus cut
 % included; FSC-saturated events are left out. Where BL3 saturates (Pro-setting runs, ceiling
 % ~2.27 log on AR95, through the middle of the blob), chl is the merged chl from GL4
 % (sig.chl_fill; user call 18 Dec 2026); saturated events without GL4 chl are left out.
 % Their FSC x chl reference cell is looked up at chl no higher than the unsaturated Euks reach.
 % Size: FSC-H culture calibration (volume_file), not SSC
-info.class12 = struct('pass', false, 'n', 0, 'n_from_euk', 0, 'n_below_detritus', 0, 'n_cand', 0, 'valley', NaN, 'valley_ratio', NaN, 'peak', NaN, 'n_above', 0, 'FSC', NaN, 'BL3', NaN, 'chlsize', NaN, 'n_gl4', 0);
+info.class12 = struct('pass', false, 'n', 0, 'tier', 0, 'ratio', NaN, 'n_group', 0, 'n_peak', 0, 'median_dS', NaN, 'blob_size', NaN, 'blob_chl', NaN, 'euk_size', NaN, 'euk_chl', NaN, 'valley', NaN, 'n_sparse', 0, 'n_from_euk', 0, 'n_below_detritus', 0, 'n_cand', 0, 'n_gl4', 0);
 if isfield(sig, 'class12') && sig.class12.on
     C12 = sig.class12; satB12 = satch('BL3'); satF12 = satch('FSC');
     chl12 = F.BL3; fill12 = chl_filled;
@@ -2535,12 +2537,9 @@ if isfield(sig, 'class12') && sig.class12.on
             chl12 - F.size > C12.min_chlsize & chl12 > finfo.floor.BL3 + C12.chl_above_floor;
         key12 = chl12; key12(fill12) = min(chl12(fill12), max(F.BL3(ref12))); %reference cell at chl the unsaturated Euks reach
         dS12 = c12_excess(F.FSC, F.size, key12, ref12, cand12, C12);
-        [sel12, g12] = c12_gate(F.FSC, F.size, chl12, dS12, cand12, C12);
-        % paired-run prior (class12.prior, set by the caller from a nearby run that passed; e.g. the
-        % Euk run next to a Pro run of an alternating sequence, which analyzes ~2.7x the volume):
-        % where this file's own gate fails, its valley and blob chl:size are used instead
-        if ~g12.pass && isfield(C12, 'prior') && ~isempty(C12.prior) && C12.prior.pass
-            [sel12, g12] = c12_apply_prior(F.FSC, F.size, chl12, dS12, cand12, C12, g12);
+        [sel12, g12] = c12_group2d(F.size, chl12, dS12, cand12, class, ismember(class, [0 1]) & ok12 & isfinite(chl12) & F.size > 0.2, C12);
+        if ~g12.pass && C12.sparse_on
+            [sel12, g12] = c12_sparse(F.size, chl12, dS12, cand12, class == 1 & ok12 & isfinite(chl12), C12, g12);
         end
         info.class12 = g12; info.class12.n_cand = sum(cand12); info.class12.n_gl4 = sum(sel12 & fill12);
         info.class12.n_from_euk = sum(sel12 & class == 1); info.class12.n_below_detritus = sum(sel12 & chl12 - F.size <= sig.detritus_max_chlSSC);
@@ -2667,6 +2666,68 @@ f = {'valid' 'has_chl' 'has_pe' 'pile_ev' 'at_edge' 'gl3ok' 'below_trend' 'synpa
 for k = 1:numel(f), G.(f{k}) = G.(f{k})(m); end
 end
 
+function [sel, g] = c12_group2d(sz, chl, dS, cand, class, sok, C)
+% class 12 2-D group rule (19 Dec 2026): blob peak = densest 0.1 x 0.1 (3x3 smoothed)
+% spot of candidates with dS > C.dS_cand and size > C.min_size on chl vs size; Euk mode = densest
+% spot of class-1 candidates with dS < C.euk_dS. Events (sok, chl below C.ceil) within C.strip of
+% the Euk-mode -> blob axis are projected on it; the smoothed histogram must dip to at most
+% C.max_ratio of the blob's peak. Class 12: candidates beyond the dip, within C.strip_sel of the
+% axis, dS > C.dS_sel; at least C.min_group of them, C.min_peak_n within C.r_peak of the blob
+% peak, median dS at least C.min_median_dS
+sel = false(size(sz));
+g = struct('pass', false, 'n', 0, 'tier', 0, 'ratio', NaN, 'n_group', 0, 'n_peak', 0, 'median_dS', NaN, ...
+    'blob_size', NaN, 'blob_chl', NaN, 'euk_size', NaN, 'euk_chl', NaN, 'valley', NaN, 'n_sparse', 0);
+pool = cand & isfinite(dS) & chl < C.ceil;
+bc = pool & dS > C.dS_cand & sz > C.min_size;
+if sum(bc) < C.min_cand, return, end
+eu = pool & class == 1 & dS < C.euk_dS;
+if sum(eu) < 20, return, end
+bw = 0.1; xe = 0:bw:2.6; ye = 0:bw:3.2; k = ones(3) / 9;
+H = conv2(histcounts2(sz(bc), chl(bc), xe, ye), k, 'same'); [~, im] = max(H(:)); [ix, iy] = ind2sub(size(H), im);
+bx = xe(ix) + bw / 2; by = ye(iy) + bw / 2;
+m = bc & abs(sz - bx) < 0.2 & abs(chl - by) < 0.2; if sum(m) >= 3, bx = median(sz(m)); by = median(chl(m)); end
+G = conv2(histcounts2(sz(eu), chl(eu), xe, ye), k, 'same'); [~, im] = max(G(:)); [ix, iy] = ind2sub(size(G), im);
+ex = xe(ix) + bw / 2; ey = ye(iy) + bw / 2;
+g.blob_size = bx; g.blob_chl = by; g.euk_size = ex; g.euk_chl = ey;
+d = [bx - ex, by - ey]; L = norm(d);
+if L < C.min_axis, return, end
+u = d / L; a = (sz - ex) * u(1) + (chl - ey) * u(2); p = -(sz - ex) * u(2) + (chl - ey) * u(1);
+inS = sok & chl < C.ceil & abs(p) <= C.strip;
+ae = -0.3:0.05:L + 0.6; h = histcounts(a(inS), ae); h = conv(h, [1 2 1] / 4, 'same'); ac = ae(1:end-1) + 0.025;
+jb = find(abs(ac - L) <= 0.15); [hb, q] = max(h(jb)); jb = jb(q);
+je = find(ac < L - 0.25); if isempty(je), return, end
+[~, q] = max(h(je)); je = je(q);
+if jb <= je + 1, return, end
+[hv, q] = min(h(je:jb)); g.valley = ac(je + q - 1); g.ratio = hv / max(hb, eps);
+s = pool & a >= g.valley & abs(p) <= C.strip_sel & dS > C.dS_sel;
+g.n_group = sum(s); g.n_peak = sum(s & hypot(sz - bx, chl - by) <= C.r_peak);
+if g.n_group > 0, g.median_dS = median(dS(s)); end
+if g.ratio <= C.max_ratio && g.n_group >= C.min_group && g.n_peak >= C.min_peak_n && g.median_dS >= C.min_median_dS
+    sel = s; g.pass = true; g.tier = 1; g.n = sum(sel);
+end
+end
+
+function [sel, g] = c12_sparse(sz, chl, dS, cand, eref, C, g)
+% class 12 sparse tier (19 Dec 2026; user idea and call): in a file without a 2-D
+% group, candidates with dS > C.sparse_dS and chl at least C.sparse_margin below the file's Euk
+% chl-size curve (median chl of eref in 0.1 size bins with at least C.sparse_min_ref, extended
+% beyond them with the robust straight-line slope); at least C.sparse_min_n of them
+sel = false(size(sz));
+ed = -1:0.1:3; ce = ed(1:end-1) + 0.05; nbin = numel(ce);
+b = discretize(sz(eref), ed); v = ~isnan(b); ch = chl(eref);
+nb = accumarray(b(v), 1, [nbin 1]); md = accumarray(b(v), ch(v), [nbin 1], @median, NaN);
+ok = nb >= C.sparse_min_ref & isfinite(md);
+if sum(ok) < 2, return, end
+x = ce(ok); x = x(:); y = md(ok);
+b1 = 1; if sum(eref) >= 50, w = warning('off', 'all'); bb = robustfit(sz(eref), chl(eref)); warning(w); b1 = bb(2); end
+c = cand & isfinite(dS) & dS > C.sparse_dS & chl < C.ceil; ci = find(c);
+if isempty(ci), return, end
+q = sz(ci); cv = interp1(x, y, min(max(q, x(1)), x(end))); lo = q < x(1); hi = q > x(end);
+cv(lo) = y(1) + b1 * (q(lo) - x(1)); cv(hi) = y(end) + b1 * (q(hi) - x(end));
+si = ci(chl(ci) - cv <= -C.sparse_margin); g.n_sparse = numel(si);
+if numel(si) >= C.sparse_min_n, sel(si) = true; g.pass = true; g.tier = 2; g.n = numel(si); end
+end
+
 function dS = c12_excess(fsc, sz, chl, ref, cand, C)
 % class 12: size above the C.ref_prc percentile size of the reference events in the same
 % FSC x chl cell; coarse cells (C.cell(1)) first, then fine cells (C.cell(2)) where they hold at
@@ -2678,32 +2739,6 @@ for cs = C.cell
     [tf, loc] = ismember(key, u); ok = cand & tf; ok(ok) = nr(loc(ok)) >= C.cell_min_n;
     dS(ok) = sz(ok) - q(loc(ok));
 end
-end
-
-function [sel, g] = c12_gate(fsc, sz, chl, dS, cand, C)
-% class 12 2-D gap gate (see the class 12 block): returns the class-12 events and the
-% numbers for info.class12
-sel = false(size(dS));
-g = struct('pass', false, 'n', 0, 'valley', NaN, 'valley_ratio', NaN, 'peak', NaN, 'n_above', 0, 'FSC', NaN, 'BL3', NaN, 'chlsize', NaN);
-e = cand & isfinite(dS);
-seed = e & dS > C.dS_seed & dS < C.dS_max;
-if sum(seed) < C.min_n, return, end
-fc = median(fsc(seed)); bc = median(chl(seed)); g.FSC = fc; g.BL3 = bc;
-loc = e & abs(fsc - fc) <= C.box(1) & abs(chl - bc) <= C.box(2);
-ed = C.hist_from:C.bin:C.dS_max; c = ed(1:end-1) + C.bin / 2;
-h = movsum(histcounts(dS(loc), ed), 3);
-iv = find(c >= C.valley(1) & c <= C.valley(2)); [hv, k] = min(h(iv)); kv = iv(k);
-while kv < iv(end) && h(kv + 1) == hv, kv = kv + 1; end %flat minimum: its upper end
-v = c(kv); ip = find(c > v & c <= C.peak_max); g.valley = v;
-if isempty(ip), return, end
-[hp, j] = max(h(ip)); g.peak = c(ip(j)); g.valley_ratio = hv / max(hp, 1);
-a = e & dS > v & dS < C.dS_max; g.n_above = sum(a);
-if g.n_above < C.min_n || hp < C.min_peak || g.valley_ratio > C.max_valley_ratio, return, end
-cs = chl - sz; core = a & abs(fsc - fc) <= C.box(1); if sum(core) < C.min_n, core = a; end
-g.chlsize = median(cs(core));
-sel = a & cs <= g.chlsize + C.chlsize_cap;
-if sum(sel) < C.min_n, sel(:) = false; return, end
-g.pass = true; g.n = sum(sel);
 end
 
 function [chl, fit, filled] = gl4_chl(F, isref, satB, satG4, floorGL4, chl_min, min_n, min_r, fillok)
@@ -2720,18 +2755,6 @@ sl = mad(F.BL3(ef), 1) / mad(F.GL4(ef), 1); ic = median(F.BL3(ef)) - sl * median
 fit = [ic sl r_];
 filled = satB & ~satG4 & isfinite(F.GL4) & fillok;
 chl(filled) = max(F.BL3(filled), ic + sl * F.GL4(filled));
-end
-
-function [sel, g] = c12_apply_prior(fsc, sz, chl, dS, cand, C, g)
-% class 12 from a paired run's gate (C.prior: valley, FSC, BL3, chlsize of a run that passed):
-% candidates above the prior's valley, within C.prior_box of its blob centre (FSC, chl), with
-% chl:size no more than C.chlsize_cap above the prior blob's; at least C.prior_min_n of them
-P = C.prior; e = cand & isfinite(dS);
-sel = e & dS > P.valley & dS < C.dS_max & abs(fsc - P.FSC) <= C.prior_box(1) & abs(chl - P.BL3) <= C.prior_box(2) & ...
-    chl - sz <= P.chlsize + C.chlsize_cap;
-g.prior_used = true; g.prior_valley = P.valley;
-if sum(sel) < C.prior_min_n, sel(:) = false; return, end
-g.pass = true; g.n = sum(sel); g.valley = P.valley; g.FSC = P.FSC; g.BL3 = P.BL3; g.chlsize = P.chlsize;
 end
 
 function s = sat_col(fcsdat, j, frac)

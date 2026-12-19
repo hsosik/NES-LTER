@@ -49,7 +49,7 @@ for k = 1:numel(d)
     if m.cast > 0, key = sprintf('%d_%d_%s', m.cast, m.niskin, m.sizefrac); else, key = sprintf('0_0_%s_%s', m.sample_label, m.sizefrac); end
     meta = struct('cast', m.cast, 'niskin', m.niskin, 'sample_label', string(m.sample_label), 'sizefrac', string(m.sizefrac));
     S(end+1) = struct('file', regexprep(d(k).name, '\.mat$', '.fcs'), 'key', key, 'runtype', char(m.runtype), ...
-        'vol', m.vol_analyzed_ml, 'stats', file_stats(cl, st, bt, v), 'pro_lb', lb, 'hna_method', hm, 'meta', meta); %#ok<AGROW>
+        'vol', m.vol_analyzed_ml, 'stats', file_stats(cl, st, bt, v, c12_tier(m)), 'pro_lb', lb, 'hna_method', hm, 'meta', meta); %#ok<AGROW>
 end
 warning(wl)
 if isempty(S), error('preserved_table:none', 'no preserved class files in %s (run classify first)', p.classpath), end
@@ -90,8 +90,8 @@ for i = 1:numel(keys)
     r = add_group(r, 'syn', S, j, [{'syn'} type_cols('syn') {'syn_on_particle'} type_cols('syn_on_particle') {'syn_clump'} type_cols('syn_clump')], {'syn'});
     % Euks
     j = iCHL; if isempty(j), j = iPE; end
-    r = add_group(r, 'euk', S, j, [{'euk' 'euk_leq2um' 'euk_leq3um' 'euk_leq5um' 'euk_leq10um' 'euk_leq20um' 'crypto_lowpe' 'crypto_highpe' 'euk_with_syn'} type_cols('euk_with_syn') {'euk_pe_shift' 'euk_high_ssc'}], ...
-        {'euk' 'euk_leq2um' 'euk_leq3um' 'euk_leq5um' 'euk_leq10um' 'euk_leq20um' 'crypto_lowpe' 'crypto_highpe' 'euk_with_syn' 'euk_pe_shift' 'euk_high_ssc'});
+    r = add_group(r, 'euk', S, j, [{'euk' 'euk_leq2um' 'euk_leq3um' 'euk_leq5um' 'euk_leq10um' 'euk_leq20um' 'crypto_lowpe' 'crypto_highpe' 'euk_with_syn'} type_cols('euk_with_syn') {'euk_pe_shift' 'euk_high_ssc' 'euk_high_ssc_sparse'}], ...
+        {'euk' 'euk_leq2um' 'euk_leq3um' 'euk_leq5um' 'euk_leq10um' 'euk_leq20um' 'crypto_lowpe' 'crypto_highpe' 'euk_with_syn' 'euk_pe_shift' 'euk_high_ssc' 'euk_high_ssc_sparse'});
     % Pro
     lbj = [];
     if ~isempty(iPRO), j = iPRO; src = "pro run";
@@ -120,7 +120,7 @@ if exist([p.outpath 'BottleMetadata.mat'], 'file'), T = preserved_join_metadata(
 table_metadata = {"process_cruise preserved table (preserved_table)"; string(datetime('now')); p.classpath; ...
     "cells_per_ml: cells per ml; biovolume_concentration: cubic microns per ml; carbon_concentration: micrograms per litre"; ...
     "counts from events in the time gate (last 80% of acquisition) / class_meta.vol_analyzed_ml"; ...
-    "syn_*: PE run (CHL if none); euk_*, crypto_*, euk_with_syn: CHL run (PE if none); euk = Euk without PE (class 1), all sizes; euk_leqXum: class 1 by ESD; crypto low-PE/high-PE = classes 3/4 (<= 20 um); euk_with_syn = class 5 (<= 20 um); euk_pe_shift = class 6, Euks whose PE channels are raised by preservation (all sizes; not in euk); euk_high_ssc = class 12, high side-scatter nano-Euks, possible coccolithophores (all sizes; volume from FSC-H, not SSC; not in euk)"; ...
+    "syn_*: PE run (CHL if none); euk_*, crypto_*, euk_with_syn: CHL run (PE if none); euk = Euk without PE (class 1), all sizes; euk_leqXum: class 1 by ESD; crypto low-PE/high-PE = classes 3/4 (<= 20 um); euk_with_syn = class 5 (<= 20 um); euk_pe_shift = class 6, Euks whose PE channels are raised by preservation (all sizes; not in euk); euk_high_ssc = class 12, high side-scatter nano-Euks, possible coccolithophores (all sizes; volume from FSC-H, not SSC; not in euk); euk_high_ssc_sparse = class 12 in runs with no compact class 12 group, only high side-scatter events well below the Euk chl-size curve, at least 3 (conservative; not in euk_high_ssc)"; ...
     "<class>_typeA ... _type_unusable: Syn types (class file syn_type) of syn (2), euk_with_syn (5, <= 20 um), syn_on_particle (8) and syn_clump (11); each set sums to its class"; ...
     "pro_*: pro run, or CHL run where its Pro cluster is complete; otherwise NaN and pro_lower_bound_cells_per_ml from the CHL run"; ...
     "bacteria = heterotrophic bacteria (class 9) in the SYBR run; pro_sybr = Pro (7) in the SYBR run; bacteria_incl_pro = 7 + 9"; ...
@@ -133,7 +133,14 @@ fprintf('table: %d samples -> %sDiscreteTable.mat\n', height(T), p.outpath)
 end
 
 
-function s = file_stats(cl, st, bt, v)
+function t = c12_tier(m)
+% class 12 tier of the file (class_meta.class12.tier; 1 = 2-D group, 2 = sparse tier; files
+% before the tier: 1)
+t = 1; if isfield(m, 'class12') && isfield(m.class12, 'tier'), t = m.class12.tier; end
+end
+
+
+function s = file_stats(cl, st, bt, v, tier12)
 % counts, biovolume and carbon (pg) per group for one file, time-gated events
 esd = (v * 3 / 4 / pi).^(1/3) * 2;
 C = real(biovol2carbon(v, 0));
@@ -154,7 +161,8 @@ for q = 1:numel(CS.syn_classes)
     end
 end
 grp.euk_pe_shift = cl == 6; %class 6, all sizes: Euks whose PE channels are raised by preservation (matched live files show no PE); not in euk
-grp.euk_high_ssc = cl == 12; %class 12, all sizes: high side-scatter nano-Euks, possible coccolithophores (volume from FSC-H); not in euk
+grp.euk_high_ssc = cl == 12 & tier12 ~= 2; grp.euk_high_ssc_sparse = cl == 12 & tier12 == 2; %class 12 sparse tier (19 Dec 2026): own columns
+%class 12, all sizes: high side-scatter nano-Euks, possible coccolithophores (volume from FSC-H); not in euk
 grp.pro = cl == 7; grp.bacteria = cl == 9;
 nobt = isempty(bt); if nobt, bt = zeros(size(cl), 'uint8'); end %class file without bact_type: LNA/HNA NaN
 grp.bacteria_LNA = cl == 9 & bt == 1; grp.bacteria_HNA = cl == 9 & bt == 2; grp.pro_sybr = cl == 7; grp.bacteria_incl_pro = cl == 7 | cl == 9;

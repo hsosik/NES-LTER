@@ -48,6 +48,8 @@ function [M, E] = merge_discrete_tables(cruises, outpath, opt)
 %                                 preservation; all sizes, not in the redeuk columns)
 %               "euk_high_ssc"    euk_high_ssc_* (class 12: high side-scatter nano-Euks, possible
 %                                 coccolithophores; volume from FSC-H; all sizes, not in redeuk)
+%                                 and euk_high_ssc_sparse_* (class 12 sparse tier: files with no
+%                                 compact group; conservative, not in euk_high_ssc)
 %               "redeuk_all"      redeuk_cells_per_ml etc.: class 1, all sizes
 %               "syn_on_particle" syn_on_particle_cells_per_ml (class 8)
 %               "syn_clump"       syn_clump_cells_per_ml (class 11: Syn clumps, not in syn)
@@ -233,7 +235,7 @@ if ismember("pro", ex)
     E.pro_lower_bound_cells_per_ml = col(M, 'pro_lower_bound_cells_per_ml', n);
     E.pro_lower_bound_filename = col(M, 'pro_lower_bound_filename', n, strings(n, 1));
 end
-grp = {"crypto", ["crypto_lowpe" "crypto_highpe"]; "euk_with_syn", "euk_with_syn"; "euk_pe_shift", "euk_pe_shift"; "euk_high_ssc", "euk_high_ssc"; "redeuk_all", "euk"};
+grp = {"crypto", ["crypto_lowpe" "crypto_highpe"]; "euk_with_syn", "euk_with_syn"; "euk_pe_shift", "euk_pe_shift"; "euk_high_ssc", ["euk_high_ssc" "euk_high_ssc_sparse"]; "redeuk_all", "euk"};
 for g = 1:size(grp, 1)
     if ~ismember(grp{g, 1}, ex), continue, end
     for nm = grp{g, 2}

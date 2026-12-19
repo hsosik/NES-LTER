@@ -11,7 +11,8 @@ function r = attune_table_row(o, CS)
 % CS  class_scheme() (optional; pass it when calling for many files)
 %
 % r fields: Count, Biovol, Carbon (1 x 7: Syn, Euk size bins <= 2 3 5 10 20 um, Pro),
-% NewCount, NewBiovol, NewCarbon (CS.table.own), SynPart_count, Unassigned_count,
+% NewCount, NewBiovol, NewCarbon (CS.table.own), Euk_high_SSC_sparse (count, biovolume,
+% carbon of a class 12 sparse-tier file), SynPart_count, Unassigned_count,
 % SynTypeCount, SynTypeSoft, FlagCount, Pro_near_trigger_fraction, ProMeasured,
 % Num_particles, Scatter_hv, notes, assign_class_function ('' when not in o)
 %
@@ -75,6 +76,15 @@ for ii = 1:numel(newclass)
     r.NewCount(ii) = sum(ind);
     r.NewBiovol(ii) = nansum(volume(ind));
     r.NewCarbon(ii) = nansum(carbon(ind));
+end
+% class 12 sparse tier (class_meta.class12.tier 2: no 2-D group in the file, only the
+% high-dS events well below the Euk curve; 19 Dec 2026): own columns Euk_high_SSC_sparse_*,
+% not in Euk_high_SSC_*. Class files before the tier: all class 12 in Euk_high_SSC_*
+r.Euk_high_SSC_sparse = [0 0 0]; % count, biovolume, carbon
+k12 = find(newclass == 12, 1);
+if ~isempty(k12) && isfield(o, 'class_meta') && isfield(o.class_meta, 'class12') && isfield(o.class_meta.class12, 'tier') && o.class_meta.class12.tier == 2
+    r.Euk_high_SSC_sparse = [r.NewCount(k12) r.NewBiovol(k12) r.NewCarbon(k12)];
+    r.NewCount(k12) = 0; r.NewBiovol(k12) = 0; r.NewCarbon(k12) = 0;
 end
 r.SynPart_count = sum(cls == 8);
 r.Euk_high_SSC_size_flag = NaN; % class 12 volume method (volume_file class12_volume): 0 FSC-H as is, 1 pre-2019 anchored, 2 default anchor
