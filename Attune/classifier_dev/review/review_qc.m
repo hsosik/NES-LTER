@@ -16,6 +16,8 @@ end
 q.pro_lower_bound = double(fieldor(info, 'pro_lower_bound', false)); % class 7 in a file without Pro settings: a lower bound
 fl = zeros(size(cls)); if isfield(info, 'flag'), fl = double(info.flag(:)); end
 for t = 1:5, q.(sprintf('flag%d', t)) = sum(fl == t); end % see review_config flag_names
+q.flag10 = sum(fl == 10); % long-pulse Euks (class 1/12 keep their class): chain-forming diatom index, live v2 only
+q.long_pulse_ref_median = double(fieldor(info, 'long_pulse_ref_median', NaN)); % file median SSC log10(A/H) of reference Euks (class_labels)
 st = zeros(size(cls)); if isfield(info, 'syn_type'), st = double(info.syn_type(:)); end
 synb = ismember(cls, CS.syn_classes);
 for t = 1:4, q.(sprintf('syn_type%d', t)) = sum(synb & st == t); end

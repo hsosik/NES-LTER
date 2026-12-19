@@ -155,6 +155,8 @@ const METRICS_PH = [
   // flags 4 and 5 (blank on pages built before they were saved)
   { key: 'flag4', label: 'flag: Pro lower bound (log)', f: q => q.flag4 === undefined ? NaN : lg(q.flag4), floor: .3 }, // Pro-like events in files without Pro settings
   { key: 'flag5', label: 'flag: Euk below chl:size cut (log)', f: q => q.flag5 === undefined ? NaN : lg(q.flag5), floor: .3 },
+  // flag 10: Euks with very long side-scatter pulses, kept in class 1 / 12; a chain-forming diatom index (blank on pages built before it was saved; 0 in preserved runs, where it is off)
+  { key: 'flag10', label: 'flag 10: long-pulse Euk, chain index (log)', f: q => q.flag10 === undefined ? NaN : lg(q.flag10), floor: .35 },
   // catch-all Euk and Syn, each as a share of its class (blank on pages built before the split)
   { key: 'catch', label: 'catch-all Euk share of Euk', f: q => q.catchall_euk_share, floor: .04, abs: v => v > .25 },
   { key: 'catchsyn', label: 'catch-all Syn share of Syn', f: q => q.catchall_syn_share, floor: .04 },
@@ -565,7 +567,7 @@ function side() {
     ['Syn ref size / chl', `${fmt(f.syn_ref_size)} / ${fmt(f.syn_ref_BL3)}`], ['Syn ref PE:chl / GL2:GL3', `${fmt(f.syn_ref_PEchl)} / ${fmt(f.syn_ref_GL2GL3)}`],
     ['Syn types A / B / C / D', `${fmt(f.syn_type1)} / ${fmt(f.syn_type2)} / ${fmt(f.syn_type3)} / ${fmt(f.syn_type4)}`], ['untyped Syn (share)', `${fmt(f.syn_untyped)} (${fmt(f.syn_untyped_share)})`],
     ['Syn typing', f.syn_mix_method ? `${f.syn_mix_method}, types ${f.syn_mix_keep}` + (f.syn_mix_method === 'mixture' ? `; ambiguous ${fmt(f.syn_ambiguous)} (${fmt(f.syn_ambiguous_share)})` : '') : '–'],
-    ['flags: ' + R.flag_names.join(' / '), R.flag_names.map((_, i) => fmt(f['flag' + (i + 1)])).join(' / ')], ['crypto-type events, split', `${fmt(f.crypto_n)}, ${f.crypto_split_accepted ? 'two groups' : 'PE floor'}`],
+    ['flags: ' + R.flag_names.join(' / '), R.flag_names.map((_, i) => fmt(f['flag' + (i + 1)])).join(' / ')], ['long-pulse Euks, flag 10 (ref SSC A/H)', f.flag10 === undefined ? '–' : `${fmt(f.flag10)} (${fmt(f.long_pulse_ref_median)})`], ['crypto-type events, split', `${fmt(f.crypto_n)}, ${f.crypto_split_accepted ? 'two groups' : 'PE floor'}`],
     ['mixture components', f.ncomp], ['trigger-edge pile', f.edge_pile_frac, 3], ['laser-dropout share of Syn', f.dropout_frac_syn, 3],
     ['time burst: bins / run time / events', f.burst_frac_time === undefined ? '–' : f.burst_n > 0 ? `${f.burst_bins} of 100 / ${Math.round(100 * f.burst_frac_time)}% / ${f.burst_n} (${(100 * f.burst_share).toFixed(1)}%)` : 'none'],
     ['late start: run time cut / events', f.late_flag == null ? '–' : f.late_flag === 1 ? `${Math.round(100 * f.late_frac)}% / ${f.late_n}` : f.late_flag === 2 ? 'late, no plateau: not corrected' : 'none'],
