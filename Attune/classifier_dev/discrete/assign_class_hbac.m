@@ -189,7 +189,17 @@ if h.syn_tail.on
     tail = false(n, 1);
     for g = unique(cz(syn))'
         m = syn & cz == g;
-        if median(pex(m) - op) < h.syn_tail.max_pexr && median(chlx(m) - oc) < h.syn_tail.max_chlxr, tail(m) = true; end
+        mp = median(pex(m) - op); mc = median(chlx(m) - oc);
+        if mp < h.syn_tail.max_pexr && mc < h.syn_tail.max_chlxr, tail(m) = true;
+        elseif h.syn_tail.part_on && mp < h.syn_tail.part_max_pexr && mc < h.syn_tail.part_max_chlxr
+            % Partial: a group mixing real Syn with the PE tail of a huge Pro population
+            % (EN688 C12N24, 250,000 Pro/mL: one group of 4,406 auto Syn at median 0.54 /
+            % 0.11; 18,800 Syn/mL in its Pro run, 55,000 auto, 21,000 hand) loses only its
+            % events below syn_tail.part_drop_pexr; dropping it whole took all its Syn
+            % (Dec 2026; C12N24 55,000 -> 17,300 per mL. Groups up to 0.7 took real Syn:
+            % EN617 C17N17, group at 0.70, 1.32x -> 0.53x its PE-run count)
+            tail(m & pex - op < h.syn_tail.part_drop_pexr) = true;
+        end
     end
     syn = syn & ~tail; chl_ex = chl_ex & ~tail; phyto = phyto & ~tail;
     info.n_syn_tail = sum(tail);
@@ -399,7 +409,14 @@ function [class, s] = hbac_large_pro(class, F, chlSSC, dS, stain, g)
 % C16N03, TN368 C116N12, C10N14; no further hand Euks moved; the same at
 % min_stain -0.6 to -0.3. lp.min_n counts all candidates and at least
 % lp.min_frac_stained of them must be stained: EN687 C16N02 has 235 candidates
-% (176 hand Pro), 194 stained, so a stained count against min_n turned it off
+% (176 hand Pro), 194 stained, so a stained count against min_n turned it off.
+% Dec 2026, scored against CHL-run Euk and Pro-run counts (11 cruises, 690 runs):
+% min_n 200 -> 50 and ratio 1.5 -> 1.0 turn it on in 17 more runs. Deep runs at 2-7x
+% their CHL-run Euks come to ~1x, and the Pro they gain match their Pro runs (AR38
+% C10N03 152 vs 162 events, EN644 C08N03 131 vs 139); EN688 C12N17 94 -> 39 Euks
+% (43 expected). Runs within 30% of the CHL count 362 -> 374, over 1.5x 68 -> 56;
+% 0.2% of hand Euks moved, mostly EN644 C09N08 (1.32x -> 0.62x) and EN688 C01N21
+% (1.34x -> 0.64x), where small Euks sit among the large Pro
 s = struct('accepted', false, 'n', 0, 'n_other_euk', 0, 'n_stained', 0);
 cand = class == 1 & F.BL3 < g.max_BL3 & chlSSC < g.max_chlSSC & dS < -g.min_below_sybr;
 s.n = sum(cand); s.n_other_euk = sum(class == 1 & ~cand); s.n_stained = sum(cand & stain > g.min_stain);
