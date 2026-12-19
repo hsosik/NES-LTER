@@ -28,6 +28,10 @@ function [class, info] = assign_class_hbac(fcsdat, fcshdr, ref, cfg)
 %            than cfg.hbac.bact_max_SSC, and on or above the floor cfg.hbac.bact_floor
 %   Syn below a clear GL2 valley among the run's Syn, junk-like (cfg.hbac.syn_valley),
 %            are unassigned
+%   Syn groups on the bacteria's PE tail (cfg.hbac.syn_tail) are not Syn: bacteria
+%            if they pass the bacteria rules
+%   Syn below a clear BL1 valley with modest PE over the SYBR line (cfg.hbac.syn_bl1valley):
+%            bacteria if they pass the bacteria rules
 % Hand-gated SYBR runs, 24 runs on 6 cruises (examine_hbac, Nov 2026):
 %   bacteria chlx 0.35 +- 0.14, pex -0.52 +- 0.18 in every cruise;
 %   BL1 - SSC 1st percentile ~0; SSC 5-95% -2.6 to -1.5
@@ -115,6 +119,7 @@ phyto = chl_ex | (pe_ex & synlike & ~lowchl);
 % highest group are Syn, the rest stays bacteria (14 runs: 97% of hand Syn kept, 3.8% of
 % the other events there taken in; syngmm, Nov 2026)
 info.syn_method = 'rules'; info.syn_gmm = struct('n', 0, 'K', NaN, 'mu', []);
+cz = zeros(n, 1);
 if h.syn_gmm.on
     zone = pex - op > h.syn_gmm.min_pexr & F.SSC < h.syn_max_SSC & F.SSC > h.syn_min_SSC & isfinite(F.GL2) & isfinite(F.BL3);
     iz = find(zone); info.syn_gmm.n = numel(iz);
@@ -169,9 +174,40 @@ end
 % cloud under ~13 bright events, stain 0.38). Those events are left unassigned
 % (Dec 2026; 10 whole cruises, 752 runs: 6,515 events removed in 25 runs, 35 of 1.74
 % million hand Syn)
+% Syn groups on the bacteria's PE tail: in runs with few or no Syn the fit (or the rules)
+% make Syn of the brightest-PE stained events at the top of the bacteria cloud, with chl
+% on the bacteria line and PE only ~0.1 above the bacteria's 95th percentile (EN688
+% C10N12, 150 m: 735 auto Syn, 9 expected from the PE run; C12N15, C07N21, EN720
+% C16N02: 11,781). Per fitted group (all of a run's Syn where there was no fit): median
+% PE over the SYBR line (pex - op) below syn_tail.max_pexr and median chl over it
+% (chlx - oc) below syn_tail.max_chlxr -> not Syn, left to the bacteria rules (Dec 2026,
+% 11 cruises against PE-run Syn: 35 groups, false Syn in low-Syn runs 16,388 -> 7,683
+% events, runs within 20% of the PE count 408 -> 409 of 530, 0.05% of hand Syn; real
+% dim Syn groups sit at 0.57 / 0.19, EN687 C10N13, EN644 C19N18)
+info.n_syn_tail = 0;
+if h.syn_tail.on
+    tail = false(n, 1);
+    for g = unique(cz(syn))'
+        m = syn & cz == g;
+        if median(pex(m) - op) < h.syn_tail.max_pexr && median(chlx(m) - oc) < h.syn_tail.max_chlxr, tail(m) = true; end
+    end
+    syn = syn & ~tail; chl_ex = chl_ex & ~tail; phyto = phyto & ~tail;
+    info.n_syn_tail = sum(tail);
+end
 [drop, info.syn_valley] = hbac_syn_valley(syn, F.GL2, chlSSC, stain, h.syn_valley);
 syn = syn & ~drop; chl_ex = chl_ex & ~drop; phyto = phyto | drop;
 info.n_syn_valley = sum(drop);
+% Junk under a BL1 valley: barely stained particles with Syn pigment (EN688 C12N23: a
+% cloud tapering to low BL1 at GL2 - BL1 ~0.7, 5,810 auto Syn, 50 hand) pass every Syn
+% rule. Among the run's Syn, the deepest clear valley in BL1 (KDE); the group below it is
+% not Syn if its median PE over the SYBR line (pex - op) is below
+% syn_bl1valley.max_low_pexr: junk groups 1.1-1.4, while very PE-bright real Syn whose
+% stain reads low sit at 2.4-3.0 (AR38, EN627, EN644). Dropped events go to the
+% bacteria rules (Dec 2026, 11 cruises against PE-run Syn: runs within 20% 409 -> 415
+% of 530, over 1.5x 8 -> 4, 0.18% of hand Syn; C12N23 3,374 Syn vs 3,270 PE run)
+[drop, info.syn_bl1valley] = hbac_syn_bl1valley(syn, F.BL1, pex - op, h.syn_bl1valley);
+syn = syn & ~drop; chl_ex = chl_ex & ~drop; phyto = phyto & ~drop;
+info.n_syn_bl1valley = sum(drop);
 % Euks below the SYBR spectrum: unstained particles with BL1 near its floor show chl
 % and PE "excess" at the stained bacteria's own PE:chl (op - oc, ~ -0.8); with Syn at
 % PE:chl > -0.9 they were split between Syn and Euk (EN715 C18N14: 657 Syn, 571 Euk
@@ -305,6 +341,37 @@ lo = syn & GL2 < s.cut; s.n_low = sum(lo); s.n_high = sum(syn & GL2 >= s.cut);
 if ~any(lo), return, end
 s.low_chlSSC = median(chlSSC(lo)); s.low_stain = median(stain(lo));
 if s.dip < v.max_dip && s.n_low >= v.min_low && s.n_high >= max(v.min_high, v.min_high_frac * s.n_low) && s.low_chlSSC < v.max_low_chlSSC && s.low_stain < v.max_low_stain
+    drop = lo; s.applied = true;
+end
+end
+
+function [drop, s] = hbac_syn_bl1valley(syn, BL1, pexr, v)
+% Valleys in the BL1 density of the run's Syn (KDE, bandwidth v.bw, grid v.grid); dip =
+% valley density / the lower of the highest densities either side. Of the valleys with at
+% least v.min_low Syn below and v.min_high (and v.min_high_frac of the number below)
+% above, the deepest; the Syn below it are dropped if dip < v.max_dip and their median
+% PE over the SYBR line is below v.max_low_pexr
+drop = false(size(syn));
+s = struct('cut', NaN, 'dip', NaN, 'n_low', 0, 'n_high', 0, 'low_pexr', NaN, 'applied', false);
+if ~v.on, return, end
+x = BL1(syn); x = x(isfinite(x));
+if numel(x) < v.min_n, return, end
+g = v.grid(1):v.grid(2):v.grid(3); d = ksdensity(x, g, 'Bandwidth', v.bw);
+[~, ip] = findpeaks(d);
+if numel(ip) < 2, return, end
+best = Inf;
+for p = 1:numel(ip) - 1
+    [m, iv] = min(d(ip(p):ip(p + 1))); iv = iv + ip(p) - 1;
+    nl = sum(x < g(iv)); nh = numel(x) - nl;
+    if nl < v.min_low || nh < max(v.min_high, v.min_high_frac * nl), continue, end
+    dd = m / min(max(d(1:iv)), max(d(iv:end)));
+    if dd < best, best = dd; s.cut = g(iv); end
+end
+if ~isfinite(best), return, end
+s.dip = best;
+lo = syn & BL1 < s.cut; s.n_low = sum(lo); s.n_high = sum(syn & BL1 >= s.cut);
+s.low_pexr = median(pexr(lo));
+if s.dip < v.max_dip && s.low_pexr < v.max_low_pexr
     drop = lo; s.applied = true;
 end
 end
