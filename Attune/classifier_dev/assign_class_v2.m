@@ -175,16 +175,24 @@ if isfield(edge, 'BL3'), chl_min = max(chl_min, edge.BL3 + sig.trigger_margin); 
 % GL2 - GL4: no-PE Euks -4 to -2, Syn, cryptos and clumps above -2 (chl_fill.max_GL2GL4), every
 % cruise surveyed (bead-relative units); GL2-saturated events are left out (their GL2 - GL4
 % slides down toward the Euks as GL4 brightens). Events with both BL3 and GL4 saturated, and
-% saturated PE cells, keep the capped BL3. F.BL3_raw keeps the measured value
+% saturated PE cells, keep the capped BL3. F.BL3_raw keeps the measured value.
+% Soft clipping (chl_fill.soft_frac, 19 Dec 2026; user call): BL3-H compresses before it clips.
+% AR95, 78 files, ~105,000 no-PE events: binned by GL4-predicted chl, measured BL3 leaves the
+% GL4 line about 0.08 log below the BL3-H maximum; binned by measured BL3, events pile up from
+% 0.89 of the maximum (900-1,000 per 0.01 log below it, 1,361 at 0.89-0.91 rising to 3,295 at
+% 0.95-0.98), most of them unflagged by sat_frac (0.98), so the filled chl left a gap above the
+% ceiling. Events at or above soft_frac of the maximum are left out of the fits and take the
+% larger of measured and GL4 chl
 F.BL3_raw = F.BL3;
-info.chl_fill = struct('n', 0, 'n_sat', 0, 'fit', [NaN NaN NaN], 'ceil', NaN);
+info.chl_fill = struct('n', 0, 'n_sat', 0, 'fit', [NaN NaN NaN], 'ceil', NaN, 'line', 0);
 chl_filled = false(n, 1);
 if isfield(sig, 'chl_fill') && sig.chl_fill.on && isfield(finfo.col, 'GL4') && finfo.col.GL4 > 0 && finfo.col.BL3 > 0
     CF = sig.chl_fill;
     satB0 = sat_col(fcsdat, finfo.col.BL3, sig.sat_frac);
+    softB = satB0; if isfield(CF, 'soft_frac'), softB = satB0 | sat_col(fcsdat, finfo.col.BL3, CF.soft_frac); end
     nopeb = F.GL2 - F.GL4 < CF.max_GL2GL4 & ~sat_col(fcsdat, finfo.col.GL2, sig.sat_frac) & ~pdrop;
-    [F.BL3, info.chl_fill.fit, chl_filled] = gl4_chl(F, nopeb, satB0, sat_col(fcsdat, finfo.col.GL4, sig.sat_frac), ...
-        finfo.floor.GL4, chl_min, CF.min_n, CF.min_r, nopeb);
+    [F.BL3, info.chl_fill.fit, chl_filled, info.chl_fill.line] = gl4_chl(F, nopeb, softB, sat_col(fcsdat, finfo.col.GL4, sig.sat_frac), ...
+        finfo.floor.GL4, chl_min, CF.min_n, CF.min_r, nopeb, satB0, CF);
     info.chl_fill.n = sum(chl_filled); info.chl_fill.n_sat = sum(satB0);
     if any(satB0), info.chl_fill.ceil = min(F.BL3_raw(satB0)); end
 end
@@ -2636,14 +2644,6 @@ L.ex = F.BL2 - F.GL2;
 L.shortfall = max(0, sig.syn_typeA_min_above_floor - min(F.BL2 - finfo.floor.BL2, F.GL2 - finfo.floor.GL2));
 L.bmx = (F.BL2 - finfo.floor.BL2 + F.GL2 - finfo.floor.GL2) / 2;
 L.GL2 = F.GL2; L.GL2GL3 = F.GL2GL3;
-info.label_ref = L;
-[class, info] = class_labels(class, info, sig);
-info.flag_names = {'Syn-pigment particle, low chl (degraded Syn/Euk, grazer, detritus)' 'below Euk chl gap' ...
-    'trigger-noise pile at the chl edge (capped files)' 'Pro-like (no PE, no larger than Syn) in a file without Pro settings: Pro lower bound' ...
-    'Euk chl:size cut (low chl for its size)' 'green part of a split Syn, merged into the preceding blue part: not counted' ...
-    'unpaired green part of a split Syn (Syn-like PE under green, no SSC/chl pulse): separate Syn count' ...
-    'unpaired blue part of a split Syn (no green-laser PE): not counted' 'unpaired green part, not Syn-like: not counted'};
-info.syn_type_names = sig.syn_type_names; info.syn_type_edges = sig.syn_type_edges;
 % long-pulse Euks (flag 10, sig.long_pulse, live; user OK 19 Dec 2026): SSC log10(A/H) of events with
 % unsaturated chl at the GL4 position above long_pulse.min_chl_H; class_labels compares them with the
 % file's Euk median once the classes are final. Not in green-loss files (no green-laser chl)
@@ -2653,6 +2653,14 @@ if isfield(sig, 'long_pulse') && sig.long_pulse.on && ~info.greenloss && isfield
     L.lp_ssc_ah = log10(max(sa, 1) ./ max(sh, 1));
     L.lp_ok = fcsdat(:, finfo.col.GL4) > sig.long_pulse.min_chl_H & ~sat_col(fcsdat, finfo.col.GL4, sig.sat_frac) & ~pdrop;
 end
+info.label_ref = L;
+[class, info] = class_labels(class, info, sig);
+info.flag_names = {'Syn-pigment particle, low chl (degraded Syn/Euk, grazer, detritus)' 'below Euk chl gap' ...
+    'trigger-noise pile at the chl edge (capped files)' 'Pro-like (no PE, no larger than Syn) in a file without Pro settings: Pro lower bound' ...
+    'Euk chl:size cut (low chl for its size)' 'green part of a split Syn, merged into the preceding blue part: not counted' ...
+    'unpaired green part of a split Syn (Syn-like PE under green, no SSC/chl pulse): separate Syn count' ...
+    'unpaired blue part of a split Syn (no green-laser PE): not counted' 'unpaired green part, not Syn-like: not counted'};
+info.syn_type_names = sig.syn_type_names; info.syn_type_edges = sig.syn_type_edges;
 info.syn_typeA_min_above_floor = sig.syn_typeA_min_above_floor; info.syn_typeA_dim_slope = sig.syn_typeA_dim_slope;
 [F, info] = chl_fill_pe(F, info, class, fcsdat, finfo, sig, satch);
 info.features = F;
@@ -2678,10 +2686,11 @@ info.chl_fill.n_pe = 0; info.trace.chl_filled_pe = false(n, 1);
 if ~isfield(sig, 'chl_fill') || ~sig.chl_fill.on || ~isfield(sig.chl_fill, 'pe_on') || ~sig.chl_fill.pe_on, return, end
 if ~isfield(finfo.col, 'GL4') || finfo.col.GL4 == 0 || finfo.col.BL3 == 0, return, end
 CF = sig.chl_fill;
-sB = sat_col(fcsdat, finfo.col.BL3, sig.sat_frac);
+sH = sat_col(fcsdat, finfo.col.BL3, sig.sat_frac);
+sB = sH; if isfield(CF, 'soft_frac'), sB = sH | sat_col(fcsdat, finfo.col.BL3, CF.soft_frac); end %soft clipping, as the early fill
 if ~any(sB(:) & (class(:) == 4 | class(:) == 5)), return, end
 sG4 = sat_col(fcsdat, finfo.col.GL4, sig.sat_frac); sBL2 = satch('BL2');
-c0 = min(F.BL3_raw(sB));
+c0 = min(F.BL3_raw(sB)); if any(sH), c0 = min(F.BL3_raw(sH)); end
 base = ~sB & ~sG4 & isfinite(F.GL4) & F.GL4 > finfo.floor.GL4 + 1 & F.BL3_raw > c0 - CF.pe_window;
 nf = info.chl_fill.fit; filled = false(n, 1);
 ws = warning('off', 'stats:statrobustfit:IterationLimit');
@@ -2700,11 +2709,12 @@ for cl = [4 5]
     end
     s3 = s & isnan(pred);
     if any(s3) && all(isfinite(nf(1:2))) && sum(ref) >= CF.min_n && corr(F.GL4(ref), F.BL3_raw(ref)) >= CF.min_r
-        off = median(F.BL3_raw(ref) - (nf(1) + nf(2) * F.GL4(ref)));
+        rt = ref & F.BL3_raw > c0 - 1; if sum(rt) < CF.min_n, rt = ref; end %offset near the top, where the no-PE line is fitted (top_window)
+        off = median(F.BL3_raw(rt) - (nf(1) + nf(2) * F.GL4(rt)));
         pred(s3) = nf(1) + nf(2) * F.GL4(s3) + off;
     end
     f = s & isfinite(pred);
-    F.BL3(f) = max(F.BL3_raw(f), pred(f)); filled = filled | f;
+    F.BL3(f) = max(F.BL3_raw(f), pred(f)); f = f & (sH | F.BL3 > F.BL3_raw); filled = filled | f;
 end
 warning(ws);
 F.PEchl(filled) = F.GL2(filled) - F.BL3(filled);
@@ -2811,20 +2821,42 @@ for cs = C.cell
 end
 end
 
-function [chl, fit, filled] = gl4_chl(F, isref, satB, satG4, floorGL4, chl_min, min_n, min_r, fillok)
+function [chl, fit, filled, how] = gl4_chl(F, isref, satB, satG4, floorGL4, chl_min, min_n, min_r, fillok, hardB, CF)
 % chl for saturated BL3 from GL4 (680/40 under the green laser; sig.chl_fill): BL3 on GL4 by a
 % robust reduced-major-axis line through the reference events (isref) with neither saturated, if
 % there are at least min_n and their correlation is at least min_r; never below the capped BL3.
-% filled: the events given GL4 chl (BL3 saturated, GL4 not, and fillok)
-chl = F.BL3; fit = [NaN NaN NaN]; filled = false(size(chl));
+% filled: the events given GL4 chl (BL3 saturated or soft-clipped, GL4 not, and fillok): every
+% hard-saturated one (hardB), soft-clipped ones only where GL4 chl is above the measured BL3.
+% Top window (CF.top_window, 19 Dec 2026; user call): BL3 on GL4 is not one straight line in every
+% file (AR104: flatter over the top ~1 log, steeper below; some files mix groups with different
+% ratios), and the whole-range line ran high at the ceiling. The line used is an OLS fit (BL3 on GL4)
+% through the reference events whose whole-range prediction is top_window to top_gap log below
+% the clipping level (chosen by GL4, so not selected on BL3), if there are at least top_min_n and
+% its slope is top_slope(1)-top_slope(2) times the whole-range slope; else the whole-range slope
+% through the window's median (at least min_n), else the whole-range line. Pseudo-ceiling test
+% (AR95 72 files, AR104 40; ceiling lowered 0.5 log): median error -0.01 log on both cruises, no
+% file beyond 0.1 (whole-range line +0.02 AR95, +0.13 AR104 with 32 of 40 files beyond 0.1);
+% lowered 1.0 log: +0.01 / +0.06 (whole-range +0.02 / +0.06)
+% how: 0 none, 1 whole-range line, 2 window slope through window median, 3 window OLS
+chl = F.BL3; fit = [NaN NaN NaN]; filled = false(size(chl)); how = 0;
 ef = isref & ~satB & ~satG4 & isfinite(F.GL4) & F.GL4 > floorGL4 + 1 & F.BL3 > chl_min + 0.5;
 if sum(ef) < min_n, return, end
 r_ = corr(F.GL4(ef), F.BL3(ef));
 if r_ < min_r, return, end
-sl = mad(F.BL3(ef), 1) / mad(F.GL4(ef), 1); ic = median(F.BL3(ef)) - sl * median(F.GL4(ef));
+sl = mad(F.BL3(ef), 1) / mad(F.GL4(ef), 1); ic = median(F.BL3(ef)) - sl * median(F.GL4(ef)); how = 1;
+if nargin >= 11 && isfield(CF, 'top_window') && any(satB)
+    cs = min(F.BL3(satB)); pa = ic + sl * F.GL4;
+    w = ef & pa > cs - CF.top_window & pa < cs - CF.top_gap;
+    if sum(w) >= CF.top_min_n
+        q = polyfit(F.GL4(w), F.BL3(w), 1);
+        if q(1) >= CF.top_slope(1) * sl && q(1) <= CF.top_slope(2) * sl, sl = q(1); ic = q(2); how = 3; end
+    end
+    if how == 1 && sum(w) >= min_n, ic = median(F.BL3(w) - sl * F.GL4(w)); how = 2; end
+end
 fit = [ic sl r_];
 filled = satB & ~satG4 & isfinite(F.GL4) & fillok;
 chl(filled) = max(F.BL3(filled), ic + sl * F.GL4(filled));
+if nargin >= 10, filled = filled & (hardB | chl > F.BL3); end
 end
 
 function s = sat_col(fcsdat, j, frac)
