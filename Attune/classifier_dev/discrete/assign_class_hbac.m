@@ -25,7 +25,9 @@ function [class, info] = assign_class_hbac(fcsdat, fcshdr, ref, cfg)
 %            bacteria if stained)
 %   bacteria (9) the rest that is stained (BL1 - SSC > cfg.hbac.stain_min),
 %            above the BL1 trigger edge + cfg.hbac.bl1_edge_margin and no larger
-%            than cfg.hbac.bact_max_SSC
+%            than cfg.hbac.bact_max_SSC, and on or above the floor cfg.hbac.bact_floor
+%   Syn below a clear GL2 valley among the run's Syn, junk-like (cfg.hbac.syn_valley),
+%            are unassigned
 % Hand-gated SYBR runs, 24 runs on 6 cruises (examine_hbac, Nov 2026):
 %   bacteria chlx 0.35 +- 0.14, pex -0.52 +- 0.18 in every cruise;
 %   BL1 - SSC 1st percentile ~0; SSC 5-95% -2.6 to -1.5
@@ -157,6 +159,19 @@ if h.syn_gmm.on
         end
     end
 end
+% Junk streak under the Syn in GL2: a particle streak just above the bacteria in GL2 vs
+% BL3 (PE:chl ~0.5 above the bacteria's, chl:size ~0.8, little stain) can outnumber the
+% real Syn, set the run's chl:size cut from itself and pass every Syn rule (AR38 C04N08:
+% 1,023 auto vs 89 hand Syn, cut 0.28). Real Syn sit higher in PE (GL2), past a clear
+% density valley. Among the run's Syn, find the deepest GL2 valley; the group below it
+% is not Syn if the valley is clear and that group has junk-like chl:size and stain and
+% at least syn_valley.min_high Syn stay above it (EN617 C02N16: the hand Syn are a big dim
+% cloud under ~13 bright events, stain 0.38). Those events are left unassigned
+% (Dec 2026; 10 whole cruises, 752 runs: 6,515 events removed in 25 runs, 35 of 1.74
+% million hand Syn)
+[drop, info.syn_valley] = hbac_syn_valley(syn, F.GL2, chlSSC, stain, h.syn_valley);
+syn = syn & ~drop; chl_ex = chl_ex & ~drop; phyto = phyto | drop;
+info.n_syn_valley = sum(drop);
 % Euks below the SYBR spectrum: unstained particles with BL1 near its floor show chl
 % and PE "excess" at the stained bacteria's own PE:chl (op - oc, ~ -0.8); with Syn at
 % PE:chl > -0.9 they were split between Syn and Euk (EN715 C18N14: 657 Syn, 571 Euk
@@ -186,7 +201,16 @@ seuk = class == 0 & ~syn & F.SSC > h.bact_max_SSC & chlx - oc > h.euk_stained_mi
     & PEchl - (op - oc) < -h.euk_stained_below_sybr;
 class(seuk) = 1; info.n_stained_euk = sum(seuk);
 [class, info.large_pro] = hbac_large_pro(class, F, chlSSC, PEchl - (op - oc), stain, h.lp);
-bact =~phyto & stain > h.stain_min & F.BL1 > e.BL1 + h.bl1_edge_margin & F.SSC <= h.bact_max_SSC;
+% Bacteria floor above the BL1 trigger: noise piles up within ~0.15 of the trigger edge,
+% reaching higher at small SSC (a valley at ~0.25-0.35 above the edge at SSC -3), so
+% bacteria need BL1 at least bact_floor.base above the edge, plus bact_floor.slope per
+% log SSC below bact_floor.knee; the events below stay unassigned (Dec 2026; 10 whole
+% cruises, 752 runs: auto/hand bacteria within 5% 387 -> 720 runs, 0.17% of hand
+% bacteria lost)
+fl = h.bact_floor; floor_y = max(h.bl1_edge_margin, fl.base + fl.slope * max(0, fl.knee - F.SSC));
+bact = ~phyto & stain > h.stain_min & F.BL1 > e.BL1 + h.bl1_edge_margin & F.SSC <= h.bact_max_SSC;
+info.n_bact_floor = sum(bact & F.BL1 < e.BL1 + floor_y);
+bact = bact & F.BL1 >= e.BL1 + floor_y;
 class(bact) = 9;
 % Pro streaks under the chl-excess cut: the bacteria's BL3 - BL1 spread grows toward the
 % BL1 floor (AR39B C06N20: robust SD 0.18 at BL1 -1.7, 0.07 at -0.5), so one cut for the
@@ -246,6 +270,35 @@ info.chlx = [oc sc cut_c]; info.pex = [op sp cut_p];
 info.bact_type_names = info.hna.names;
 info.counts = struct('syn', sum(class == 2), 'euk', sum(class == 1), 'pro', sum(class == 7), 'bact', sum(class == 9), ...
     'lna', info.hna.n_lna, 'hna', info.hna.n_hna);
+end
+
+function [drop, s] = hbac_syn_valley(syn, GL2, chlSSC, stain, v)
+% Deepest valley in the GL2 density of the run's Syn (KDE, bandwidth v.bw); dip = valley
+% density / the lower of the highest densities either side. The Syn below the valley are
+% dropped if dip < v.max_dip, at least v.min_low below and v.min_high (and v.min_high_frac
+% of the number below) above, and the lower
+% group's median chl:size < v.max_low_chlSSC and median stain (BL1 - SSC) < v.max_low_stain
+drop = false(size(syn));
+s = struct('cut', NaN, 'dip', NaN, 'n_low', 0, 'n_high', 0, 'low_chlSSC', NaN, 'low_stain', NaN, 'applied', false);
+if ~v.on, return, end
+x = GL2(syn); x = x(isfinite(x));
+if numel(x) < v.min_n, return, end
+g = linspace(min(x) - 0.2, max(x) + 0.2, 300); d = ksdensity(x, g, 'Bandwidth', v.bw);
+[~, ip] = findpeaks(d);
+if numel(ip) < 2, return, end
+best = Inf;
+for p = 1:numel(ip) - 1
+    [m, iv] = min(d(ip(p):ip(p + 1))); iv = iv + ip(p) - 1;
+    dd = m / min(max(d(1:iv)), max(d(iv:end)));
+    if dd < best, best = dd; s.cut = g(iv); end
+end
+s.dip = best;
+lo = syn & GL2 < s.cut; s.n_low = sum(lo); s.n_high = sum(syn & GL2 >= s.cut);
+if ~any(lo), return, end
+s.low_chlSSC = median(chlSSC(lo)); s.low_stain = median(stain(lo));
+if s.dip < v.max_dip && s.n_low >= v.min_low && s.n_high >= max(v.min_high, v.min_high_frac * s.n_low) && s.low_chlSSC < v.max_low_chlSSC && s.low_stain < v.max_low_stain
+    drop = lo; s.applied = true;
+end
 end
 
 function [class, s] = hbac_large_pro(class, F, chlSSC, dS, stain, g)
