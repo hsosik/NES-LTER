@@ -2639,7 +2639,62 @@ info.flag_names = {'Syn-pigment particle, low chl (degraded Syn/Euk, grazer, det
     'unpaired blue part of a split Syn (no green-laser PE): not counted' 'unpaired green part, not Syn-like: not counted'};
 info.syn_type_names = sig.syn_type_names; info.syn_type_edges = sig.syn_type_edges;
 info.syn_typeA_min_above_floor = sig.syn_typeA_min_above_floor; info.syn_typeA_dim_slope = sig.syn_typeA_dim_slope;
+[F, info] = chl_fill_pe(F, info, class, fcsdat, finfo, sig, satch);
 info.features = F;
+end
+
+function [F, info] = chl_fill_pe(F, info, class, fcsdat, finfo, sig, satch)
+% chl for saturated BL3 in PE cells (sig.chl_fill.pe_on, 19 Dec 2026; user call), after the
+% classes are final: it changes chl only, never a class. The early fill (sig.chl_fill) covers the
+% no-PE branch only, because PE raises GL4 by energy transfer to chl (about 0.8 log). Here each
+% class has its own fit, through its unsaturated events within pe_window of the BL3 ceiling
+% (at least min_n):
+%  crypto (class 4): BL3 on GL4 and BL2 (blue-excited PE, on scale where GL2 saturates; robust
+%    multiple regression, fitted-measured correlation at least min_r); BL2-saturated cryptos
+%    take the line below
+%  Euk with Syn (class 5) and BL2-saturated cryptos: the file's no-PE line (sig.chl_fill fit)
+%    shifted by the class's median offset from it
+% Never below the capped BL3. AR95 test (78 files, ceiling lowered 0.5 / 1.0 log): crypto error
+% median -0.015 / -0.022, 90% within 0.07 / 0.12 log; class 5 shifted line -0.04 / -0.05,
+% 0.15 / 0.17 (the no-PE fill: +0.03, 0.13 / 0.14). One line for both classes put class 5 chl
+% 0.24-0.42 log low; GL2 in place of BL2 is saturated in 95% of saturated cryptos
+n = numel(class);
+info.chl_fill.n_pe = 0; info.trace.chl_filled_pe = false(n, 1);
+if ~isfield(sig, 'chl_fill') || ~sig.chl_fill.on || ~isfield(sig.chl_fill, 'pe_on') || ~sig.chl_fill.pe_on, return, end
+if ~isfield(finfo.col, 'GL4') || finfo.col.GL4 == 0 || finfo.col.BL3 == 0, return, end
+CF = sig.chl_fill;
+sB = sat_col(fcsdat, finfo.col.BL3, sig.sat_frac);
+if ~any(sB(:) & (class(:) == 4 | class(:) == 5)), return, end
+sG4 = sat_col(fcsdat, finfo.col.GL4, sig.sat_frac); sBL2 = satch('BL2');
+c0 = min(F.BL3_raw(sB));
+base = ~sB & ~sG4 & isfinite(F.GL4) & F.GL4 > finfo.floor.GL4 + 1 & F.BL3_raw > c0 - CF.pe_window;
+nf = info.chl_fill.fit; filled = false(n, 1);
+ws = warning('off', 'stats:statrobustfit:IterationLimit');
+for cl = [4 5]
+    s = sB & ~sG4 & isfinite(F.GL4) & class(:) == cl;
+    if ~any(s), continue, end
+    ref = base & class(:) == cl; pred = nan(n, 1);
+    if cl == 4
+        r2 = ref & ~sBL2 & isfinite(F.BL2); s2 = s & ~sBL2 & isfinite(F.BL2);
+        if sum(r2) >= CF.min_n && any(s2)
+            b = robustfit(double([F.GL4(r2) F.BL2(r2)]), double(F.BL3_raw(r2)));
+            if b(2) > 0 && corr(b(1) + b(2) * F.GL4(r2) + b(3) * F.BL2(r2), F.BL3_raw(r2)) >= CF.min_r
+                pred(s2) = b(1) + b(2) * F.GL4(s2) + b(3) * F.BL2(s2);
+            end
+        end
+    end
+    s3 = s & isnan(pred);
+    if any(s3) && all(isfinite(nf(1:2))) && sum(ref) >= CF.min_n && corr(F.GL4(ref), F.BL3_raw(ref)) >= CF.min_r
+        off = median(F.BL3_raw(ref) - (nf(1) + nf(2) * F.GL4(ref)));
+        pred(s3) = nf(1) + nf(2) * F.GL4(s3) + off;
+    end
+    f = s & isfinite(pred);
+    F.BL3(f) = max(F.BL3_raw(f), pred(f)); filled = filled | f;
+end
+warning(ws);
+F.PEchl(filled) = F.GL2(filled) - F.BL3(filled);
+F.chlSSC(filled) = F.BL3(filled) - F.size(filled);
+info.chl_fill.n_pe = sum(filled); info.trace.chl_filled_pe = filled;
 end
 
 function key = gmm_cache_key(Xfit, st, K, nfit)
