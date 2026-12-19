@@ -201,6 +201,14 @@ seuk = class == 0 & ~syn & F.SSC > h.bact_max_SSC & chlx - oc > h.euk_stained_mi
     & PEchl - (op - oc) < -h.euk_stained_below_sybr;
 class(seuk) = 1; info.n_stained_euk = sum(seuk);
 [class, info.large_pro] = hbac_large_pro(class, F, chlSSC, PEchl - (op - oc), stain, h.lp);
+% Unstained Euks with little chl for their size are particles: a band just under the Euks
+% in BL3 vs SSC (EN661 C01N09: 1,567 auto vs 168 hand Euk) and unstained events off the BL1
+% floor whose BL3 - BL1 looks high (EN688 C04N15). Euks with chl:size below
+% euk_lowchl.max_chlSSC and stain (BL1 - SSC) below euk_lowchl.max_stain are unassigned
+% (Dec 2026; 11 cruises, 596 runs with >= 50 hand Euk: within 20% 348 -> 375, above 1.5x
+% 79 -> 43; 1.4% of hand Euk lost, mostly the low edge of hand gates in runs already low)
+lowe = class == 1 & chlSSC < h.euk_lowchl.max_chlSSC & stain < h.euk_lowchl.max_stain;
+class(lowe) = 0; info.n_euk_lowchl = sum(lowe);
 % Bacteria floor above the BL1 trigger: noise piles up within ~0.15 of the trigger edge,
 % reaching higher at small SSC (a valley at ~0.25-0.35 above the edge at SSC -3), so
 % bacteria need BL1 at least bact_floor.base above the edge, plus bact_floor.slope per

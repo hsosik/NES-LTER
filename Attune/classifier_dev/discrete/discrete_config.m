@@ -165,6 +165,8 @@ cfg.hbac.euk_below_sybr = 0.3;   %Euk: PE:chl at least this below the stained ba
 cfg.hbac.euk_stained_min_chlx = 0.15;  %stained Euks (SYBR raises BL1, small chl excess): larger than bacteria, chl
 cfg.hbac.euk_stained_below_sybr = 0.3; %excess above this and PE:chl at least this below the bacteria's (lost hand Euks
                                        %chl excess median 0.46, PE:chl -0.48 below)
+cfg.hbac.euk_lowchl.max_chlSSC = 1.0; %Euks (after the large-Pro step) with chl:size below this ...
+cfg.hbac.euk_lowchl.max_stain = 0;    %... and stain (BL1 - SSC) below this are particles: unassigned (EN661 C01N09 band, EN688 C04N15)
 % large deep Pro named Euk (assign_class_hbac hbac_large_pro): Pro-like "Euks" become Pro where they
 % dominate; hand Pro named Euk (deep runs): chl:size 1.10-1.30 (25-75%), BL3 0.01-0.19; hand Euks
 % chl:size 1.58-1.92, BL3 0.72-1.33
