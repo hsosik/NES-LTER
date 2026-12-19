@@ -306,7 +306,7 @@ function setView(mode) {
 }
 function castKey(i) { const c = F[i].cast; return c > 0 ? c : Infinity; }
 function niskinKey(i) { const n = F[i].niskin; return n > 0 ? n : Infinity; }
-if (F.some(f => f.cast > 0)) $('xmode').querySelector('[value=cn]').hidden = false;
+if (F.some(f => f.cast > 0)) { $('xmode').querySelector('[value=cn]').hidden = false; $('xmode').value = 'cn'; } // preserved pages open in cast / niskin order
 function visible(i) {
   // the shown file nearest to file i
   if (pos[i] >= 0) return i;
@@ -861,7 +861,7 @@ function go(i) {
   cur = Math.max(0, Math.min(N - 1, i));
   const f = F[cur], p = pos[cur];
   $('slider').value = Math.max(0, p);
-  $('fidx').textContent = V.length === N ? `${cur + 1} / ${N}` : (p >= 0 ? `${p + 1} / ${V.length} (file ${cur + 1} of ${N})` : `file ${cur + 1} of ${N}, not in this view`); $('fname').textContent = f.file; $('ftime').textContent = f.time.replace('T', ' ') + (sampleTxt(f) ? '  ·  ' + sampleTxt(f) : '');
+  $('fidx').textContent = V.length === N ? `${p + 1} / ${N}` : (p >= 0 ? `${p + 1} / ${V.length} (file ${cur + 1} of ${N})` : `file ${cur + 1} of ${N}, not in this view`); $('fname').textContent = f.file; $('ftime').textContent = f.time.replace('T', ' ') + (sampleTxt(f) ? '  ·  ' + sampleTxt(f) : '');
   badge(); drawFrame(); side(); review(); drawStrips();
   document.querySelectorAll('#list tr[data-i]').forEach(tr => tr.classList.toggle('cur', +tr.dataset.i === cur));
   history.replaceState(null, '', '#' + (cur + 1));
