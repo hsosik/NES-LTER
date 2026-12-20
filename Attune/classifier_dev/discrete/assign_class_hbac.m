@@ -190,7 +190,16 @@ if h.syn_tail.on
     for g = unique(cz(syn))'
         m = syn & cz == g;
         mp = median(pex(m) - op); mc = median(chlx(m) - oc);
-        if mp < h.syn_tail.max_pexr && mc < h.syn_tail.max_chlxr, tail(m) = true;
+        if mp < h.syn_tail.max_pexr && mc < h.syn_tail.max_chlxr
+            % Dropped whole, except clearly Syn events: EN688 C08N22's real Syn (437 of 557
+            % hand Syn, PE over the line ~1.0, stain 0.45, chl:size 1.29) share one group with
+            % the PE tail of 330,000 Pro/mL (median 0.45 / 0.08), so the whole group went
+            % (165 Syn vs 1,605 in its PE run). Events at least keep_pexr over the line with
+            % stain and chl:size at least keep_min_stain / keep_min_chlSSC stay Syn; the
+            % stain and chl:size limits keep out the unstained low-chl:size junk the keep
+            % alone let back (EN688 C07N01 19 -> 64 Syn vs 5 in its PE run, C04N09, AR39B C13N02)
+            tail(m & ~(pex - op >= h.syn_tail.keep_pexr & stain >= h.syn_tail.keep_min_stain ...
+                & chlSSC >= h.syn_tail.keep_min_chlSSC)) = true;
         elseif h.syn_tail.part_on && mp < h.syn_tail.part_max_pexr && mc < h.syn_tail.part_max_chlxr
             % Partial: a group mixing real Syn with the PE tail of a huge Pro population
             % (EN688 C12N24, 250,000 Pro/mL: one group of 4,406 auto Syn at median 0.54 /
