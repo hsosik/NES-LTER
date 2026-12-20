@@ -436,7 +436,8 @@ function [class, s] = large_pro(class, info, cfg, pro_run)
 % lowest chl:size group becomes Pro only if it is lower than the other Euk
 % groups by at least lp_min_d_chlSSC (chl:size) and lp_min_d_GL2GL3, lp_min_sep
 % of its SDs away, small (median size < Syn + lp_size_above_syn) and dim
-% (median BL3 < lp_max_BL3); its events under those size and BL3 limits move.
+% (median BL3 < lp_max_BL3); its events under those size and BL3 limits move, if at
+% least lp_min_gmm_n.
 % Hand-gated preserved Pro vs Euks at size -1.3 to -0.6: chl:size 1.09 vs 1.70,
 % GL2:GL3 -0.10 vs 0.34 (single events overlap; GL3 near its floor).
 g = cfg.sig;
@@ -488,40 +489,67 @@ if g.lp_fit_above_floor, cand = cand(F.chlSSC(cand) >= g.lp_min_chlSSC); end
 s.ncand = numel(cand);
 if numel(cand) < g.lp_min_n, return, end
 X = [F.chlSSC(cand) F.GL2GL3(cand)];
-rng(cfg.seed, 'twister')
-opts = statset('MaxIter', 300);
-best = []; bic = Inf;
-for K = 1:3
-    try
-        gk = fitgmdist(X, K, 'RegularizationValue', 1e-3, 'Replicates', 3, 'Options', opts);
-    catch
-        continue
+% diagnostic (cfg.sig.lp_diag_seeds, not set in the config): the fit decision across seeds, s.diag rows
+% [K sep d_chlSSC d_GL2GL3 n_pro], n_pro 0 where another test fails (classes unchanged)
+if isfield(g, 'lp_diag_seeds') && ~isempty(g.lp_diag_seeds)
+    s.diag = NaN(numel(g.lp_diag_seeds), 5); rs = rng; %[K sep d_chlSSC d_GL2GL3 n_pro if all other tests pass, else 0]
+    for k = 1:numel(g.lp_diag_seeds)
+        bk = lp_fit(X, g.lp_diag_seeds(k), g);
+        if isempty(bk) || bk.NumComponents < 2, s.diag(k, 1) = 1; continue, end
+        [sk, dk, lk] = lp_sep(bk); pk = posterior(bk, X); ik = pk(:, lk) > 0.5;
+        okk = dk(1) >= g.lp_min_d_chlSSC && dk(2) >= g.lp_min_d_GL2GL3 && bk.mu(lk, 1) >= g.lp_min_chlSSC ...
+            && median(F.size(cand(ik))) < syn_size + g.lp_size_above_syn && median(F.BL3(cand(ik))) < g.lp_max_BL3;
+        nk = sum(ik & F.size(cand) < syn_size + g.lp_size_above_syn & F.BL3(cand) < g.lp_max_BL3);
+        s.diag(k, :) = [bk.NumComponents sk dk nk * okk];
     end
-    if gk.BIC < bic - 10 * (K > 1), best = gk; bic = gk.BIC; end
+    rng(rs);
 end
+best = lp_fit(X, cfg.seed, g);
 if isempty(best) || best.NumComponents < 2
     if use_lda, [class, s] = large_pro_lda(class, F, syn_size, g, s, euk); end
     return
 end
 p = posterior(best, X);
+[s.sep, d, lo, mo] = lp_sep(best);
+inlo = p(:, lo) > 0.5;
+s.mu = [best.mu(lo, :) median(F.size(cand(inlo))) median(F.BL3(cand(inlo))); mo NaN NaN];
+ok = d(1) >= g.lp_min_d_chlSSC && d(2) >= g.lp_min_d_GL2GL3 && s.sep >= g.lp_min_sep && best.mu(lo, 1) >= g.lp_min_chlSSC ...
+    && s.mu(1, 3) < syn_size + g.lp_size_above_syn && s.mu(1, 4) < g.lp_max_BL3;
+pro = cand(inlo & F.size(cand) < syn_size + g.lp_size_above_syn & F.BL3(cand) < g.lp_max_BL3);
+if ~ok || numel(pro) < max(g.lp_min_group_n, g.lp_min_gmm_n)
+    if use_lda, [class, s] = large_pro_lda(class, F, syn_size, g, s, euk); end
+    return
+end
+class(pro) = 7;
+s.accepted = true; s.n = numel(pro); s.method = 'gmm';
+end
+
+function best = lp_fit(X, seed, g)
+% large_pro group fit: K = 1-3 in [chl:size, GL2:GL3], best BIC (K > 1 must win by 10)
+rng(seed, 'twister') %(state not restored, as before: later fits continue from it)
+reps = 3; if isfield(g, 'lp_replicates'), reps = g.lp_replicates; end
+opts = statset('MaxIter', 300);
+best = []; bic = Inf;
+for K = 1:3
+    try
+        gk = fitgmdist(X, K, 'RegularizationValue', 1e-3, 'Replicates', reps, 'Options', opts);
+    catch
+        continue
+    end
+    if gk.BIC < bic - 10 * (K > 1), best = gk; bic = gk.BIC; end
+end
+end
+
+function [sep, d, lo, mo] = lp_sep(best)
+% separation of the lowest chl:size group from the weighted mean of the others, in the
+% lowest group's own SDs (Mahalanobis)
 [~, lo] = min(best.mu(:, 1));
 others = setdiff(1:best.NumComponents, lo);
 w = best.ComponentProportion(others) / sum(best.ComponentProportion(others));
 mo = w * best.mu(others, :); %weighted mean of the other Euk groups
 d = mo - best.mu(lo, :);
 S = best.Sigma(:, :, lo);
-s.sep = sqrt(d / S * d');
-inlo = p(:, lo) > 0.5;
-s.mu = [best.mu(lo, :) median(F.size(cand(inlo))) median(F.BL3(cand(inlo))); mo NaN NaN];
-ok = d(1) >= g.lp_min_d_chlSSC && d(2) >= g.lp_min_d_GL2GL3 && s.sep >= g.lp_min_sep && best.mu(lo, 1) >= g.lp_min_chlSSC ...
-    && s.mu(1, 3) < syn_size + g.lp_size_above_syn && s.mu(1, 4) < g.lp_max_BL3;
-pro = cand(inlo & F.size(cand) < syn_size + g.lp_size_above_syn & F.BL3(cand) < g.lp_max_BL3);
-if ~ok || numel(pro) < g.lp_min_group_n
-    if use_lda, [class, s] = large_pro_lda(class, F, syn_size, g, s, euk); end
-    return
-end
-class(pro) = 7;
-s.accepted = true; s.n = numel(pro); s.method = 'gmm';
+sep = sqrt(d / S * d');
 end
 
 function [class, s] = large_pro_lda(class, F, syn_size, g, s, euk)
