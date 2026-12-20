@@ -85,6 +85,7 @@ cfg.sig.pro_floor.on = true;              %drop a trigger-floor cluster called P
 cfg.sig.pro_floor.max_above_edge = 0.3;   %... floor peak of auto Pro BL3 within this of the BL3 edge ...
 cfg.sig.pro_floor.min_sep = 0.3;          %... a second peak at least this above it ...
 cfg.sig.pro_floor.min_peak = 20;          %... both peaks at least this many events per 0.05 bin ...
+cfg.sig.pro_floor.pool = true;            %... found on Pro plus unassigned no-PE pool events at Pro size, not on Pro alone (EN688 pro_hi C01N21)
 cfg.sig.pro_floor.max_valley_ratio = 0.25;%... and the valley between below this x the smaller peak
 cfg.sig.floor_syn.on = true;    %unassign low-chl Syn without Syn-like PE (assign_class_discrete; AR77 pro_C13N16 trigger-floor particles). Held-out sets: pro 0.8679 -> 0.8697 (9 runs better, 3 worse), CHL 0.9071 -> 0.9077 (22/2); PE ~0 with AR43 C05N24 -0.05, so not PE runs
 cfg.sig.floor_syn.runtypes = {'pro' 'CHL'}; %... in these run types
@@ -265,6 +266,8 @@ cfg.sig.synpart_cap = struct('on', true, 'max_ratio', 2, 'min_syn', 20); %class 
 cfg.sig.euk_mid_pe = struct('on', true, 'runtypes', {{'CHL', 'PE'}}, 'K', 3, 'min_n', 300, 'min_dmu', 0.6, 'max_dchlSSC', -0.18, 'max_sd', 0.15, 'w', [0.03 0.5], 'max_syn_above', 1.2, 'max_gl2_above', 0.2); %highest-PE:chl group of a 3-group fit to Euk [chl:size, PE:chl]: narrow, lower chl:size, near Syn, PE (GL2) no brighter than the other Euks + 0.2 -> unassigned (EN655 C01N11/C07N13, EN668 C001N15 PE; assign_class_discrete)
 cfg.sig.split.refit_min_chlSSC = 0.2; %Syn reference above syn_comp_cap_size: refit the PE GMM without events at chl:size <= this (detritus), kept only if Syn then sits at Syn size (EN608 C030N09 CHL; assign_class_discrete)
 cfg.sig.nope.pro_trigger_band = 0.2; %a dominant no-PE basin failing the chl-spread test is measured again without events within this of the BL3 trigger; if it passes, it is Pro and those trigger-band events are unassigned (0: off; EN688 (1) pro_hi C07N23/C05N23/C05N24; assign_class_v2)
+cfg.sig.nope.pro_strip_ratio = 2;    %... and the same band is unassigned where it holds more than this x the band mirrored through the largest Pro basin's BL3 peak (a pile on the trigger, not the Pro tail; EN688 pro_hi C02N22, TN368 C100N24, EN644 C12N18)
+cfg.sig.nope.below_pool_min_chlSSC = 0; %below-pool Pro rescue only at chl:size >= this (EN688 pro_hi C01N24/C01N23 wedge at -0.15)
 cfg.sig.nope.noise_max_GL2GL3 = 0.1;  %noise basins: non-Pro basins with median GL2:GL3 below this ...
 cfg.sig.nope.noise_max_above_edge = 0.4; %... peaking less than this above the chl trigger are unassigned
 cfg.sig.prolike_off_pe = true;        %no Pro-like Euk cut in PE runs

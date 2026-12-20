@@ -354,7 +354,15 @@ end
 % (fired on no other held-out pro run, 105 runs)
 info.pro_floor = struct('valley', NaN, 'n_removed', 0);
 if cfg.sig.pro_floor.on && isfield(info.trigger_edges, 'BL3') && sum(class == 7) >= 200
-    v = pro_floor_valley(info.features.BL3(class == 7), info.trigger_edges.BL3, cfg.sig.pro_floor);
+    % ... on Pro plus the unassigned no-PE pool events at Pro size (pro_floor.pool, dev Dec 2026), so the valley test
+    % does not depend on which trigger-floor events earlier Pro rules happened to take (EN688 (1) pro_hi C01N21:
+    % a 28,600-event pile basin at BL3 -1.69 was seen only while the below-pool rescue added 3,600 floor events)
+    pop_ = class == 7;
+    if isfield(cfg.sig.pro_floor, 'pool') && cfg.sig.pro_floor.pool && isfield(info, 'trace') && isfield(info.trace, 'pool')
+        q_ = quantile(info.features.size(class == 7), [0.05 0.95]);
+        pop_ = pop_ | (info.trace.pool(:) & class == 0 & info.features.size >= q_(1) & info.features.size <= q_(2));
+    end
+    v = pro_floor_valley(info.features.BL3(pop_), info.trigger_edges.BL3, cfg.sig.pro_floor);
     if isfinite(v)
         f = class == 7 & info.features.BL3 < v;
         class(f) = 0; info.pro_floor = struct('valley', v, 'n_removed', sum(f));

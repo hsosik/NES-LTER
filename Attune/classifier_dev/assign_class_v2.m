@@ -979,6 +979,9 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
         info.nope.n_below_pool_pro = 0;
         if isfield(sig.nope, 'below_pool_pro_sd') && any(B.pro) && ~basin_only
             cnd = has_chl & ~has_pe & ~pile_ev & class == 0 & ~nope_tail & F.chlSSC <= sig.detritus_max_chlSSC_pro & isfinite(F.size) & isfinite(F.BL3);
+            % ... with chl:size at least nope.below_pool_min_chlSSC (preserved only, dev Dec 2026): EN688 pro_hi C01N24/C01N23,
+            % a wedge at chl:size -0.15 next to a trigger-cut Pro cluster, 4,200-4,800 Pro, nearly none hand Pro
+            if isfield(sig.nope, 'below_pool_min_chlSSC'), cnd = cnd & F.chlSSC >= sig.nope.below_pool_min_chlSSC; end
             if split_on, cnd = cnd & ~sp_keep; end
             cnd = find(cnd); dz = inf(size(cnd));
             for kb_ = find(B.pro)'
@@ -1007,7 +1010,22 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
         end
         % trigger-band events of a dominant basin accepted only without them (nope.pro_trigger_band) are not Pro
         info.nope.n_trigger_band_unas = 0;
-        if isfield(sig.nope, 'pro_trigger_band') && sig.nope.pro_trigger_band > 0 && any(B.pro & B.tband)
+        % ... and the same band where it is a pile on the trigger rather than the Pro tail (nope.pro_strip_ratio, preserved
+        % only, dev Dec 2026): in the largest Pro basin's catchment, the band holds more than pro_strip_ratio x the events
+        % in the band mirrored through the basin's BL3 peak (a symmetric cluster puts about as many in each). Only where
+        % the peak is at least the band above the trigger; a peak inside the band is a trigger-cut cluster (EN688 pro_hi
+        % C02N22: band 14,296, mirror 950, hand gates stop above it; C01N24: peak 0.11 above, not tested)
+        strip_ = false; info.nope.pro_strip_ratio = NaN;
+        if isfield(sig.nope, 'pro_strip_ratio') && sig.nope.pro_strip_ratio > 0 && isfield(sig.nope, 'pro_trigger_band') && sig.nope.pro_trigger_band > 0 && isfield(edge, 'BL3') && any(B.pro)
+            [~, kk_] = max(B.n .* B.pro); bd_ = sig.nope.pro_trigger_band; y_ = B.y(kk_);
+            if y_ - edge.BL3 >= bd_
+                mem_ = info.nope.ev_basin_tmp == kk_;
+                nb_ = sum(mem_ & F.BL3 >= edge.BL3 & F.BL3 < edge.BL3 + bd_); nm_ = sum(mem_ & F.BL3 > 2 * y_ - edge.BL3 - bd_ & F.BL3 <= 2 * y_ - edge.BL3);
+                info.nope.pro_strip_ratio = nb_ / max(nm_, 1); strip_ = nb_ >= 50 && info.nope.pro_strip_ratio > sig.nope.pro_strip_ratio;
+            end
+        end
+        info.nope.pro_strip = strip_;
+        if isfield(sig.nope, 'pro_trigger_band') && sig.nope.pro_trigger_band > 0 && (any(B.pro & B.tband) || strip_)
             tb_ = class == 7 & info.trace.pro_src >= 1 & info.trace.pro_src <= 3 & F.BL3 < edge.BL3 + sig.nope.pro_trigger_band;
             class(tb_) = 0; info.trace.pro_src(tb_) = 0; tp = setdiff(tp(:), find(tb_)); info.nope.n_trigger_band_unas = sum(tb_);
         end
