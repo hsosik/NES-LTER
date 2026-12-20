@@ -1,4 +1,5 @@
-addpath('C:\GitHubRepositories\NES-LTER\Attune')
+attune_dir = fileparts(fileparts(mfilename('fullpath'))); % ...\NES-LTER2\Attune
+addpath(attune_dir, fullfile(attune_dir, 'classifier_dev')) % fca_readfcs, bead_peak
 printNow = 0;
 saveNow = 1;
 attune_par = {'SSC-A';'GL1-A'; 'FSC-A'; 'SSC-H';'GL1-H';'FSC-H'}; attune_min = -200;
@@ -63,6 +64,7 @@ fcsT.dat{n+2} = cat(1,fcsT.dat{ind});
 ibd = contains(fcsT.file, 'bead');
 tempT = table;
 AttuneSizeCal_smoothhists = table;
+AttuneMode = table; % log-space modes, filled in the loop
 for ip = 1:length(attune_par)
     f1 = ip*2-1;
     f2 = ip*2;
@@ -74,11 +76,15 @@ for ip = 1:length(attune_par)
     tlod(f2) = tiledlayout(4,6);
     for i = 1:height(fcsT)
         dat = fcsT.dat{i}.(attune_par{ip});
+        % mode in log space: KDE peak of log10 signal (bead_peak), as in the
+        % Nov 2026 calibrations; linear-bin histogram modes read 0.03-0.19 log
+        % low for broad populations (CALIBRATION_SUMMARY.md section 3)
+        AttuneMode.(attune_par{ip})(i) = 10^bead_peak(log10(dat(dat > 0)));
         [N, edges] = histcounts(dat(dat>attune_min & dat<prctile(dat(:),95)*2),300);
         att_val = edges(1:end-1) + diff(edges)/2;
         vname = regexprep(fcsT.file{i}, '.fcs', '');
         if startsWith(vname, 'beads')
-            vname = strcat(vname,'_', fcsT.run_date{i});
+            vname = strcat(vname,'_', fcsT.runDate{i});
         end
         if ibd(i)
             figure(f1)
@@ -133,16 +139,19 @@ end
 %%
 par = AttuneSizeCal_smoothhists.Properties.VariableNames;
 files = AttuneSizeCal_smoothhists{:,1}.Properties.VariableNames;
-AttuneMode = table;
+% old linear-bin modes (peak of the smoothed linear histograms), kept for comparison only
+AttuneModeLinear = table;
 for ip = 1:length(par)
     for ii = 1:length(files)
         att = AttuneSizeCal_smoothhists.(par{ip}).(files{ii});
         [att_max, attind] = max(att(:,2));
-        AttuneMode.(par{ip})(ii) = att(attind,1);
+        AttuneModeLinear.(par{ip})(ii) = att(attind,1);
     end
 end
-AttuneMode.Row = files';
-AttuneMode.run_date = datetime(extractBefore(AttuneMode.Row,'_'));
+AttuneModeLinear.Row = files';
+AttuneModeLinear.run_date = datetime(extractBefore(AttuneModeLinear.Row,'_'));
+AttuneMode.Row = files'; % same row order as fcsT (one hist per file, in order)
+AttuneMode.run_date = AttuneModeLinear.run_date;
 
 %%
 t = AttuneMode.Row';
@@ -170,9 +179,9 @@ AttuneMode.label = labelstr';
 
 %%
 if saveNow
-    notes = {'Created with compile_attune_histograms.m'};
+    notes = {'Created with compile_attune_histograms.m'; 'AttuneMode = log-space KDE mode (bead_peak of log10 signal), Dec 2026; AttuneModeLinear = old linear-bin histogram mode'};
     fout = ['\\sosiknas1\lab_data\Attune\Size_calibration_July2026\AttuneSummary_saved_' datestr(now, 'ddmmmyyyy')]; 
-    save(fout, 'AttuneMode', 'AttuneSizeCal_smoothhists', 'notes', 'fcsT')
+    save(fout, 'AttuneMode', 'AttuneModeLinear', 'AttuneSizeCal_smoothhists', 'notes', 'fcsT')
     disp('Results saved:')
     disp(fout)
 end
