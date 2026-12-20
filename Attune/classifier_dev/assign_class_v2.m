@@ -773,7 +773,7 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
         [b, B, ball] = density_basins(F.size(ip), F.BL3(ip), sig.nope);
         info.trace.basin = zeros(n, 1); info.trace.basin(ip) = b; %(trace only)
         B.pro = false(height(B), 1); B.sd_chl = NaN(height(B), 1); B.sd_size = NaN(height(B), 1); B.pile = false(height(B), 1);
-        B.f_edge = NaN(height(B), 1); B.pile_edge = false(height(B), 1); B.lp_score = NaN(height(B), 1); B.e_dAH = NaN(height(B), 1); B.e_sd = NaN(height(B), 1); B.e_rho = NaN(height(B), 1); B.share = NaN(height(B), 1); B.c11 = NaN(height(B), 1); B.c12 = NaN(height(B), 1); B.c22 = NaN(height(B), 1);
+        B.f_edge = NaN(height(B), 1); B.pile_edge = false(height(B), 1); B.lp_score = NaN(height(B), 1); B.e_dAH = NaN(height(B), 1); B.e_sd = NaN(height(B), 1); B.e_rho = NaN(height(B), 1); B.share = NaN(height(B), 1); B.c11 = NaN(height(B), 1); B.c12 = NaN(height(B), 1); B.c22 = NaN(height(B), 1); B.tband = false(height(B), 1);
         lo = finfo.floor.SSC + 0.1; if isfield(edge, 'SSC'), lo = max(lo, edge.SSC); end
         pk_min = sig.nope.pro_min_peak; if ~pro_measured && isfield(sig.nope, 'pro_min_peak_chl_runs'), pk_min = max(pk_min, sig.nope.pro_min_peak_chl_runs); end
         for k = 1:height(B)
@@ -831,7 +831,20 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
             B.share(k) = numel(m) / numel(ip);
             ss_lim = sig.nope.pro_max_sd_size;
             if isfield(sig.nope, 'pro_sd_dominant_frac') && B.share(k) >= sig.nope.pro_sd_dominant_frac && numel(m) >= sig.nope.pro_sd_dominant_min_n, ss_lim = sig.nope.pro_max_sd_size_dominant; end
-            compact = sb <= sig.nope.pro_max_sd_chl && ss <= ss_lim && ~B.pile(k) && B.f(k) >= pk_min;
+            sc_lim = sig.nope.pro_max_sd_chl;
+            % ... or, with nope.pro_trigger_band (preserved only, dev Dec 2026), a dominant basin's chl spread is
+            % measured without the events within that band of the BL3 trigger, and if it then passes those
+            % trigger-band events are left out of Pro below (EN688 (1) pro_hi C07N23/C05N23: the trigger strip of
+            % dim Pro and particles, hand-unassigned, lifts the spread to 0.31-0.33)
+            if isfield(sig.nope, 'pro_trigger_band') && sig.nope.pro_trigger_band > 0 && isfield(edge, 'BL3') && isfield(sig.nope, 'pro_sd_dominant_frac') && ...
+                    B.share(k) >= sig.nope.pro_sd_dominant_frac && numel(m) >= sig.nope.pro_sd_dominant_min_n && sb > sc_lim
+                mt_ = mn(F.BL3(mn) >= edge.BL3 + sig.nope.pro_trigger_band);
+                if numel(mt_) >= 20
+                    sbt = 1.4826 * mad(F.BL3(mt_), 1);
+                    if sbt <= sc_lim, sb = sbt; B.sd_chl(k) = sbt; B.tband(k) = true; end
+                end
+            end
+            compact = sb <= sc_lim && ss <= ss_lim && ~B.pile(k) && B.f(k) >= pk_min;
             if basin_only && isfield(sig.nope, 'pro_max_saddle_chl_runs') && B.sad(k) > sig.nope.pro_max_saddle_chl_runs * B.f(k), compact = false; end
             B.pro(k) = px < syns + sig.nope.pro_max_size_rel_syn && px <= sig.pro_max_size_abs && px >= syns - sig.pro_max_size_below_syn && ...
                 py < sig.pro_max_BL3 && pc <= sync + sig.pro_max_chlSSC_above_syn && pc >= sync - chl_lim && compact;
@@ -881,7 +894,7 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
                         py < sig.pro_max_BL3 && pc <= sync + sig.pro_max_chlSSC_above_syn && pc >= sync - chl_lim;
                     if ~ok_, continue, end
                     r = B(k, :); r.x = px; r.y = py; r.f = SB.f(j); r.n = numel(m); r.pro = true; r.pile = false;
-                    r.sd_chl = sbj; r.sd_size = ssj; r.f_edge = NaN; r.pile_edge = false;
+                    r.sd_chl = sbj; r.sd_size = ssj; r.f_edge = NaN; r.pile_edge = false; r.tband = false;
                     B = [B; r]; kn = height(B); info.nope.sub_rows(end + 1) = kn; %#ok<AGROW>
                     b(pos(sb_ == j)) = kn; ball(pos(sball == j)) = kn; b(pos(sball == j & sb_ ~= j)) = 0;
                     info.nope.n_sub_pro = info.nope.n_sub_pro + sum(sball == j);
@@ -991,6 +1004,12 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
                 F.size <= syns + sig.nope.large_tail_max_above_syn & abs(F.chlSSC - pcs) <= sig.nope.large_tail_max_dchlSSC;
             if split_on, cnd = cnd & ~sp_keep; end
             class(cnd) = 7; info.trace.pro_src(cnd) = 4; tp = [tp(:); find(cnd)]; info.nope.n_large_tail_pro = sum(cnd);
+        end
+        % trigger-band events of a dominant basin accepted only without them (nope.pro_trigger_band) are not Pro
+        info.nope.n_trigger_band_unas = 0;
+        if isfield(sig.nope, 'pro_trigger_band') && sig.nope.pro_trigger_band > 0 && any(B.pro & B.tband)
+            tb_ = class == 7 & info.trace.pro_src >= 1 & info.trace.pro_src <= 3 & F.BL3 < edge.BL3 + sig.nope.pro_trigger_band;
+            class(tb_) = 0; info.trace.pro_src(tb_) = 0; tp = setdiff(tp(:), find(tb_)); info.nope.n_trigger_band_unas = sum(tb_);
         end
         % noise basins (nope.noise_max_GL2GL3 / noise_max_above_edge, dev Dec 2026): a non-Pro
         % basin with a red spectrum (median GL2:GL3 below the cut) whose peak sits just above
@@ -1908,8 +1927,15 @@ if any(class == 2)
     % scatter along the phyto diagonal); a Syn on a larger particle carries about one
     % Syn's chl on more scatter, so it falls clearly below the trend extended
     corez = class == 2 & abs(F.size - syn_core) < 2 * syn_size_sd;
+    info.syn_chl_trend_fallback = sum(corez) < sig.min_ref_n; info.syn_core_n = sum(corez);
     if sum(corez) >= sig.min_ref_n
         bt = robustfit(F.size(corez), F.BL3(corez));
+    elseif isfield(sig, 'syn_trend_fallback_slope')
+        % too few core Syn for a fit (sig.syn_trend_fallback_slope, dev Dec 2026): the line through the
+        % Syn centre (core size, Syn chl) at a typical within-cluster slope. The old fallback below has
+        % the slope-1 intercept with slope 0, a flat line ~1.2 log above the Syn chl, so every event
+        % was below the trend (EN688 (1) C03N01 CHL: [1.63 0], 536 class 8 with 22 Syn)
+        bt = [syn_BL3 - sig.syn_trend_fallback_slope * syn_core; sig.syn_trend_fallback_slope];
     else
         bt = [syn_BL3 - syn_core; 0];
     end

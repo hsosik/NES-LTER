@@ -151,6 +151,7 @@ cfg.sig.synpart_BL3_below = 0.5;   %chl within 3x below (partly digested) ...
 cfg.sig.synpart_BL3_above = 0.6;   %... to 4x above (several Syn) the file's Syn
 cfg.sig.synpart_min_size_above = 0.4; %scatter more than ~2.5x the file's Syn ...
 cfg.sig.synpart_size_sd = 3.5;     %... and beyond the file's Syn size spread (robust SDs), so the
+cfg.sig.syn_trend_fallback_slope = 0.65; %... with fewer than min_ref_n core Syn, the trend is the line through the Syn centre at this slope (median fitted slope 0.64 over 407 preserved hold-out runs; the old fallback was flat ~1.2 log above the Syn chl)
 cfg.sig.synpart_below_trend = 0.3;  %... and chl this far below the core Syn chl-vs-size trend extended to its size (large Syn follow the trend)
                                    %    large end of a broad summer Syn cluster stays Syn; no upper limit
 cfg.sig.synpart_wide = struct('on', true, 'PEchl_tol', 0.5, 'BL3_above', 1.0, 'below_trend', 0.15); %wider Syn on particle for events still unassigned after the catch-all

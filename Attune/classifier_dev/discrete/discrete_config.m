@@ -264,6 +264,7 @@ cfg.sig.split.syn_claim_cut_near = 0.4; cfg.sig.split.syn_claim_cut_band = 0.3; 
 cfg.sig.synpart_cap = struct('on', true, 'max_ratio', 2, 'min_syn', 20); %class 8 unassigned where it outnumbers Syn by more than max_ratio or Syn < min_syn (EN688 C03N01 CHL; assign_class_discrete)
 cfg.sig.euk_mid_pe = struct('on', true, 'runtypes', {{'CHL', 'PE'}}, 'K', 3, 'min_n', 300, 'min_dmu', 0.6, 'max_dchlSSC', -0.18, 'max_sd', 0.15, 'w', [0.03 0.5], 'max_syn_above', 1.2, 'max_gl2_above', 0.2); %highest-PE:chl group of a 3-group fit to Euk [chl:size, PE:chl]: narrow, lower chl:size, near Syn, PE (GL2) no brighter than the other Euks + 0.2 -> unassigned (EN655 C01N11/C07N13, EN668 C001N15 PE; assign_class_discrete)
 cfg.sig.split.refit_min_chlSSC = 0.2; %Syn reference above syn_comp_cap_size: refit the PE GMM without events at chl:size <= this (detritus), kept only if Syn then sits at Syn size (EN608 C030N09 CHL; assign_class_discrete)
+cfg.sig.nope.pro_trigger_band = 0.2; %a dominant no-PE basin failing the chl-spread test is measured again without events within this of the BL3 trigger; if it passes, it is Pro and those trigger-band events are unassigned (0: off; EN688 (1) pro_hi C07N23/C05N23/C05N24; assign_class_v2)
 cfg.sig.nope.noise_max_GL2GL3 = 0.1;  %noise basins: non-Pro basins with median GL2:GL3 below this ...
 cfg.sig.nope.noise_max_above_edge = 0.4; %... peaking less than this above the chl trigger are unassigned
 cfg.sig.prolike_off_pe = true;        %no Pro-like Euk cut in PE runs
