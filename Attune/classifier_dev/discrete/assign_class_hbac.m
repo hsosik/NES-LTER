@@ -327,6 +327,21 @@ if h.pro_ext.on && sum(class == 7) >= h.pro_ext.min_pro
         class(ib) = 7; info.n_pro_ext = numel(ib);
     end
 end
+% Small stained picoeuks below bact_max_SSC: hand Euks at SSC -1.6 to -1.2 (summer EN687
+% C13N16 / C13N19, EN655 C07N13) have chl over the SYBR line 0.35-0.54, chl:size ~1.65,
+% stain ~0.9 and PE:chl ~0.5 below the bacteria's, but fall under the chl-excess cut and
+% the size cap, so they ended up bacteria. After the Pro steps, unassigned or bacteria
+% events in that SSC range with all of these are Euk (cfg.hbac.picoeuk). The stain limit
+% keeps bright large Pro out (stain ~0.45; AR38 C12N15, EN644 C17N07 hand Pro). Dec 2026;
+% CHL-run Euks, 690 runs: within 30% 377 -> 408, under 0.5x 50 -> 40, over 1.5x 22 -> 22;
+% 53 runs >10% closer, 1 farther; 90% of the added events hand Euks.
+pk = h.picoeuk; info.n_picoeuk = 0;
+if pk.on
+    pe = (class == 0 | class == 9) & ~syn & F.SSC > pk.min_SSC & F.SSC <= h.bact_max_SSC ...
+        & chlx - oc > pk.min_chlx & chlSSC > pk.min_chlSSC & stain > pk.min_stain ...
+        & PEchl - (op - oc) < -pk.below_sybr & F.BL1 > pk.min_BL1;
+    class(pe) = 1; info.n_picoeuk = sum(pe);
+end
 info.chlx = [oc sc cut_c]; info.pex = [op sp cut_p];
 % HNA / LNA subtype of the bacteria (like info.syn_type; class 9 unchanged)
 [info.bact_type, info.hna] = hbac_hna_split(F.BL1, F.SSC, class == 9, h.hna);

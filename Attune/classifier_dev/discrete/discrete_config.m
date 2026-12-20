@@ -193,6 +193,13 @@ cfg.hbac.euk_stained_below_sybr = 0.3; %excess above this and PE:chl at least th
                                        %chl excess median 0.46, PE:chl -0.48 below)
 cfg.hbac.euk_stained_pro.max_BL3 = 0.4;     %stained-rule Euks (left after the large-Pro step) with BL3 below this ...
 cfg.hbac.euk_stained_pro.max_chlSSC = 1.15; %... and chl:size below this are the Pro / bacteria edge past bact_max_SSC: unassigned (EN688 C11N24, C04N20; 1.3 cut real EN687 small Euks)
+cfg.hbac.picoeuk.on = true;          %small stained picoeuks below bact_max_SSC become Euk (after the Pro steps; unassigned or bacteria events)
+cfg.hbac.picoeuk.min_SSC = -1.6;     %... with SSC above this (and at most bact_max_SSC)
+cfg.hbac.picoeuk.min_chlx = 0.25;    %... chl over the SYBR line (BL3 - BL1 - core) above this
+cfg.hbac.picoeuk.min_chlSSC = 1.4;   %... chl:size (BL3 - SSC) above this
+cfg.hbac.picoeuk.min_stain = 0.7;    %... stain (BL1 - SSC) above this: bright large Pro sit at ~0.45
+cfg.hbac.picoeuk.below_sybr = 0.3;   %... PE:chl at least this below the bacteria's
+cfg.hbac.picoeuk.min_BL1 = -1.7;     %... BL1 above this
 cfg.hbac.euk_lowchl.max_chlSSC = 1.2; %Euks (after the large-Pro step) with chl:size below this (was 1.0; EN688 C10N09 particle-cloud edge at 1.08; Dec 2026) ...
 cfg.hbac.euk_lowchl.max_stain = 0;    %... and stain (BL1 - SSC) below this are particles: unassigned (EN661 C01N09 band, EN688 C04N15)
 % large deep Pro named Euk (assign_class_hbac hbac_large_pro): Pro-like "Euks" become Pro where they
