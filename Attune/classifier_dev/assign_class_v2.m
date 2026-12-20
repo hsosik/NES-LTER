@@ -1021,7 +1021,17 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
             if y_ - edge.BL3 >= bd_
                 mem_ = info.nope.ev_basin_tmp == kk_;
                 nb_ = sum(mem_ & F.BL3 >= edge.BL3 & F.BL3 < edge.BL3 + bd_); nm_ = sum(mem_ & F.BL3 > 2 * y_ - edge.BL3 - bd_ & F.BL3 <= 2 * y_ - edge.BL3);
-                info.nope.pro_strip_ratio = nb_ / max(nm_, 1); strip_ = nb_ >= 50 && info.nope.pro_strip_ratio > sig.nope.pro_strip_ratio;
+                info.nope.pro_strip_ratio = nb_ / max(nm_, 1);
+                % ... or (nope.pro_strip_sd) against a Gaussian Pro cluster of that chl SD: the band's mean count per
+                % 0.05 bin over the peak's (3-bin mean), divided by what such a cluster puts in the band. Pro BL3
+                % distributions are skewed low, so the mirror overstates a pile (EN720 pro C19N15: mirror 5.0, a
+                % smooth hand-Pro tail; 0.85 against SD 0.3)
+                if isfield(sig.nope, 'pro_strip_sd') && sig.nope.pro_strip_sd > 0
+                    hc_ = histcounts(F.BL3(mem_), edge.BL3:0.05:(y_ + 0.6)); pk_ = max(movmean(hc_, 3)); nbin_ = round(bd_ / 0.05);
+                    ex_ = mean(exp(-0.5 * ((y_ - edge.BL3 - (0.025:0.05:bd_ - 0.025)) / sig.nope.pro_strip_sd) .^ 2));
+                    info.nope.pro_strip_ratio = mean(hc_(1:nbin_)) / max(pk_, 1) / ex_;
+                end
+                strip_ = nb_ >= 50 && info.nope.pro_strip_ratio > sig.nope.pro_strip_ratio;
             end
         end
         info.nope.pro_strip = strip_;
