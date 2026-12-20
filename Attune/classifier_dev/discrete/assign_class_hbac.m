@@ -250,7 +250,7 @@ class(seuk) = 1; info.n_stained_euk = sum(seuk);
 % Unstained Euks with little chl for their size are particles: a band just under the Euks
 % in BL3 vs SSC (EN661 C01N09: 1,567 auto vs 168 hand Euk) and unstained events off the BL1
 % floor whose BL3 - BL1 looks high (EN688 C04N15). Euks with chl:size below
-% euk_lowchl.max_chlSSC and stain (BL1 - SSC) below euk_lowchl.max_stain are unassigned
+% euk_lowchl.max_chlSSC and stain (BL1 - SSC) below euk_lowchl.max_stain are unassigned (max_chlSSC 1.0 -> 1.2, Dec 2026: EN688 C10N09 166 -> 16 Euks against ~7 in its CHL run; CHL-run Euks, 690 runs: over 1.5x 56 -> 24, under 0.5x 38 -> 47, 0.9% of hand Euks)
 % (Dec 2026; 11 cruises, 596 runs with >= 50 hand Euk: within 20% 348 -> 375, above 1.5x
 % 79 -> 43; 1.4% of hand Euk lost, mostly the low edge of hand gates in runs already low)
 lowe = class == 1 & chlSSC < h.euk_lowchl.max_chlSSC & stain < h.euk_lowchl.max_stain;
