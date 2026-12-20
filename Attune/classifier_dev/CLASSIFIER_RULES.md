@@ -350,18 +350,18 @@ The first that applies, in this order: 1, 2, 3, 5, 4. Split-Syn parts (6–9) al
 
 Noise and particles pile up just above each trigger (`trigger_edges`, per file), within about 0.15–0.3 log, where they overlap the dimmest real cells. Every class meets this pile. The rules that deal with it, by trigger:
 
-| Trigger | Rule | Class section | Kind |
-|---|---|---|---|
-| chl (BL3) | Capped trigger-noise pile, pre-2019 files: left out of every rule | Order, step 2 | fixed per file |
-| chl | Euk chl gap: deepest density minimum between the pile and the Euk peak | 1 Euk | per-file boundary |
-| chl | Euk chl:size cut only where a low chl:size pile is found (`pile_gate`, live) | 1 Euk | conditional |
-| chl | Pro in Euk runs: not Pro if the population is the pile (flag 3) | 7 Pro | conditional |
-| chl | Floor-pile valley below the Pro peak (`pro_floor`, preserved) | 7 Pro | conditional |
-| chl | Dominant Pro basin re-measured without the trigger band (`nope.pro_trigger_band`, preserved) | 7 Pro | conditional |
-| chl | Trigger pile under a Pro peak, against a Gaussian Pro tail (`nope.pro_strip_*`, preserved) | 7 Pro | conditional |
-| PE (GL2) | Faint group at the PE trigger below the Syn (`pe_syn_trim`, preserved PE runs) | 2 Syn | conditional |
-| stain (BL1) | Bacteria floor above the BL1 trigger (`hbac.bact_floor`) | 9 Bacteria | fixed |
-| stain | Pro at least 0.3 above the BL1 trigger (`hbac.pro_min_above_bl1_edge`) | 9 Bacteria | fixed |
+| Trigger | Rule | Class section | Kind | Runs |
+|---|---|---|---|---|
+| chl (BL3) | Capped trigger-noise pile, pre-2019 files: left out of every rule | Order, step 2 | fixed per file | both (v2 step), where files are capped |
+| chl | Euk chl gap: deepest density minimum between the pile and the Euk peak | 1 Euk | per-file boundary | both (`euk_gap_mid_cluster` refinement live only) |
+| chl | Euk chl:size cut only where a low chl:size pile is found (`pile_gate`) | 1 Euk | conditional | live (preserved runs cut without the gate) |
+| chl | Pro in Euk runs: not Pro if the population is the pile (flag 3) | 7 Pro | conditional | live (`pro_in_euk_runs` off in preserved) |
+| chl | Floor-pile valley below the Pro peak (`pro_floor`) | 7 Pro | conditional | preserved |
+| chl | Dominant Pro basin re-measured without the trigger band (`nope.pro_trigger_band`) | 7 Pro | conditional | preserved |
+| chl | Trigger pile under a Pro peak, against a Gaussian Pro tail (`nope.pro_strip_*`) | 7 Pro | conditional | preserved |
+| PE (GL2) | Faint group at the PE trigger below the Syn (`pe_syn_trim`) | 2 Syn | conditional | preserved PE runs |
+| stain (BL1) | Bacteria floor above the BL1 trigger (`hbac.bact_floor`) | 9 Bacteria | fixed | preserved SYBR runs |
+| stain | Pro at least 0.3 above the BL1 trigger (`hbac.pro_min_above_bl1_edge`) | 9 Bacteria | fixed | preserved SYBR runs |
 
 **Fixed or conditional.**
 - A fixed cut fits where the pile is instrument noise found in every run and the cells sit well above it. In SYBR runs the LNA bacteria mode is about 0.5 above the BL1 trigger, so the floor takes only the cloud's edge (0.17% of hand bacteria over 753 runs).
