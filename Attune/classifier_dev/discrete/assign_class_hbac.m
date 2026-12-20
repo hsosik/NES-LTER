@@ -247,6 +247,15 @@ seuk = class == 0 & ~syn & F.SSC > h.bact_max_SSC & chlx - oc > h.euk_stained_mi
     & PEchl - (op - oc) < -h.euk_stained_below_sybr;
 class(seuk) = 1; info.n_stained_euk = sum(seuk);
 [class, info.large_pro] = hbac_large_pro(class, F, chlSSC, PEchl - (op - oc), stain, h.lp);
+% Stained-rule Euks that look like the Pro / bacteria edge: just past bact_max_SSC the
+% stained-Euk rule takes the large end of the stained cloud (EN688 C11N24, C04N20, AR39B
+% C11N09: SSC ~ -1.1, BL3 ~ 0, chl:size 1.06-1.12, continuing the Pro column, no hand Euks)
+% where the large-Pro rule stays off. Those with BL3 below euk_stained_pro.max_BL3 and
+% chl:size below euk_stained_pro.max_chlSSC are unassigned (Dec 2026; CHL-run Euks, 690
+% runs: over 1.5x 24 -> 22, 0.09% of hand Euks. At chl:size 1.3 it took the low edge of
+% real small-Euk clusters in summer EN687, C13N19 / C13N16 at 1.23-1.26, 0.4% of hand Euks)
+spe = class == 1 & seuk & F.BL3 < h.euk_stained_pro.max_BL3 & chlSSC < h.euk_stained_pro.max_chlSSC;
+class(spe) = 0; info.n_euk_stained_pro = sum(spe);
 % Unstained Euks with little chl for their size are particles: a band just under the Euks
 % in BL3 vs SSC (EN661 C01N09: 1,567 auto vs 168 hand Euk) and unstained events off the BL1
 % floor whose BL3 - BL1 looks high (EN688 C04N15). Euks with chl:size below
