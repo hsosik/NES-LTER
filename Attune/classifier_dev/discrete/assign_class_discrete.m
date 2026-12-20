@@ -112,6 +112,18 @@ info.pe_trigger_band = struct('applied', false, 'n', 0, 'n_syn', 0, 'n_other', 0
 if strcmp(runtype, 'PE') && isfield(cfg.sig, 'pe_trigger_band') && cfg.sig.pe_trigger_band.on && isfield(info.trigger_edges, 'GL2')
     [class, info.pe_trigger_band] = pe_trigger_band(class, info, cfg.sig);
 end
+% Syn on particle where the file has few Syn (synpart_cap, dev Dec 2026): class 8 is judged against
+% the file's Syn; with few Syn the upper-PE edge of a large particle cloud passes (EN688 (1) C03N01
+% CHL, deep: 536 class 8, 22 Syn, all hand none). Held-out runs: class 8 / Syn 0.03 median, 1.7 at
+% the 99th percentile. Class 8 is unassigned where it outnumbers Syn by more than synpart_cap.max_ratio
+% or the file has fewer than synpart_cap.min_syn Syn
+info.synpart_cap = struct('applied', false, 'n', 0);
+if isfield(cfg.sig, 'synpart_cap') && cfg.sig.synpart_cap.on
+    n8 = sum(class == 8); n2 = sum(class == 2);
+    if n8 > 0 && (n2 < cfg.sig.synpart_cap.min_syn || n8 > cfg.sig.synpart_cap.max_ratio * n2)
+        class(class == 8) = 0; info.synpart_cap = struct('applied', true, 'n', n8);
+    end
+end
 info.runtype = runtype;
 info.large_pro = struct('accepted', false, 'n', 0, 'method', '', 'mu', [], 'sep', NaN, 'ncand', 0, 'lda_n', 0, 'lda_median', NaN, 'lda_frac', NaN, 'n_extended', 0); %(same fields as large_pro returns)
 info.pro_swap = struct('applied', false, 'n_to_pro', 0, 'n_to_0', 0);
@@ -574,7 +586,10 @@ dominant = s.lda_frac >= g.lp_lda_dominant(1) && s.lda_median >= g.lp_lda_domina
 % dim no-PE events below Syn in the candidate pool, which score 2.6-7.2; in 46 preserved
 % runs it took 6,075 false Pro (hand-none bands below Syn in Pro runs without hand Pro:
 % AR38 C14N03, EN687 C26N05, EN644 C02N17, EN706 C02N10), and no usable hand Pro
-if s.lda_n < g.lp_min_group_n || ~dominant, return, end
+% (a smaller group in the dominant route: lp_lda_min_n_dominant, dev Dec 2026; EN688 C10N17 pro: 44
+% events on the Pro side, 79%, median 1.38; the paired CHL run's group fit takes 166, hand Pro 118)
+mn_ = g.lp_min_group_n; if isfield(g, 'lp_lda_min_n_dominant'), mn_ = g.lp_lda_min_n_dominant; end
+if s.lda_n < mn_ || ~dominant, return, end
 n_pro_before = sum(class == 7);
 class(cand(side)) = 7;
 % the fixed boundary is applied event by event and can cut through the Pro cluster: its

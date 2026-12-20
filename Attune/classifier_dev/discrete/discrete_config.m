@@ -93,6 +93,7 @@ cfg.sig.floor_syn.dGL2 = 1.0;   %... and PE:chl below the Syn median or GL2 more
 cfg.sig.floor_syn.min_syn = 50; %... in runs with at least this many Syn
 cfg.sig.lp_lda_min_median = 2;  %... applied if the Pro-side events' median score is at least this
 cfg.sig.lp_lda_dominant = [0.75 1.2]; %... or if at least this fraction of candidates is on the Pro side and their median at least this
+cfg.sig.lp_lda_min_n_dominant = 30; %... and at least this many on the Pro side (lp_min_group_n 50 before discrete 2026-12-20a; EN688 C10N17 pro: 44 events, the paired CHL run's group fit takes 166)
 cfg.sig.lp_extend_p = 0.99;        %large_pro_lda: Pro extended to candidates within this chi2 quantile of the picked Pro's spread (Inf: off)
 cfg.sig.euk_chl_in_v2 = false;        %the cut is applied here after the discrete Pro steps, not inside assign_class_v2
 cfg.sig.euk_chl.pile_gate = false;    %per-run Euk chl:size cut (euk_chl_cut, settings as classifier_config) without the live trigger-pile gate
@@ -260,6 +261,7 @@ cfg.sig.split.min_GL2 = -1.3;         %PE fit: GL2 above this where Pro are assi
 cfg.sig.split.detritus_basin_unas = true; %a non-Pro basin of 50+ events peaking below the detritus cut is the particle cloud: unassigned (EN727 C06N01)
 cfg.sig.split.claim_fallback_euk = true;  %claimed events the Syn check rejects go back to Euk, not PE runs (EN706 C20N22)
 cfg.sig.split.syn_claim_cut_near = 0.4; cfg.sig.split.syn_claim_cut_band = 0.3; cfg.sig.split.syn_claim_cut_k = 2.5; cfg.sig.split.syn_claim_cut_gl2_above = 0.15; %PE cut within 0.4 below the Syn median: events up to 0.3 below the cut within 2.5 robust SD of the Syn size and chl join Syn, except within 0.15 of the GL2 trigger and in Pro runs (AR92 C21N19 PE; assign_class_v2 split)
+cfg.sig.synpart_cap = struct('on', true, 'max_ratio', 2, 'min_syn', 20); %class 8 unassigned where it outnumbers Syn by more than max_ratio or Syn < min_syn (EN688 C03N01 CHL; assign_class_discrete)
 cfg.sig.euk_mid_pe = struct('on', true, 'runtypes', {{'CHL', 'PE'}}, 'K', 3, 'min_n', 300, 'min_dmu', 0.6, 'max_dchlSSC', -0.18, 'max_sd', 0.15, 'w', [0.03 0.5], 'max_syn_above', 1.2, 'max_gl2_above', 0.2); %highest-PE:chl group of a 3-group fit to Euk [chl:size, PE:chl]: narrow, lower chl:size, near Syn, PE (GL2) no brighter than the other Euks + 0.2 -> unassigned (EN655 C01N11/C07N13, EN668 C001N15 PE; assign_class_discrete)
 cfg.sig.split.refit_min_chlSSC = 0.2; %Syn reference above syn_comp_cap_size: refit the PE GMM without events at chl:size <= this (detritus), kept only if Syn then sits at Syn size (EN608 C030N09 CHL; assign_class_discrete)
 cfg.sig.nope.noise_max_GL2GL3 = 0.1;  %noise basins: non-Pro basins with median GL2:GL3 below this ...
