@@ -346,6 +346,34 @@ The first that applies, in this order: 1, 2, 3, 5, 4. Split-Syn parts (6–9) al
 - No pennate flag: no pulse-length band tracks single pennates or Bacillariophyceae (small elongated diatoms) better than chains (partial r 0.2–0.27 at excess 0.15–0.35, chains 0.41–0.46 there).
 - Two cells in one trigger window raise A/H by at most +0.30, and the long fraction does not rise with event rate: not coincidence. A and H are fine in the AR92–AR98A width-threshold period.
 
+## Trigger-edge piles
+
+Noise and particles pile up just above each trigger (`trigger_edges`, per file), within about 0.15–0.3 log, where they overlap the dimmest real cells. Every class meets this pile. The rules that deal with it, by trigger:
+
+| Trigger | Rule | Class section | Kind |
+|---|---|---|---|
+| chl (BL3) | Capped trigger-noise pile, pre-2019 files: left out of every rule | Order, step 2 | fixed per file |
+| chl | Euk chl gap: deepest density minimum between the pile and the Euk peak | 1 Euk | per-file boundary |
+| chl | Euk chl:size cut only where a low chl:size pile is found (`pile_gate`, live) | 1 Euk | conditional |
+| chl | Pro in Euk runs: not Pro if the population is the pile (flag 3) | 7 Pro | conditional |
+| chl | Floor-pile valley below the Pro peak (`pro_floor`, preserved) | 7 Pro | conditional |
+| chl | Dominant Pro basin re-measured without the trigger band (`nope.pro_trigger_band`, preserved) | 7 Pro | conditional |
+| chl | Trigger pile under a Pro peak, against a Gaussian Pro tail (`nope.pro_strip_*`, preserved) | 7 Pro | conditional |
+| PE (GL2) | Faint group at the PE trigger below the Syn (`pe_syn_trim`, preserved PE runs) | 2 Syn | conditional |
+| stain (BL1) | Bacteria floor above the BL1 trigger (`hbac.bact_floor`) | 9 Bacteria | fixed |
+| stain | Pro at least 0.3 above the BL1 trigger (`hbac.pro_min_above_bl1_edge`) | 9 Bacteria | fixed |
+
+**Fixed or conditional.**
+- A fixed cut fits where the pile is instrument noise found in every run and the cells sit well above it. In SYBR runs the LNA bacteria mode is about 0.5 above the BL1 trigger, so the floor takes only the cloud's edge (0.17% of hand bacteria over 753 runs).
+- A conditional test fits where the cells often reach the trigger themselves. Much of a Pro cluster can sit on the chl trigger, so a fixed cut would remove real Pro wherever there is no pile (EN720 pro C19N15 under the Dec 2026 mirror test). These rules cut only where the data show an excess: a valley, a pile population, or more events in the band than a Pro cluster at the classifier's own chl-spread limit (SD 0.3) would put there.
+- A tail-based test would not suit bacteria: the bacteria peak is so large that a pile of a few thousand noise events would rarely count as an excess, and noise would stay as bacteria.
+
+**Shared by both kinds.** The band is unassigned, not moved to another class. Limits come from the data's own structure (a valley, a density minimum, a tail model), not from where hand gates stop: hand gates treat the trigger strip differently from run to run and between gaters.
+
+**Open.**
+- The bacteria floor rises at small SSC (the pile reaches higher there); the Pro band is flat. The Pro events cut so far have median size about −1.9 to −2.0, the small end of Pro. Whether the Pro pile also rises at small size is not checked.
+- 3–8% of LNA bacteria sit within 0.15 of the BL1 trigger, in the pile. Dim LNA counts near the trigger cannot be checked against hand gates, which also stop above the pile.
+
 ## Preserved-run settings that differ from live
 
 - **PE detected:** PE:chl above the run's Euk autofluorescence mode + `euk_af_above_mode` (fallback `pe_min_PEchl` −1.3); `peeuk_min_GL2` 0.35.
