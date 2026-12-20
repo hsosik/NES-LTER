@@ -416,7 +416,7 @@ else
     cfg.cruise = p.cruise; %bead_reference: OD2 placement (ref.OD2) and channel map from attune_config
 end
 [~, h] = system(['git -C "' fileparts(mfilename('fullpath')) '" rev-parse --short HEAD']);
-[~, dirty] = system(['git -C "' fileparts(mfilename('fullpath')) '" status --porcelain -- classifier_dev']);
+[~, dirty] = system(['git -C "' fileparts(mfilename('fullpath')) '" status --porcelain --untracked-files=no -- classifier_dev']);
 version = strtrim(h);
 if ~isempty(strtrim(dirty)), version = [version ' + uncommitted classifier_dev changes']; end
 src = "FCB beads";

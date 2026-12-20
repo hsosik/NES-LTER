@@ -16,7 +16,7 @@ function B = classifier_baseline(tag, what)
 here = fileparts(mfilename('fullpath'));
 addpath(here, fileparts(here), fullfile(here, 'discrete'))
 [~, commit] = system(['git -C "' here '" rev-parse --short HEAD']); commit = strtrim(commit);
-[~, dirty] = system(['git -C "' here '" status --porcelain -- "' here '"']);
+[~, dirty] = system(['git -C "' here '" status --porcelain --untracked-files=no -- "' here '"']);
 if nargin < 1 || isempty(tag), tag = commit; end
 if nargin < 2 || isempty(what), what = 'both'; end
 if strcmp(what, 'both')
