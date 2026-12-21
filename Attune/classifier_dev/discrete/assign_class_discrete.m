@@ -80,6 +80,22 @@ if isfield(cfg.sig.split, 'refit_min_chlSSC') && ~isempty(cfg.sig.split.refit_mi
         class = class2; info = info2; info.syn_ref_refit = true;
     end
 end
+% Syn bottom claimed to Pro in CHL runs (claim_keep_syn, Dec 2026): in split mode v2 gives Pro
+% the claimed Syn near a Pro basin that are spectrally nearer it (split.claim_pro_spec, PE:chl
+% midpoint). In CHL runs the "basin" can be the Syn's own bottom on the chl trigger, and the
+% midpoint then falls inside the Syn cluster (EN688 (3) C07N17 CHL: 531 hand Syn to Pro, GL2:GL3
+% 0.20 vs Syn 0.35, Syn line continuing down GL2 at the BL3 trigger). Where the claim fired, v2 is
+% rerun without it and claimed events it then keeps as Syn are Syn; the others stay Pro (with the
+% claim off throughout, 5,952 Pro in 50 CHL runs fell to unassigned, 4,799 hand Pro: EN720 (2)
+% C07N06). 918 CHL runs on 12 cruises: 1,235 events to Syn in 5 runs (444 hand Syn, 0 hand Pro)
+info.claim_keep_syn = struct('applied', false, 'n', 0);
+if strcmp(runtype, 'CHL') && isfield(cfg.sig, 'claim_keep_syn') && cfg.sig.claim_keep_syn && isfield(info, 'split') && ...
+        isfield(info.split, 'n_claim_to_pro') && info.split.n_claim_to_pro > 0 && isfield(info.split, 'claim_to_pro')
+    c4 = cfg; c4.sig.split.claim_excl_pro_sd = -Inf; if info.syn_ref_refit, c4.sig.split.fit_min_chlSSC = cfg.sig.split.refit_min_chlSSC; end
+    class4 = assign_class_v2(fcsdat, fcshdr, ref, c4, assign_pro);
+    ic_ = info.split.claim_to_pro(:); ic_ = ic_(class(ic_) == 7 & class4(ic_) == 2);
+    class(ic_) = 2; info.claim_keep_syn = struct('applied', ~isempty(ic_), 'n', numel(ic_));
+end
 info.euk_autofluor = info_pe;
 G = []; if isfield(info, 'rule_ref'), G = info.rule_ref; end %class_rules references; this wrapper's routes are marked in it
 info.pe_syn_trim = struct('applied', false, 'n', 0, 'gap', -Inf);
