@@ -122,6 +122,8 @@ function p = process_cruise(cruise, opt)
 % A run holds bead_calibrated\process_cruise.lock (run_lock) while it goes: a second
 % run on the same output folder stops with process_cruise:locked. A lock left by a
 % process that is gone is taken over with a warning.
+% When a run ends, the lab's Unix group gets write on the output folder and every folder
+% under it (nas_group_write), so other people's review pages can save their decisions.
 % Each run appends its settings to bead_calibrated\process_cruise_log.mat, and each step
 % adds a record to bead_calibrated\process_state.mat when it finishes (or fails):
 % step, start / finish time, ok, code version, options and counts (cruise_status reads it).
@@ -198,6 +200,10 @@ else
 end
 if ~isempty(s.notes), fprintf('  note: %s\n', s.notes); end
 if ~exist(p.classpath, 'dir'), mkdir(p.classpath); end
+% when the run ends (or stops with an error): the lab group gets write on the output
+% folder and the folders the steps made, so others' review pages can save there
+% (nas_group_write; NAS paths only)
+acl_cleanup = onCleanup(@() nas_group_write(p.outpath)); %#ok<NASGU>
 % one run at a time per output folder (run_lock: process_cruise.lock, released when
 % this function returns or stops with an error)
 lock_tok = run_lock('acquire', p.outpath, struct('steps', steps, 'sample', p.sample, 'job', getenv('CRUISE_CONSOLE_JOB')));
