@@ -427,6 +427,30 @@ end
 if ~isempty(G)
     [class, info] = apply_class_rules(class, info, info.features, cfg.sig, G, 'rule_fail_wrapper');
 end
+% Syn cluster bottom below the PE:chl cut (syn_bottom, Dec 2026): has_pe's PE:chl cut comes from
+% the Euk autofluorescence mode (euk_af_cut); where it sits at or above the Syn's own PE:chl mode,
+% the lower half of the Syn cluster falls into the no-PE pool and is called Pro or Euk (EN688 (1)
+% C01N24 CHL/pro/PE; EN706 C09N19 pro run a day later: cut -0.15, Syn mode -0.23, the same
+% sample's CHL and PE runs -0.71). Where the cut is within trigger_below of the Syn mode or above,
+% Pro, Euk and unassigned events below the cut are Syn if PE:chl is at or above the Syn's mirrored
+% lower edge (mode - (97.5th percentile - mode)), size is within the Syn's (median - size_lo x
+% (97.5th percentile - median) to the 97.5th percentile) and GL2:GL3 is at or above the Syn's 10th
+% percentile. Moving the cut and refitting instead also moved a larger upper-PE Euk group (GL2:GL3
+% ~0.55) to Syn or unassigned (EN687 C13N19 PE, EN688 C01N24 PE_hi). 12 cruises, 1,655 phyto
+% runs: fires in 18 (EN688, EN687, EN706, EN644), 2,439 events to Syn, 229 hand Syn and 265 hand
+% Pro among them (EN688 pro_hi hand Pro gates reach into the Syn)
+info.syn_bottom = struct('applied', false, 'n', 0, 'mode', NaN, 'lo', NaN);
+if isfield(cfg.sig, 'syn_bottom') && cfg.sig.syn_bottom.on && sum(class == 2) >= cfg.sig.syn_bottom.min_syn
+    sb = cfg.sig.syn_bottom; Fs = info.features; s2 = class(:) == 2 & isfinite(Fs.PEchl(:)) & isfinite(Fs.size(:));
+    e_ = -3:0.05:2; h_ = smoothdata(histcounts(Fs.PEchl(s2), e_), 'gaussian', 5); [~, im_] = max(h_); md_ = e_(im_) + 0.025;
+    cut_ = cfg.sig.pe_min_PEchl; info.syn_bottom.mode = md_;
+    if cut_ >= md_ - sb.trigger_below
+        lo_ = md_ - (prctile(Fs.PEchl(s2), 97.5) - md_); sq = prctile(Fs.size(s2), [50 97.5]); g10 = prctile(Fs.GL2GL3(s2), 10);
+        m_ = ismember(class(:), [0 1 7]) & Fs.PEchl(:) >= lo_ & Fs.PEchl(:) <= cut_ + 0.02 & Fs.size(:) >= sq(1) - sb.size_lo * (sq(2) - sq(1)) & ...
+            Fs.size(:) <= sq(2) & Fs.GL2GL3(:) >= g10;
+        class(m_) = 2; info.syn_bottom = struct('applied', any(m_), 'n', sum(m_), 'mode', md_, 'lo', lo_);
+    end
+end
 % Syn-bearing events off the Syn's PE excitation ratio (synpart_b2g, 20 Dec 2026): a Syn on a
 % particle, in a clump or with a Euk keeps the Syn's BL2:GL2 (PE excited by blue vs green), but
 % the class 5/8/11 rules check PE only through GL2. Large low-chl particles whose BL2 is their own
