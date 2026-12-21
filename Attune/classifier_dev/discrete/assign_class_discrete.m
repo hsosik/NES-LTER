@@ -427,6 +427,23 @@ end
 if ~isempty(G)
     [class, info] = apply_class_rules(class, info, info.features, cfg.sig, G, 'rule_fail_wrapper');
 end
+% Syn-bearing events off the Syn's PE excitation ratio (synpart_b2g, 20 Dec 2026): a Syn on a
+% particle, in a clump or with a Euk keeps the Syn's BL2:GL2 (PE excited by blue vs green), but
+% the class 5/8/11 rules check PE only through GL2. Large low-chl particles whose BL2 is their own
+% signal pass them (EN668 (1) C001N01 CHL: 327 class 8 at BL2-GL2 ~0.6 above Syn, SSC ~-0.1,
+% chl:size 0.34, none hand Syn). Classes 5, 8 and 11 with BL2-GL2 above the run's Syn limit
+% (99th percentile of Syn BL2-GL2, at least min_above above the Syn median) + margin are
+% unassigned; events within sat_tol of the run's GL2 ceiling are exempt (GL2 saturation inflates
+% BL2-GL2: EN644 C07N07). Needs min_syn Syn. 12 cruises, 1,674 phyto runs: 663 / 15,406 / 63
+% class 5 / 8 / 11 removed (5.5% of class 8), 17 hand Syn among them
+info.synpart_b2g = struct('applied', false, 'n', 0, 'limit', NaN);
+if isfield(cfg.sig, 'synpart_b2g') && cfg.sig.synpart_b2g.on && sum(class == 2) >= cfg.sig.synpart_b2g.min_syn
+    b = cfg.sig.synpart_b2g; Fb = info.features; x = Fb.BL2(:) - Fb.GL2(:); s2 = class(:) == 2 & isfinite(x);
+    lim = max(median(x(s2)) + b.min_above, prctile(x(s2), 99)) + b.margin;
+    gmax = max(Fb.GL2(isfinite(Fb.GL2)));
+    rm = ismember(class(:), [5 8 11]) & x > lim & Fb.GL2(:) < gmax - b.sat_tol;
+    class(rm) = 0; info.synpart_b2g = struct('applied', any(rm), 'n', sum(rm), 'limit', lim);
+end
 % Syn types and flags from the final classes (class_labels, classifier review step 2): v2's
 % were set before the steps above changed classes
 if isfield(info, 'label_ref'), [class, info] = class_labels(class, info, cfg.sig); end
