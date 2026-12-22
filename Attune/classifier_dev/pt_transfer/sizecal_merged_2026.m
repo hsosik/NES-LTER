@@ -23,7 +23,7 @@ addpath(dev, fileparts(dev))
 if nargin < 1 || isempty(win), win = [0.5 2]; end
 p26 = ['\' '\sosiknas1\Lab_data\Attune\size_calibration_July2026\'];
 gdir = fullfile(p26, 'Attune', 'Gated_FCS');
-s = load(fullfile(p26, 'AttuneSummary_saved_11Sep2026.mat'), 'AttuneMode'); A = s.AttuneMode;
+s = load(fullfile(p26, 'AttuneSummary_saved_19Dec2026.mat'), 'AttuneMode'); A = s.AttuneMode;
 A.label = string(A.label);
 s = load(fullfile(p26, 'CCSummary_saved_10Sep2026.mat'), 'CCMode'); CC = s.CCMode;
 rows = {};

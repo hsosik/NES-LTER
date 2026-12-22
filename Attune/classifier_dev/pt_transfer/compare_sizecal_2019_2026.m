@@ -17,7 +17,7 @@ od = fullfile(fileparts(fileparts(mfilename('fullpath'))), 'output', 'pt_transfe
 p19 = ['\' '\sosiknas1\Lab_data\Attune\Size_calibration_March2019\Attune\FitResults_saved_SSC-H_01Apr2026.mat'];
 p26 = ['\' '\sosiknas1\Lab_data\Attune\size_calibration_July2026\'];
 s = load(p19, 'ModeTable'); M = s.ModeTable;
-s = load(fullfile(p26, 'AttuneSummary_saved_11Sep2026.mat'), 'AttuneMode'); A = s.AttuneMode;
+s = load(fullfile(p26, 'AttuneSummary_saved_19Dec2026.mat'), 'AttuneMode'); A = s.AttuneMode;
 % Coulter mode diameters (um), July/Aug 2026 (CCSummary_saved_10Sep2026.mat, CCMode),
 % as the 2019 calibration uses Coulter modes
 s = load(fullfile(p26, 'CCSummary_saved_10Sep2026.mat'), 'CCMode');

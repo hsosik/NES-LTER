@@ -22,7 +22,7 @@ od = fullfile(dev, 'output', 'pt_transfer');
 cfg = classifier_config();
 p26 = ['\' '\sosiknas1\Lab_data\Attune\size_calibration_July2026\'];
 gd = fullfile(p26, 'Attune', 'Gated_FCS');
-s = load(fullfile(p26, 'AttuneSummary_saved_11Sep2026.mat'), 'AttuneMode'); A = s.AttuneMode; A.label = string(A.label);
+s = load(fullfile(p26, 'AttuneSummary_saved_19Dec2026.mat'), 'AttuneMode'); A = s.AttuneMode; A.label = string(A.label);
 s = load(fullfile(p26, 'CCSummary_saved_14Nov2026.mat'), 'CCMode'); CC = s.CCMode;
 grp = struct('Syn7335', "cyanobacteria", 'Syn8113', "cyanobacteria", 'Syn_WH8018', "cyanobacteria", ...
     'Micromonas', "green", 'C2Micromonas', "green", 'Nano', "green", 'Dun', "green", ...

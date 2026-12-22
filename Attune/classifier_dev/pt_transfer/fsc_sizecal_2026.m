@@ -26,7 +26,7 @@ addpath(dev, fileparts(dev))
 od = fullfile(dev, 'output', 'pt_transfer');
 p26 = ['\' '\sosiknas1\Lab_data\Attune\size_calibration_July2026\'];
 gd = fullfile(p26, 'Attune', 'Gated_FCS');
-s = load(fullfile(p26, 'AttuneSummary_saved_11Sep2026.mat'), 'AttuneMode'); A = s.AttuneMode;
+s = load(fullfile(p26, 'AttuneSummary_saved_19Dec2026.mat'), 'AttuneMode'); A = s.AttuneMode;
 c1 = load(fullfile(p26, 'CCSummary_saved_14Nov2026.mat'), 'CCMode'); CC = c1.CCMode;
 
 ibd = contains(A.Row, 'bead');

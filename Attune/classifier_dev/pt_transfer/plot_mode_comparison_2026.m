@@ -23,13 +23,14 @@ addpath(dev, fileparts(dev))
 od = fullfile(dev, 'output', 'pt_transfer');
 p26 = ['\' '\sosiknas1\Lab_data\Attune\size_calibration_July2026\'];
 gd = fullfile(p26, 'Attune', 'Gated_FCS');
-s = load(fullfile(p26, 'AttuneSummary_saved_11Sep2026.mat'), 'AttuneMode'); A = s.AttuneMode;
+s = load(fullfile(p26, 'AttuneSummary_saved_19Dec2026.mat'), 'AttuneMode', 'AttuneModeLinear'); A = s.AttuneMode; % log-space modes (19 Dec 2026)
+AL = s.AttuneModeLinear; % old linear-bin modes, for the comparison panels
 c0 = load(fullfile(p26, 'CCSummary_saved_10Sep2026.mat'), 'CCMode');
 c1 = load(fullfile(p26, 'CCSummary_saved_14Nov2026.mat'), 'CCMode', 'ccdat', 'CCSizeCal_smoothhists');
 
 % ---- rows and bead normalization as in size_calibration_fit_jul2026.m
 ibd = contains(A.Row, 'bead');
-MT = A(~ibd, :);
+MT = A(~ibd, :); MTL = AL(~ibd, :);
 bt = removevars(A(contains(A.label, '1_um'), :), {'label'});
 bd = groupsummary(bt, 'run_date', {'mean'});
 [~, ib] = ismember(MT.run_date, bd.run_date); bm = bd(ib, :);
@@ -58,14 +59,14 @@ for r = rows'
     lv = log10(v(v > 0));
     histogram(lv, linspace(prctile(lv, 0.5), prctile(lv, 99.5), 80), 'Normalization', 'pdf', ...
         'EdgeColor', 'none', 'FaceColor', [0.6 0.75 0.95])
-    xline(log10(MT.(ch)(r)), 'r--', 'linewidth', 1.5)
+    xline(log10(MTL.(ch)(r)), 'r--', 'linewidth', 1.5)
     xline(log10(km), 'k-', 'linewidth', 1.5)
     title(sprintf('%s (%s)', strrep(MT.label(r), '_', ' '), ch), 'fontsize', 9)
-    subtitle(sprintf('linear-bin %.0f | log %.0f (%+.2f log)', MT.(ch)(r), km, log10(km / MT.(ch)(r))), 'fontsize', 7)
+    subtitle(sprintf('linear-bin %.0f | log %.0f (%+.2f log)', MTL.(ch)(r), km, log10(km / MTL.(ch)(r))), 'fontsize', 7)
     grid on
 end
 xlabel(t1, 'log10 scatter (raw)'); ylabel(t1, 'events per log10 unit')
-title(t1, 'Attune culture distributions: red dashed = linear-bin histogram mode (AttuneMode), black = log-space mode')
+title(t1, 'Attune culture distributions: red dashed = linear-bin histogram mode (AttuneModeLinear), black = log-space mode')
 exportgraphics(f1, fullfile(od, 'modes_attune_2026.png'), 'Resolution', 110)
 
 % ---- figure 2: Coulter distributions

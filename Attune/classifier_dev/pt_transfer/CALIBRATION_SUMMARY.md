@@ -10,7 +10,7 @@ Details and intermediate checks are in [README.md](README.md). Figures are in
 |---|---|---|---|---|
 | Jan 2018 – Jan 2019, Jul 2019 | EN608, AR28B, AR29, EN617, AR31A, TN368 | SSC 488 nm with OD2 (one channel) | TN368: FCB beads. Others: PT performance tests transferred to FCB units | 488 nm, linear: `log10 V = 1.4066·log10(SSC/bead) + 1.2109` |
 | Feb – May 2019 | EN627, AR34B, RB1904 | SSC 488 nm without OD2 (160–200 V) | AR34B, RB1904: FCB. EN627: PT conversion | same 488 nm line, **after decompressing** large-particle SSC. EN627 SSC flagged (degraded optics) |
-| Aug 2019 → | EN644 … AR104 | SSC 488 nm (small cells) + GL1 532 nm with OD2 (large cells), merged in bead units | FCB beads | `log10 V = 1.1962·log10(merged/bead) + 1.0826` |
+| Aug 2019 → | EN644 … AR104 | SSC 488 nm (small cells) + GL1 532 nm with OD2 (large cells), merged in bead units | FCB beads | `log10 V = 1.1979·log10(merged/bead) + 1.0830` |
 
 Everything is in **1 µm FCB bead units**: each channel is divided by that day's 1 µm bead peak on
 the same channel, at the sample's voltage (signal ∝ hv^8.5).
@@ -55,8 +55,12 @@ window was 0.45–0.9× bead at 220 V but 2.6–5.2× bead on AR104, where SSC i
 - **Attune modes:** taken in log space (KDE peak of log10 signal). The earlier linear-bin
   histogram modes read 0.03–0.19 log low for broad populations.
 - **Coulter modes:** per log diameter (`compile_cc_histograms.m` now uses count × diameter).
-- **Result:** `log10 V = 1.1962·log10(merged) + 1.0826`; 95% CI slope 1.01–1.38, intercept
+- **Result:** `log10 V = 1.1979·log10(merged) + 1.0830`; 95% CI slope 1.01–1.39, intercept
   0.88–1.29; rmse 0.26 log (r² 0.95). Now in `Attune_SC2vol('SSC-H')`.
+- **21 Dec 2026 refit:** the 1 µm bead normalization now also uses log-space modes
+  (`compile_attune_histograms.m` → `AttuneSummary_saved_19Dec2026.mat`, `AttuneMode`; old
+  linear-bin modes kept as `AttuneModeLinear`). The 14 Nov fit (1.1962x + 1.0826) moves by
+  −0.001 to +0.004 log V for x = −1 to 2.
 - **Change from the 11 Sep 2026 fit** (1.1696x + 1.1592): about 0.08 log (17%) lower volume for
   small cells, nearly unchanged for large ones.
 
@@ -324,9 +328,11 @@ Two choices differ from the SSC-H fit:
   14.8 µm differ by only 0.3 log in FSC.
 
 **Result (11 cultures):**
-`log10 V = 1.0048 x² − 0.0785 x + 0.3864`, with x = log10(FSC-H / 1 µm bead).
-- rms 0.236 log V (0.079 log diameter). A line gives rms 0.317.
-- The vertex is at x = 0.04: hold V constant below it.
+`log10 V = 1.0036 x² − 0.0663 x + 0.3825`, with x = log10(FSC-H / 1 µm bead).
+- Refit 21 Dec 2026 with log-space 1 µm bead modes (`AttuneSummary_saved_19Dec2026.mat`);
+  was 1.0048 x² − 0.0785 x + 0.3864 (+0.002 log V at x = 0.5, +0.007 at 1, +0.012 at 1.5).
+- rms 0.235 log V (0.078 log diameter). A line gives rms 0.315.
+- The vertex is at x = 0.03: hold V constant below it.
 - Valid only well above FSC noise (x above ~0.5). Never for Syn, Pro or bacteria.
 - Largest residuals: SE62 +0.38, Heterocapsa +0.29, Rhodomonas +0.29, Crypto −0.33, Isochrysis
   −0.31, T. weissflogii −0.27.

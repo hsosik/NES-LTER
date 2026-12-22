@@ -35,8 +35,9 @@ function c = class12_volume(c, fcsdat, fcshdr, V)
 % bead units from the class file's bead reference (as the classifier), shifted by the
 % per-cruise anchor before Aug 2019 (class12_fsc_anchor), then the July 2026 culture
 % FSC-H calibration (classifier_dev/pt_transfer/fsc_sizecal_2026.m: 11 cultures,
-% Syn 8113 left out as FSC noise): log10 V = 1.0048 x^2 - 0.0785 x + 0.3864, held at
-% its vertex below x = 0.04. Class 12 FSC is ~1.0-1.6, below the calibration's top
+% Syn 8113 left out as FSC noise; refit 21 Dec 2026 with log-space 1 um bead modes,
+% AttuneSummary_saved_19Dec2026; was 1.0048 x^2 - 0.0785 x + 0.3864):
+% log10 V = 1.0036 x^2 - 0.0663 x + 0.3825, held at its vertex below x = 0.03. Class 12 FSC is ~1.0-1.6, below the calibration's top
 % (T. weissflogii 1.77) and the FSC-H ceiling (~1.8); FSC-H flattens with size there
 % (+-0.1 log FSC ~ +-21% diameter)
 if ~isfield(c, 'class') || ~isfield(c, 'class_meta') || ~isfield(c.class_meta, 'ref') || isempty(c.class_meta.ref), return, end
@@ -45,10 +46,10 @@ if ~any(k), return, end
 F = attune_features(fcsdat, fcshdr, c.class_meta.ref);
 d = 0; flag = 0; note = "class 12 volume: FSC-H culture calibration (July 2026)";
 if isfield(V, 'fsc_anchor'), d = V.fsc_anchor; flag = V.fsc_anchor_flag; note = V.fsc_anchor_note; end
-x = max(F.FSC(k) + d, 0.04);
-c.volume_cubic_microns(k) = 10.^(1.0048 * x.^2 - 0.0785 * x + 0.3864);
-c.class12_volume = struct('method', "FSC-H culture calibration July 2026 (fsc_sizecal_2026)", 'coef', [1.0048 -0.0785 0.3864], ...
-    'x_min', 0.04, 'fsc_anchor', d, 'flag', flag, 'n', sum(k));
+x = max(F.FSC(k) + d, 0.03);
+c.volume_cubic_microns(k) = 10.^(1.0036 * x.^2 - 0.0663 * x + 0.3825);
+c.class12_volume = struct('method', "FSC-H culture calibration July 2026 (fsc_sizecal_2026)", 'coef', [1.0036 -0.0663 0.3825], ...
+    'x_min', 0.03, 'fsc_anchor', d, 'flag', flag, 'n', sum(k));
 c.vol_notes{end + 1} = char(note);
 end
 
