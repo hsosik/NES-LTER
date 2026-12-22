@@ -68,6 +68,7 @@ kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:3px; 
   <span id="ftime"></span>
   <span id="fbadge"></span>
   <label title="n / p skip unusual files that already have a review status"><input id="skiprev" type="checkbox" checked> skip reviewed</label>
+  <label id="rawwrap" title="SYBR-corrected preserved runs (u): crypto panel at unadjusted BL2 (raw BL2:GL3, and PE from raw BL2 where GL2 saturates); the classes are the same either way. Default: adjusted, BL2 - 5.6 x BL1"><input id="rawbl2" type="checkbox"> unadjusted BL2</label>
   <label id="nbwrap" title="files with a time burst (b): cytogram panels without the burst events, which are unassigned either way; the timing panel always shows the whole run"><input id="noburst" type="checkbox"> hide burst events</label>
   <select id="prosel" title="show only the runs with the Pro setting (SSC trigger, low threshold), only the others, or all"></select>
 </header>
@@ -124,7 +125,8 @@ function sampleTxt(f) {
 const colOf = k => R.cols[R.codes.indexOf(k)];
 const nameOf = k => k === 0 ? 'unassigned' : R.names[R.codes.indexOf(k)];
 const fmt = (v, d = 2) => (v === null || v === undefined || Number.isNaN(v)) ? '–' : (typeof v === 'number' ? (Number.isInteger(v) ? v.toLocaleString() : v.toFixed(d)) : v);
-F.forEach(f => { f.t = new Date(f.time).getTime(); f.src = f.frame + '?v=' + encodeURIComponent(D.made); if (f.frame_nb) f.src_nb = f.frame_nb + '?v=' + encodeURIComponent(D.made); }); // stamp: no stale frames after a rerun
+F.forEach(f => { f.t = new Date(f.time).getTime(); f.src = f.frame + '?v=' + encodeURIComponent(D.made); if (f.frame_nb) f.src_nb = f.frame_nb + '?v=' + encodeURIComponent(D.made); if (f.frame_raw) f.src_raw = f.frame_raw + '?v=' + encodeURIComponent(D.made); if (f.frame_raw_nb) f.src_raw_nb = f.frame_raw_nb + '?v=' + encodeURIComponent(D.made); });
+function pickSrc(f) { const nb = $('noburst').checked && f.src_nb, raw = $('rawbl2').checked && f.src_raw; return raw ? (nb && f.src_raw_nb ? f.src_raw_nb : f.src_raw) : nb ? f.src_nb : f.src; } // frame variant for the toggles // stamp: no stale frames after a rerun
 const HB = R.mode === 'hbac'; // SYBR-stained bacteria runs (preserved samples): own panels, classes and QC
 // class keys for toggles and counts: every phyto class of class_scheme (R.codes) whose count
 // the page has (classes added later are blank on older pages), Euk, Syn and Pro first
@@ -417,8 +419,9 @@ function ticks(lim) { const st = 10 ** Math.max(0, Math.ceil(Math.log10((lim[1] 
 function drawFrame() {
   const f = F[cur], nv = R.views.length, rows = f.nrow === 3 ? ['old classes', 'v2 classes', 'disagreements'] : ['v2 classes'];
   const iw = nv * P + (nv - 1) * G, ih = rows.length * P + (rows.length - 1) * G;
-  const src = $('noburst').checked && f.src_nb ? f.src_nb : f.src; // time-burst file: frame without the burst events
+  const src = pickSrc(f); // time-burst file: frame without the burst events; SYBR-corrected run: unadjusted crypto panel
   $('nbwrap').classList.toggle('mut', !f.src_nb); $('noburst').disabled = !f.src_nb;
+  $('rawwrap').classList.toggle('mut', !f.src_raw); $('rawbl2').disabled = !f.src_raw;
   // a single row (v2 only) is shown as a grid of GRIDC columns so panels display larger
   const grid = rows.length === 1, nc = grid ? GRIDC : nv, nr = grid ? Math.ceil(nv / GRIDC) : rows.length;
   const W = nc * PW + 4, H = nr * PH + 2;
@@ -570,9 +573,10 @@ function side() {
     ['mixture components', f.ncomp], ['trigger-edge pile', f.edge_pile_frac, 3], ['laser-dropout share of Syn', f.dropout_frac_syn, 3],
     ['time burst: bins / run time / events', f.burst_frac_time === undefined ? '–' : f.burst_n > 0 ? `${f.burst_bins} of 100 / ${Math.round(100 * f.burst_frac_time)}% / ${f.burst_n} (${(100 * f.burst_share).toFixed(1)}%)` : 'none'],
     ['late start: run time cut / events', f.late_flag == null ? '–' : f.late_flag === 1 ? `${Math.round(100 * f.late_frac)}% / ${f.late_n}` : f.late_flag === 2 ? 'late, no plateau: not corrected' : 'none'],
-    ['start transient: run time cut / events', f.start_flag == null ? '–' : f.start_flag === 1 ? `${Math.round(100 * f.start_frac)}% / ${f.start_n}` : f.start_flag === 2 ? 'start excess, no decay: not corrected' : 'none'], flowRow(f)];
+    ['start transient: run time cut / events', f.start_flag == null ? '–' : f.start_flag === 1 ? `${Math.round(100 * f.start_frac)}% / ${f.start_n}` : f.start_flag === 2 ? 'start excess, no decay: not corrected' : 'none'],
+    ['SYBR carryover: large-cell BL1 rise (log)', f.sybr_drift == null ? '–' : `${Number.isFinite(f.sybr_drift) ? f.sybr_drift.toFixed(2) : '–'}${f.sybr_flag ? ' (flagged, > 0.25)' : ''}${f.src_raw ? '; crypto panel BL2 adjusted (u)' : ''}`], flowRow(f)];
   for (const [k, v, d] of rows) if (!(k.startsWith('agreement') && f.old_n1 === undefined)) h += `<tr><td>${k}</td><td>${fmt(v, d || 2)}</td></tr>`;
-  h += '</table><h3>Keys</h3><div class="mut"><kbd>←</kbd><kbd>→</kbd> step, <kbd>Shift</kbd> ×10, <kbd>n</kbd>/<kbd>p</kbd> next/previous unusual, <kbd>b</kbd> hide/show time-burst events, <kbd>Home</kbd>/<kbd>End</kbd>; review status: <kbd>o</kbd> OK, <kbd>x</kbd> problem, <kbd>e</kbd> exclude, <kbd>?</kbd> needs another look (same key again clears), <kbd>m</kbd> note (<kbd>Esc</kbd> to leave it)</div>';
+  h += '</table><h3>Keys</h3><div class="mut"><kbd>←</kbd><kbd>→</kbd> step, <kbd>Shift</kbd> ×10, <kbd>n</kbd>/<kbd>p</kbd> next/previous unusual, <kbd>b</kbd> hide/show time-burst events, <kbd>u</kbd> unadjusted/adjusted BL2 (SYBR-corrected preserved runs), <kbd>Home</kbd>/<kbd>End</kbd>; review status: <kbd>o</kbd> OK, <kbd>x</kbd> problem, <kbd>e</kbd> exclude, <kbd>?</kbd> needs another look (same key again clears), <kbd>m</kbd> note (<kbd>Esc</kbd> to leave it)</div>';
   h += `<div class="mut" style="margin-top:8px">viewer made ${D.made}</div>`;
   $('sideinfo').innerHTML = h;
 }
@@ -856,7 +860,7 @@ function decisionsChanged() { review(); badge(); list(); drawStrips(); }
 
 // ---------- navigation ----------
 const cache = {};
-function preload(i) { if (i >= 0 && i < N && !cache[i]) { cache[i] = new Image(); cache[i].src = $('noburst').checked && F[i].src_nb ? F[i].src_nb : F[i].src; } }
+function preload(i) { if (i >= 0 && i < N && !cache[i]) { cache[i] = new Image(); cache[i].src = pickSrc(F[i]); } }
 function go(i) {
   flushNote();
   cur = Math.max(0, Math.min(N - 1, i));
@@ -901,6 +905,7 @@ $('mcall').onclick = () => { OFF.clear(); mcApply(); };
 $('mcnone').onclick = () => { MSHOWN.forEach(m => OFF.add(m.key)); mcApply(); };
 mcSync();
 $('noburst').onchange = () => drawFrame();
+$('rawbl2').onchange = () => drawFrame();
 document.addEventListener('keydown', e => {
   const tg = e.target.tagName;
   if (tg === 'TEXTAREA' || tg === 'SELECT' || tg === 'INPUT' && !['range', 'checkbox'].includes(e.target.type) || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -911,6 +916,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'ArrowRight') { step(s); e.preventDefault(); }
   else if (e.key === 'ArrowLeft') { step(-s); e.preventDefault(); }
   else if (e.key === 'b') { $('noburst').checked = !$('noburst').checked; drawFrame(); }
+  else if (e.key === 'u') { $('rawbl2').checked = !$('rawbl2').checked; drawFrame(); }
   else if (e.key === 'n') jumpFlag(1); else if (e.key === 'p') jumpFlag(-1);
   else if (e.key === 'Home') go(V[0]); else if (e.key === 'End') go(V[V.length - 1]);
 });

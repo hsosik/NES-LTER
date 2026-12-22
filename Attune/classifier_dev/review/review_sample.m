@@ -18,6 +18,19 @@ if isfield(info, 'trace') && isfield(info.trace, 'time_burst') && any(info.trace
     q.frame_nb = ['frames/' regexprep(fcsname, '\.fcs$', ['_noburst.' R.format])];
     review_frame(fcsdat, fcshdr, cls, info, old, fullfile(outdir, q.frame_nb), R, ~info.trace.time_burst(:));
 end
+% SYBR-corrected preserved run (classifier step 31): the frame's crypto panel shows adjusted
+% BL2; a second frame (and its no-burst copy) with the unadjusted positions for the page's
+% "unadjusted BL2" toggle. Classes are the same in all frames
+if isfield(info, 'sybr_comp') && info.sybr_comp
+    Rr = R; Rr.crypto_raw = true;
+    q.frame_raw = ['frames/' regexprep(fcsname, '\.fcs$', ['_rawBL2.' R.format])];
+    review_frame(fcsdat, fcshdr, cls, info, old, fullfile(outdir, q.frame_raw), Rr);
+    if isfield(q, 'frame_nb')
+        q.frame_raw_nb = ['frames/' regexprep(fcsname, '\.fcs$', ['_rawBL2_noburst.' R.format])];
+        review_frame(fcsdat, fcshdr, cls, info, old, fullfile(outdir, q.frame_raw_nb), Rr, ~info.trace.time_burst(:));
+    end
+end
+if isfield(info, 'sybr_drift'), q.sybr_drift = info.sybr_drift.value; q.sybr_flag = double(info.sybr_drift.flag); end
 q.pro_measured = pro_measured;
 q.trigger = sprintf('%s %g', fcshdr.tr1_par, fcshdr.tr1_level);
 q = add_flow_qc(q, fcsdat, fcshdr);

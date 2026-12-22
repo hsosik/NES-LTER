@@ -33,6 +33,18 @@ F.BL2GL2 = F.BL2 - F.GL2; % Syn type excitation ratio (type views)
 % saturates: rule_ref.pe_est, the PE of the dim/bright split)
 F.BL2GL3 = F.BL2 - F.GL3; F.PEest = F.GL2;
 if isfield(info, 'rule_ref') && isfield(info.rule_ref, 'pe_est') && numel(info.rule_ref.pe_est) == height(F), F.PEest = info.rule_ref.pe_est(:); end
+% SYBR-adjusted crypto positions (sybr_comp, classifier step 31; preserved runs): the classifier's
+% crypto split uses BL2c = BL2 - 5.6 x BL1-H, and pe_est is already from BL2c where GL2
+% saturates. Default: both axes adjusted. R.crypto_raw: both unadjusted (the page's
+% "unadjusted BL2" toggle; the PE estimate's Syn scaling shifted by the Syn's own correction)
+if isfield(info, 'sybr_comp') && info.sybr_comp && ismember('BL2c', F.Properties.VariableNames)
+    if isfield(R, 'crypto_raw') && R.crypto_raw
+        d = F.BL2 - F.BL2c; k = F.PEest ~= F.GL2 & isfinite(F.PEest);
+        F.PEest(k) = F.PEest(k) + d(k) - median(d(cls == 2 & isfinite(d)), 'omitnan');
+    else
+        F.BL2GL3 = F.BL2c - F.GL3;
+    end
+end
 st = zeros(size(cls)); if isfield(info, 'syn_type'), st = double(info.syn_type(:)); end
 fl = zeros(size(cls)); if isfield(info, 'flag'), fl = double(info.flag(:)); end
 
