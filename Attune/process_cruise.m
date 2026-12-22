@@ -71,6 +71,14 @@ function p = process_cruise(cruise, opt)
 %             volume (preserved_volume: same calibration, beads from class_meta.ref),
 %             table (preserved_table: per-Niskin DiscreteTable.mat, each group from one
 %             run type; joined with BottleMetadata by the metadata step), dashboard.
+%             "discrete_live": cast samples run live at sea, from <cruise>\discrete_live\FCS,
+%             output in <cruise>\discrete_live\bead_calibrated\. Processed like underway
+%             (cruise configuration, live classifier, underway bead table read from
+%             <cruise>\bead_calibrated\, underway volumes, AttuneTable) plus cast,
+%             niskin and sample_label from the names (files step) and CTD bottle
+%             metadata joined to AttuneTable by cast and niskin (metadata step,
+%             discrete_live_metadata). The beads step makes no bead table of its own;
+%             no dashboard export or voldists yet.
 %   Files     classify only these: a number n (n files spread through the cruise) or a
 %             list of FCS names (default: all sample files)
 %   NewOnly   true: classify only files without a class file (default false)
@@ -137,7 +145,7 @@ function p = process_cruise(cruise, opt)
 arguments
     cruise {mustBeTextScalar}
     opt.Steps string = "core"
-    opt.Sample (1,1) string {mustBeMember(opt.Sample, ["underway" "preserved"])} = "underway"
+    opt.Sample (1,1) string {mustBeMember(opt.Sample, ["underway" "preserved" "discrete_live"])} = "underway"
     opt.Files = []
     opt.NewOnly (1,1) logical = false
     opt.Force (1,1) logical = false
@@ -149,8 +157,12 @@ arguments
 end
 steps = step_list(opt.Steps);
 pres = opt.Sample == "preserved";
+dlive = opt.Sample == "discrete_live"; % live cast samples: underway processing in <cruise>\discrete_live
 if pres && any(steps == "voldists")
     error('process_cruise:preserved', 'voldists is not used for preserved samples')
+end
+if dlive && any(steps == "voldists")
+    error('process_cruise:discrete_live', 'voldists is not used for discrete_live samples')
 end
 if ~(isempty(opt.Files) || (isnumeric(opt.Files) && isscalar(opt.Files)) || iscellstr(opt.Files) || isstring(opt.Files))
     error('process_cruise:files', 'Files must be a number of files or a list of FCS names')
@@ -174,19 +186,25 @@ p.cruise = s.cruise;
 p.basepath = [s.basepath filesep];
 p.fpath = fullfile(s.basepath, 'FCS', filesep);
 if pres, p.fpath = fullfile(s.preserved_path, 'FCS', filesep); end
+if dlive, p.fpath = fullfile(s.discrete_live_path, 'FCS', filesep); end
 if isempty(opts.outpath) && pres
     p.outpath = fullfile(s.preserved_path, 'bead_calibrated', filesep);
+elseif isempty(opts.outpath) && dlive
+    p.outpath = fullfile(s.discrete_live_path, 'bead_calibrated', filesep);
 elseif isempty(opts.outpath)
     p.outpath = fullfile(s.basepath, 'bead_calibrated', filesep);
 else
     p.outpath = [regexprep(char(opts.outpath), '[\\/]+$', '') filesep];
 end
 p.classpath = fullfile(p.outpath, 'class', filesep);
+p.beadpath = p.outpath; % bead table (beadstat.mat) and bead review decisions
+if dlive, p.beadpath = fullfile(s.basepath, 'bead_calibrated', filesep); end % the underway beads
 p.OD2setting = c.OD2;      % read by batch_mergedSSC2volume
 p.SSCDIM = 'H';            % batch_mergedSSC2volume: height channels
 p.beadfiles2include = {'FCB_bead' 'fcb_bead'};
 p.filetype2exclude = s.exclude;
 if pres, p.filetype2exclude = s.exclude_preserved; end
+if dlive, p.filetype2exclude = s.exclude_discrete_live; end
 p.uw_fullname = s.underway;
 p.assign_class_function = 'assign_class_v2';
 p.config = c;
@@ -196,6 +214,8 @@ p.opts = opts;
 
 if pres
     fprintf('%s preserved samples: %s\n', p.cruise, p.fpath)
+elseif dlive
+    fprintf('%s live cast samples: %s\n  OD2 on %s, layout %s; underway beads from %s\n', p.cruise, p.fpath, c.OD2, c.layout, p.beadpath)
 else
     fprintf('%s: %s\n  OD2 on %s, layout %s, FCB beads %d\n', p.cruise, p.basepath, c.OD2, c.layout, c.fcb_beads)
 end
@@ -225,6 +245,7 @@ if do("files")
         FCSfileinfo = FCS_DateTimeList(p.fpath);
     end
     if pres, FCSfileinfo = preserved_fileinfo(FCSfileinfo, p.cruise); end % cast, niskin (tube-label fixes), runtype...
+    if dlive, FCSfileinfo = discrete_live_fileinfo(FCSfileinfo); end % cast, niskin, sample_label; pro_measured from the voltages
     save(fi, 'FCSfileinfo')
     fprintf('files: %d FCS files listed\n', height(FCSfileinfo))
     record_step(p, cur, t0, true, struct('n_files', height(FCSfileinfo)));
@@ -241,6 +262,12 @@ if do("beads") && pres
             warning('process_cruise:bead_review', 'bead review not built: %s', ME.message)
         end
     end
+elseif do("beads") && dlive
+    made = false; % no bead table of its own: the underway one (underway beads step)
+    if ~exist([p.beadpath 'beadstat.mat'], 'file')
+        error('process_cruise:discrete_live_beads', 'no underway bead table %sbeadstat.mat: run the underway beads step first', p.beadpath)
+    end
+    fprintf('beads: using the underway bead table %sbeadstat.mat\n', p.beadpath)
 elseif do("beads")
     made = bead_step(p, c, opts.force);
     if made && opts.review
@@ -255,7 +282,7 @@ if do("beads"), record_step(p, cur, t0, true, struct('made', made)); end
 % steps that use the bead references: warn unless the bead review is marked
 % complete for the bead table now in place (bead_review_status, page button)
 if do("classify") || do("volume")
-    br = bead_review_status(p.outpath);
+    br = bead_review_status(p.beadpath);
     if br.complete
         fprintf('beads: %s\n', br.message)
     else
@@ -308,13 +335,17 @@ if do("table"), record_step(p, cur, t0, true, struct()); end
 if do("metadata"), cur = "metadata"; t0 = datetime('now'); end
 if do("metadata") && pres
     preserved_metadata(p, s);
+elseif do("metadata") && dlive
+    discrete_live_metadata(p, s); % CTD bottles by cast and niskin, joined to AttuneTable
 elseif do("metadata")
     match_Attune_underway_LTER([p.outpath 'AttuneTable.mat'], p.uw_fullname);
 end
 if do("metadata"), record_step(p, cur, t0, true, struct()); end
 
 %% results dashboard export (reads the class files; after metadata for underway positions and T/S)
-if do("dashboard") && ~isempty(opts.outpath)
+if do("dashboard") && dlive
+    fprintf('dashboard: not built for discrete_live samples yet\n')
+elseif do("dashboard") && ~isempty(opts.outpath)
     fprintf('dashboard: skipped (OutPath test run; dashboard_export writes to the cruise folders)\n')
 elseif do("dashboard")
     cur = "dashboard"; t0 = datetime('now');
@@ -410,7 +441,7 @@ if n == 0, return, end
 ctag = strings(n, 1); % classifier_version tag per file
 bfall = nan(n, 1); % preserved: days to the furthest lab bead run used (0: same day; class_log, console note)
 
-[bs, bmeta] = load_beadstat(p.outpath); % skips runs marked exclude in the bead review
+[bs, bmeta] = load_beadstat(field_or(p, 'beadpath', p.outpath)); % skips runs marked exclude in the bead review
 bexcl = bmeta.excluded;
 if pres
     % preserved samples: lab runs (current layout, OD2 on GL1), preserved-sample settings

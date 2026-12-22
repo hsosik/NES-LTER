@@ -23,6 +23,10 @@ function s = attune_cruise_settings(cruise, root)
 %                       'exports', 'tn368', 'hb1907', 'ar43' (see preserved_bottles)
 % s.bottle_source     - bottle file or URL (default: NES-LTER API ctd/bottles)
 % s.elog_source       - event log file or URL, for underway discretes (default: API events)
+% Live cast samples, process_cruise(..., Sample="discrete_live"):
+% s.discrete_live_path    - <basepath>\discrete_live
+% s.exclude_discrete_live - s.exclude without the patterns cast-sample names carry
+%                           ('discrete', 'Cast', 'cast'), plus dock and MilliQ tests
 % s.config     - attune_config(cruise)
 %
 % To add a cruise: add a row to attune_cruise_settings.csv; check that
@@ -78,6 +82,8 @@ end
 s.notes = char(row.notes);
 
 s.preserved_path = fullfile(s.basepath, 'preserved');
+s.discrete_live_path = fullfile(s.basepath, 'discrete_live');
+s.exclude_discrete_live = [setdiff(s.exclude, {'discrete' 'Cast' 'cast'}, 'stable') {'dockwater' 'miliQ' 'milliQ' 'MilliQ'}];
 s.exclude_preserved = {'Rinses' 'skip' 'xxx' 'qwater' 'badlystained'};
 if isfield(row, 'exclude_extra_preserved') && strlength(row.exclude_extra_preserved) > 0
     s.exclude_preserved = [s.exclude_preserved cellstr(strtrim(split(row.exclude_extra_preserved, ';')))'];

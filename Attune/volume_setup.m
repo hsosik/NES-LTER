@@ -26,7 +26,8 @@ if isfield(p, 'sample') && p.sample == "preserved"
     V.mode = 'preserved';
     return
 end
-beadstat = load_beadstat(p.outpath); % from process_beads_PT_adjust_3
+bp = p.outpath; if isfield(p, 'beadpath'), bp = p.beadpath; end % discrete_live: the underway bead table
+beadstat = load_beadstat(bp); % from process_beads_PT_adjust_3
 cruise_ = ''; if isfield(p, 'cruise'), cruise_ = p.cruise; end
 if ~strcmp(V.OD2setting, 'GL1')
     % cruises before Aug 2019: one scatter channel (SSC 488/10; GL1-H is PE
