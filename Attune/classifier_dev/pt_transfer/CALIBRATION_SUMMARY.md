@@ -370,17 +370,24 @@ pre-2019 cruises the FSC route does not agree with side scatter for ordinary 4�
   x' = x + δ.
 - δ makes the median FSC-H volume of ordinary 4–8 µm class-1 Euks equal their median
   side-scatter volume. Those Euks are taken with dS < 0.5 and x > 0.5.
-- On the 40-run scan:
+- On the 40-run scan, recomputed 21 Dec 2026 for the refit FSC-H quadratic (each δ moved by
+  −0.004; anchored cluster sizes unchanged to 0.01 µm):
 
-  | Cruise | δ |
-  |---|---|
-  | EN608 | −0.25 |
-  | AR28B | −0.25 |
-  | AR29 | −0.21 |
-  | EN617 | −0.30 |
-  | AR31A | −0.15 |
-  | EN627 | −0.03 |
-  | AR34B | −0.13 |
+  | Cruise | δ (17 Dec, old fit) | δ (21 Dec, refit) |
+  |---|---|---|
+  | EN608 | −0.249 | −0.253 |
+  | AR28B | −0.245 | −0.249 |
+  | AR29 | −0.213 | −0.216 |
+  | EN617 | −0.303 | −0.307 |
+  | AR31A | −0.147 | −0.151 |
+  | EN627 | −0.035 | −0.038 |
+  | AR34B | −0.126 | −0.130 |
+  | RB1904 | −0.125 | −0.129 |
+  | TN368 | −0.158 | −0.162 |
+
+  - RB1904 and TN368 came from a separate run of v2 2026-12-17b on 40 files each, whose event
+    data were not saved. Their 21 Dec values are the 17 Dec values shifted by the change of
+    the curve over their Euks' FSC range (−0.0023 to −0.0040; −0.004 used), not a rerun.
 
   - Within a cruise the per-file δ varies by IQR 0.05–0.12, so one constant per cruise
     holds.
@@ -390,7 +397,7 @@ pre-2019 cruises the FSC route does not agree with side scatter for ordinary 4�
   8.8). Other pre-2019 cruises 3.1–4.9 µm, in line with the current-layout clusters
   (3.8–5.0 µm).
 - **Not applied from Aug 2019 on.** There the same δ is small for Oct–May cruises (−0.10 to
-  +0.04) and reflects community differences, not a calibration offset. It runs −0.16 to −0.20
+  +0.04; −0.004 each after the refit) and reflects community differences, not a calibration offset. It runs −0.16 to −0.20
   in summer.
 - **Flag:** pre-2019 class-12 volumes carry a size flag (higher uncertainty: an
   FSC-to-side-scatter transfer, not a direct culture calibration).
@@ -401,7 +408,7 @@ Panel A compares the HRS2303 cluster's size by method:
 | Method | Median ESD |
 |---|---|
 | Side scatter (current) | 13.8 µm |
-| Culture FSC-H calibration | 5.7 µm |
+| Culture FSC-H calibration (21 Dec refit; was 5.7, +0.8%) | 5.7 µm |
 | Inverse of the field FSC–size curve of ordinary Euks | 4.7 µm |
 | Pulse shape (area/height, FSC, BL3, GL4) | 5–7 µm |
 | IFCB 7 µm peak × 0.89 size factor | 6.2 µm |
@@ -411,21 +418,23 @@ regression toward the many small cells.
 
 Panel B checks the calibration against side-scatter size, per cruise, on ordinary 4–8 µm Euks
 (not the cluster):
-- Oct–May cruises since Aug 2019 agree within 0.91–1.22× (median 1.07).
-- Jun–Sep cruises read 1.04–1.49× larger by FSC. Summer Euks have less side scatter per FSC.
+- Oct–May cruises since Aug 2019 agree within 0.91–1.22× (median 1.07); about 0.7% higher
+  with the 21 Dec refit (δ −0.004 on the scan).
+- Jun–Sep cruises read 1.04–1.49× larger by FSC (about 0.7% higher after the refit). Summer Euks have less side scatter per FSC.
   The cluster has not been seen in summer.
 - Before Aug 2019 (2019 FSC-H fit): 1.43–1.88×. See the open problem above.
 
-Cluster sizes, side scatter → FSC-H calibration:
+Cluster sizes, side scatter → FSC-H calibration (21 Dec refit; 0.6–0.9% larger than the
+17 Dec fit):
 
 | Cruise | Side scatter | FSC-H |
 |---|---|---|
-| HRS2303 | 14.9 µm | 5.5 µm |
+| HRS2303 | 14.9 µm | 5.6 µm |
 | AR77 | 11.3 µm | 5.0 µm |
-| AR66B | 14.6 µm | 5.8 µm |
-| AR39B | 14.5 µm | 4.2 µm |
+| AR66B | 14.6 µm | 5.9 µm |
+| AR39B | 14.5 µm | 4.3 µm |
 | EN657 | 13.6 µm | 4.6 µm |
-| AR78 | 11.3 µm | 4.3 µm |
+| AR78 | 11.3 µm | 4.4 µm |
 | AR29 | 18.7 µm | 4.9 µm (anchored; 2019 fit 8.8) |
 
 ![sizing check](../output/pt_transfer/fsc_cal_class12_check.png)
