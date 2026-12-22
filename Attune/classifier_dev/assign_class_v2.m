@@ -1441,6 +1441,7 @@ dB_cut = sig.peeuk4_dBL2GL3;
 if sum(syB) >= sig.min_ref_n
     dB = (F.BL2 - F.GL3) - median(F.BL2(syB) - F.GL3(syB));
     dB_cut = min(dB_cut, -sig.crypto_dB_sd * 1.4826 * mad(dB(syB), 1));
+    dB_cut = crypto_abs_spec(dB_cut, median(F.BL2(syB) - F.GL3(syB)), fcshdr, sig);
 else
     dB = nan(n, 1);
 end
@@ -1529,6 +1530,7 @@ if any(pe3)
         dG = F.GL2GL3 - median(F.GL2GL3(sy));
         % spectral cuts relative to this file's Syn spread (see dB_cut above)
         dB_cut = min(sig.peeuk4_dBL2GL3, -sig.crypto_dB_sd * 1.4826 * mad(dB(sy), 1));
+        dB_cut = crypto_abs_spec(dB_cut, median(F.BL2(sy) - F.GL3(sy)), fcshdr, sig);
         dG_cut = min(sig.peeuk4_dGL2GL3, -sig.crypto_dB_sd * 1.4826 * mad(dG(sy), 1));
         info.crypto_dB_cut = dB_cut;
         % Syn can be a mixture of pigment types (e.g. a second type ~0.7 below the
@@ -1691,6 +1693,31 @@ if any(pe3)
         % the cut moves to it; where it has none and the group is compact and centred near
         % the cut, the group goes whole by its median (see crypto_red_split)
         [rcut, info.crypto_red_valley, info.crypto_red_valley_gap] = crypto_red_split(dBr(us), rcut, sig);
+        % fixed low/high-PE cut in the BL2 590/40 period (crypto_abs, step 32, Dec 2026). EN608
+        % (Jan-Feb 2018, BL2 590/40 before the 575/36 filter from EN617): the low-PE and high-PE
+        % groups sit 0.2-0.3 higher in BL2:GL3 than later, so the Syn-relative cut (-0.70 + offset)
+        % fell left of both and, with no dip in the window, low-PE dropped to 0 in ~220 of 645
+        % files (late 1 Feb: the compact low-PE cluster at BL2:GL3 -0.52, PE 0.4 Syn, PE:chl -0.8
+        % called high-PE, while the same cluster was low-PE in the files on either side). Here the
+        % cut is fixed on the bead-calibrated scale (split_590; split elsewhere when
+        % split_590_only is off), moved to a dip within valley_hw, and the PE-based steps
+        % (crypto_2d, PE-follow, boundary pass) are skipped (skip_pe_steps). Live hold-out: 22 of
+        % 300 files change, 13 closer to the old classes, none further; EN608 every 4th file:
+        % low-PE 11,481 -> 15,630, Syn clump 12,486 -> 8,044, Syn -0.06%
+        info.crypto_abs = false; info.crypto_abs_cut = NaN;
+        if isfield(sig, 'crypto_abs') && sig.crypto_abs.on_split && (~isfield(sig.crypto_abs, 'split_590_only') || ~sig.crypto_abs.split_590_only || crypto_bl2_590(fcshdr, sig.crypto_abs))
+            A = sig.crypto_abs; ca = A.split; if crypto_bl2_590(fcshdr, A), ca = A.split_590; end
+            sh = median(F.BL2c(sy) - F.GL3(sy)) + info.crypto_ref_offset; %absolute = dBr + sh
+            if A.valley_hw > 0  %valley search in a narrow window around the fixed cut, absolute scale
+                V = sig; V.crypto_red_valley.window = ca + [-1 1] * A.valley_hw; V.crypto_red_valley.near = 0; %no one-group fallback
+                [ca2, vv, vg] = crypto_red_split(dBr(us) + sh, ca, V);
+                if isfinite(ca2), ca = ca2; end
+                info.crypto_red_valley = vv; info.crypto_red_valley_gap = vg;
+            else
+                info.crypto_red_valley = NaN; info.crypto_red_valley_gap = NaN;
+            end
+            rcut = ca - sh; info.crypto_abs = true; info.crypto_abs_cut = ca;
+        end
         info.crypto_red_cut = rcut;
         red = us & dBr < rcut;
         class(red) = 3;
@@ -1710,6 +1737,7 @@ if any(pe3)
             vkeep = isfinite(info.crypto_red_valley) && isfinite(info.crypto_red_valley_gap) && info.crypto_red_valley_gap <= sig.crypto_valley_keep.max_gap;
             vkb = vkeep && sig.crypto_valley_keep.boundary;
         end
+        if info.crypto_abs && sig.crypto_abs.skip_pe_steps, vkeep = true; vkb = true; end
         info.crypto_split.valley_keep = vkeep; info.crypto_split.valley_gap = info.crypto_red_valley_gap;
         % 'gmm2d' (Nov 2026): low-PE cryptos are either red-shifted (spectral rule above) or
         % the low-PE group of a main-spectrum population that splits in PE. Dim and
@@ -3379,4 +3407,21 @@ C = cov(X);
 if size(X, 1) >= 30
     try, C = robustcov(X, 'Method', 'fmcd', 'OutlierFraction', 0.25); catch, end
 end
+end
+
+function c = crypto_abs_spec(c, synmed, hdr, sig)
+% crypto-type spectral cut floor (crypto_abs.on_spec, step 32, Dec 2026): BL2:GL3 below a fixed
+% bead-calibrated value is crypto-type whatever the file's Syn (spec, or spec_590 with BL2
+% 590/40); the relative cut c (below the Syn median) is raised to it, never above -min_below_syn
+if ~isfield(sig, 'crypto_abs') || ~sig.crypto_abs.on_spec, return, end
+A = sig.crypto_abs; a = A.spec; if crypto_bl2_590(hdr, A), a = A.spec_590; end
+c = min(max(c, a - synmed), -A.min_below_syn);
+end
+
+function tf = crypto_bl2_590(hdr, A)
+% BL2 590/40 until mid 2018 (EN608, AR28B, AR29; 575/36 from EN617, filter_configuration_EN608/EN617):
+% crypto BL2:GL3 sits higher. By the file's run date, so preserved samples run later in the lab
+% take the later filter
+tf = false;
+try, tf = datenum(hdr.date) < A.bl2_590_until; catch, end
 end
