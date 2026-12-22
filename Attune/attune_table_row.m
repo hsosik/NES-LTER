@@ -12,7 +12,8 @@ function r = attune_table_row(o, CS)
 %
 % r fields: Count, Biovol, Carbon (1 x 7: Syn, Euk size bins <= 2 3 5 10 20 um, Pro),
 % NewCount, NewBiovol, NewCarbon (CS.table.own), Euk_high_SSC_sparse (count, biovolume,
-% carbon of a class 12 sparse-tier file), SynPart_count, Unassigned_count,
+% carbon of a class 12 sparse-tier file), Euk_long_pulse (count, biovolume, carbon of
+% long-pulse Euks, CS.table.long_pulse_flag; NaN without flags), SynPart_count, Unassigned_count,
 % SynTypeCount, SynTypeSoft, FlagCount, Pro_near_trigger_fraction, ProMeasured,
 % Num_particles, Scatter_hv, notes, assign_class_function ('' when not in o)
 %
@@ -117,6 +118,14 @@ if isfield(o, 'flag') && numel(o.flag) == numel(cls)
     for ii = 1:numel(flag_codes)
         r.FlagCount(ii) = sum(o.flag == flag_codes(ii));
     end
+end
+% long-pulse Euks (chain-forming diatom index, 22 Dec 2026): Euks of class 1 or 12 with the
+% long-pulse flag, a subset of those classes' columns. NaN without a flag vector (older
+% classifiers)
+r.Euk_long_pulse = NaN(1, 3); % count, biovolume, carbon
+if isfield(CS.table, 'long_pulse_flag') && isfield(o, 'flag') && numel(o.flag) == numel(cls)
+    ind = o.flag == CS.table.long_pulse_flag & ismember(cls, [CS.table.euk 12]);
+    r.Euk_long_pulse = [sum(ind) nansum(volume(ind)) nansum(carbon(ind))];
 end
 
 % for table_metadata (from the last file in the table)

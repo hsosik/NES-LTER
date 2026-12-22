@@ -143,7 +143,6 @@ const METRICS_PH = [
   { key: 'es', label: 'Euk with Syn (log)', f: q => lg(q.n5), floor: .35 },
   { key: 'c6', label: 'Euk, PE shift (log)', f: q => q.n6 === undefined ? NaN : lg(q.n6), floor: .35 }, // class 6 (blank on pages built before it existed)
   { key: 'sp', label: 'Syn on particle (log)', f: q => lg(q.n8), floor: .35 },
-  { key: 'c10', label: 'low-chl Euk-like (log)', f: q => q.n10 === undefined ? NaN : lg(q.n10), floor: .35 }, // class 10 (blank on pages built before it existed)
   { key: 'c11', label: 'Syn clump (log)', f: q => q.n11 === undefined ? NaN : lg(q.n11), floor: .35 }, // class 11 (blank on pages built before it existed)
   { key: 'c12', label: 'high-SSC nano-Euk (log)', f: q => q.n12 === undefined ? NaN : lg(q.n12), floor: .35 }, // class 12 (blank on pages built before it existed)
   // burst: unassigned >= 3x the neighbours' median is a detritus burst (detritus_burst.m, AttuneTable

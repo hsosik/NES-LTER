@@ -20,7 +20,8 @@ function S = class_scheme()
 %   note         description for the class files' notes
 % S.syn_classes  codes of the Syn-bearing classes
 % S.table        table groups: euk (Euk columns), syn (Syn columns), own (classes with
-%                their own count/biovolume/carbon columns in the live AttuneTable)
+%                their own count/biovolume/carbon columns in the live AttuneTable),
+%                long_pulse_flag (flag of the Euk_long_pulse subset columns)
 % S.syn_type     table: code, name (column part), colour (types A-D), note
 % S.bact_type    table: code, name, note
 % S.flag         table: code, column, name, colour (flags 1-5 drawn on review pages), note
@@ -49,9 +50,10 @@ S.class.colour = vertcat(c{:, 5});
 S.syn_classes = S.class.code(S.class.syn_bearing)';
 
 % table groups
-S.table.euk = 1;                %Euk columns: class 1 only (6, 10 and 12 have their own columns)
+S.table.euk = 1;                %Euk columns: class 1 only (6 and 12 have their own columns; 10 is no longer assigned)
 S.table.syn = 2;                %Syn columns: class 2 only (8 and 11 counted apart; flag 7 its own live column)
-S.table.own = [3 4 5 6 10 11 12];  %live AttuneTable: own count, biovolume and carbon columns
+S.table.own = [3 4 5 6 11 12];  %live AttuneTable: own count, biovolume and carbon columns (class 10 dropped 22 Dec 2026: off since 12 Dec, columns all zero)
+S.table.long_pulse_flag = 10;   %live AttuneTable: Euk_long_pulse_count/biovolume/carbon = Euks (class 1 or 12) with this flag; a subset of the Euk columns, not added to them
 S.table.syn_part = 8;           %live AttuneTable: count only (SynPart_count)
 
 c = {
