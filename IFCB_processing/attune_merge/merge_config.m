@@ -27,9 +27,12 @@ cfg.attune_subdir_default = 'bead_calibrated';
 cfg.attune_ifcb_calibrated = {};
 
 % Attune classes (mutually exclusive codes, 28 Nov 2026)
-cfg.attune_classes = 0:11;
+% (class 12, high-SSC nano-Euk, added 22 Dec 2026: sized from FSC-H, its own
+% column; before that its events were left out of the Attune spectra)
+cfg.attune_classes = 0:12;
 cfg.attune_class_names = {'unassigned' 'Euk_noPE' 'Syn' 'Crypto_dim' 'Crypto_bright' ...
-    'Euk_with_Syn' 'Euk_PE_shift' 'Pro' 'Syn_on_particle' 'Hbac' 'Euk_like_lowchl' 'Syn_clump'};
+    'Euk_with_Syn' 'Euk_PE_shift' 'Pro' 'Syn_on_particle' 'Hbac' 'Euk_like_lowchl' 'Syn_clump' ...
+    'Euk_high_SSC'};
 
 cfg.fine_edges = fine_bin_edges();
 
@@ -48,7 +51,7 @@ cfg.attune_require_bead = true; % class file size calibrated (see extract_attune
 % cruises, Dec 2026), so the choice matters only at the large end.
 cfg.overlap_ifcb_plus = {'protist_tricho'};
 cfg.overlap_ifcb_minus = {};
-cfg.overlap_attune_classes = [1 3 4 5 6]; % Euk no PE, cryptos, Euk with Syn, Euk PE shift
+cfg.overlap_attune_classes = [1 3 4 5 6 12]; % Euk no PE, cryptos, Euk with Syn, Euk PE shift, Euk high SSC
 cfg.overlap_attune_extra = [0 10]; % shown alongside, not in the ratio
 cfg.overlap_windows = [2 3 4 5 7 10 15 20 30 50]; % summary windows (um)
 cfg.overlap_nboot = 500; % bootstrap over matched IFCB samples
