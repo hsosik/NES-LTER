@@ -591,7 +591,7 @@ function buildGroups() {
   const prev = new Set([...document.querySelectorAll('#groups input:checked')].map(i => i.value))
   const ticked = prev.size ? prev : new Set(DEFAULT_GROUPS)
   const types = $('showTypes').checked
-  $('groups').innerHTML = S.groups.filter(g => g.kind === 'class' || types).filter(g => g.kind === 'class' || totals[g.id] > 0).map(g =>
+  $('groups').innerHTML = S.groups.filter(g => g.kind === 'class' || g.kind === 'subset' || types).filter(g => g.kind === 'class' || totals[g.id] > 0).map(g =>
     `<label class="${g.kind === 'class' ? '' : 'sub'} ${totals[g.id] ? '' : 'zero'}" title="${(totals[g.id] || 0).toLocaleString()} events in this cruise">` +
     `<input type="checkbox" value="${g.id}" ${ticked.has(g.id) ? 'checked' : ''}><span class="sw" style="background:${g.colour}"></span>${g.label}</label>`).join('')
   const hg = meta.hist_groups

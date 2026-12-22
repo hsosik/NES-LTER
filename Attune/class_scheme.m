@@ -54,6 +54,7 @@ S.table.euk = 1;                %Euk columns: class 1 only (6 and 12 have their 
 S.table.syn = 2;                %Syn columns: class 2 only (8 and 11 counted apart; flag 7 its own live column)
 S.table.own = [3 4 5 6 11 12];  %live AttuneTable: own count, biovolume and carbon columns (class 10 dropped 22 Dec 2026: off since 12 Dec, columns all zero)
 S.table.long_pulse_flag = 10;   %live AttuneTable: Euk_long_pulse_count/biovolume/carbon = Euks (class 1 or 12) with this flag; a subset of the Euk columns, not added to them
+S.retired = 10;                 %classes no longer assigned (kept so older class files read; left out of the dashboard)
 S.table.syn_part = 8;           %live AttuneTable: count only (SynPart_count)
 
 c = {
