@@ -1089,16 +1089,16 @@ Found in AR43 11Mar2020a Sample(112), where 99 of 244 Euk with Syn sat below the
 
 - **Survey.** 249 preserved held-out runs, change in median log signal from 20–40% to 80–100% of the run (the analysed window; the first ~20% is skipped as carryover and flow settling). Large Euks: BL1 median +0.13 (90th percentile +0.33), BL2 follows BL1 (Spearman 0.92). Cryptos: BL1 +0.16. Syn: +0.01. 42 runs rise more than 0.3, across most cruises 2018–2026.
 
-- **Run order.** Sessions split at gaps over 3 h (normally an overnight shutdown with cleaning). Run order from the FCS headers ($DATE, $BTIM):
+- **Run order.** Sessions split at gaps over 3 h (normally an overnight shutdown with cleaning). Run order from every cruise's preserved file list together (8,382 files), since one lab session can run samples from several cruises:
 
   | SYBR history in the session | runs | large Euk BL1 rise, median | share > 0.3 |
   |---|---|---|---|
-  | no SYBR run yet, first 5 runs | 13 | 0.05 | 8% |
+  | no SYBR run yet, first 5 runs | 10 | 0.02 | 0% |
   | no SYBR run yet, later | 35 | 0.02 | 3% |
-  | SYBR run earlier, more than 3 runs ago | 155 | 0.15 | 13% |
-  | SYBR run within the last 3 runs | 28 | 0.31 | 57% |
+  | SYBR run earlier, more than 3 runs ago | 158 | 0.15 | 13% |
+  | SYBR run within the last 3 runs | 28 | 0.31 | 61% |
 
-  Drift falls off with the number of runs since the last SYBR run (Spearman −0.43) but is still present many runs later. Runs before any SYBR run in a session barely drift, so the shutdown cleaning appears to clear most of the stain. Time since the previous run does not matter.
+  Drift falls off with the number of runs since the last SYBR run (Spearman −0.43) but is still present many runs later. Runs before any SYBR run in a session barely drift, so the shutdown cleaning appears to clear the stain. Time since the previous run does not matter. Grouping runs cruise by cruise had put three drifting runs in the no-SYBR groups (EN712 C15N18B 0.32, EN655 C03N01 0.27, EN712 C11N07 0.23); each followed SYBR runs of another cruise in the same session (C15N18B: five EN715 SYBR runs 8 minutes earlier, one rinse between).
 
 **Effect on classification.** Any preserved-run rule that uses BL1 or BL2 for large cells can shift within a run: the crypto BL2:GL3 low/high split, the BL2-based PE estimate for GL2-saturated events, and Euk spectral checks. Syn rules are not affected. Live (underway) runs are not stained and are not affected.
 
