@@ -20,6 +20,8 @@ cfg.sig.long_pulse.on = false;  %long-pulse Euk flag (flag 10) is live only: pre
 cfg.sig.large_euk.on = false;  %large-cell rescue (assign_class_v2 large_euk) is live only: preserved runs not checked
 %class 12 (high side-scatter nano-Euks) stays on: preserved CHL runs show the same blob (AR77 C18N06, EN727 C06N06; user call 17 Dec 2026)
 cfg.sig.euk_gap_mid_cluster = false; %Euk chl-gap mid-cluster test (assign_class_v2) is live only: validated on underway runs (EN617, EN644, HRS2303), not on preserved runs
+cfg.sig.sybr_comp.on = true; %SYBR carryover correction for the crypto split and BL2-based PE (step 31; README "Preserved runs: SYBR carryover")
+cfg.sig.crypto_red_valley.far_guard = true; %step 31: keeps a separate low-PE group below the dip window (EN720 C07N06)
 % PE detected: above the preserved Euks' autofluorescence (Euk 95th percentile -1.42,
 % PE euk 5th -1.15); live -2.2
 cfg.sig.pe_min_PEchl = -1.3;      %fallback; assign_class_discrete sets it per file from the Euk mode:

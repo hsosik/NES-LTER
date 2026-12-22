@@ -1416,6 +1416,21 @@ info.trace.after_pro_pe = class;
 % physical channel -> file column (attune_config map; the PE channel is GL1-H before Aug 2019)
 satch = @(ch) sat_col(fcsdat, finfo.col.(ch), sig.sat_frac);
 satG2 = satch('GL2');
+% SYBR carryover compensation (sybr_comp, classifier step 31, Dec 2026): preserved phyto runs
+% after SYBR-stained hbac runs pick up stain in large cells during the run (BL1 +0.31 log
+% median with a SYBR run in the last 3 runs; Syn flat); the SYBR emission reaches BL2 at
+% 5.6x BL1-H (bacteria in 24 hbac runs, 6 cruises 2018-2025, 5.3-5.9; same voltages as the
+% phyto runs). BL2c = BL2 - c*BL1-H in linear units (at least min_frac of BL2), used only in
+% the crypto low/high split and the BL2-based PE estimates where GL2 saturates; Euk and Syn
+% rules keep raw BL2 (large Euks' own BL1 x 5.6 is a large share of their BL2). 249
+% preserved hold-out runs: +67 events agreeing with the hand LowP/HighP gates, 20 runs
+% better, 2 worse (AT46 C17N02 -3, EN644 C01N02 -1); see README "Preserved runs: SYBR carryover"
+F.BL2c = F.BL2; info.sybr_comp = false;
+if isfield(sig, 'sybr_comp') && sig.sybr_comp.on && all(ismember({'BL1-H' 'BL2-H'}, pn))
+    b1h = fcsdat(:, find(strcmp(pn, 'BL1-H'), 1)); b2h = fcsdat(:, find(strcmp(pn, 'BL2-H'), 1));
+    fr = 1 - sig.sybr_comp.c * b1h ./ max(b2h, 1);
+    F.BL2c = F.BL2 + log10(max(fr, sig.sybr_comp.min_frac)); info.sybr_comp = true;
+end
 okB = ~satch('BL2') & ~satch('GL3') & F.BL2 > finfo.floor.BL2 + 1 & F.GL3 > finfo.floor.GL3 + 1;
 syB = class == 2 & okB & ~satG2;
 % crypto-type spectrum: BL2:GL3 below this file's Syn by more than the larger of
@@ -1524,7 +1539,7 @@ if any(pe3)
         % cryptos regardless of spectrum (set after the split below)
         info.syn_ref_BL2GL3 = median(F.BL2(sy) - F.GL3(sy));
         PE = F.GL2; k = satG2 & okB;
-        PE(k) = F.BL2(k) - median(F.BL2(sy) - F.GL2(sy));
+        PE(k) = F.BL2c(k) - median(F.BL2c(sy) - F.GL2(sy));
         PEs = PE - median(F.GL2(sy));          %log10 Syn equivalents
         dB_low = min(dB_cut, prctile(dB(sy), sig.crypto_syn_low_prc) - sig.crypto_syn_low_margin);
         dG_low = min(dG_cut, prctile(dG(sy), sig.crypto_syn_low_prc) - sig.crypto_syn_low_margin);
@@ -1644,6 +1659,7 @@ if any(pe3)
     % Preserved samples use the same split (27 Nov 2026). Without a Syn reference
     % (fewer than min_ref_n Syn) cryptos go by the PE floor alone (below)
     info.crypto_split.n = sum(cr);
+    dB_raw = dB; if info.sybr_comp, dB = (F.BL2c - F.GL3) - median(F.BL2c(sy) - F.GL3(sy)); end
     if sum(sy) >= sig.min_ref_n
         % GL2-saturated cryptos are bright whatever their spectrum: their BL2:GL3 reads
         % low as they brighten (AR95: the saturated main-group events spilled below the
@@ -1819,7 +1835,7 @@ if any(pe3)
         % +535 against the old classes (94 better, 33 worse, worst -15)
         info.crypto_split.split2d = false; info.crypto_split.gap2d = NaN; info.crypto_split.n_boundary = 0;
         if isfield(sig, 'crypto_2d') && sig.crypto_2d.on
-            V2 = sig.crypto_2d; bb2 = F.BL2 - F.BL3;
+            V2 = sig.crypto_2d; bb2 = F.BL2c - F.BL3;
             % The split is a straight line across the line joining the two fitted groups'
             % medians, at the density minimum between them: assigning by mixture membership
             % let a tight group inside a wide one take a band in the middle (live AR61B
@@ -1859,7 +1875,7 @@ if any(pe3)
             end
             if V2.boundary_r > 0 && ~vkb
                 okBL2 = ~satch('BL2') & F.BL2 > finfo.floor.BL2 + 1;
-                pe2 = F.GL2; k = satG2 & okBL2; pe2(k) = F.BL2(k) - median(F.BL2(sy) - F.GL2(sy));
+                pe2 = F.GL2; k = satG2 & okBL2; pe2(k) = F.BL2c(k) - median(F.BL2c(sy) - F.GL2(sy));
                 u = cr & (class == 3 | class == 4) & okBL2 & isfinite(pe2) & isfinite(bb2);
                 i3 = u & class == 3; i4 = u & class == 4;
                 if sum(i3) >= 5 && sum(i4) >= 5
@@ -1890,6 +1906,7 @@ if any(pe3)
         % the spectral split above sets them with class(pe3 & satcr & ~us) = 4)
         class(pe3 & satcr) = 4;
     end
+    dB = dB_raw;
 end
 % (the two checks below ran only in files with PE euks before classifier review step 3:
 % class 5 from the Syn-reject route was never checked in files without them)
@@ -2018,7 +2035,7 @@ G.syn_size = syn_size; G.syn_PEchl = syn_PEchl;
 % scaled to GL2 (from this file's Syn) where GL2 saturates and BL2 does not
 G.pe_est = F.GL2;
 if sum(syB) >= sig.min_ref_n
-    k = satG2 & ~satch('BL2'); G.pe_est(k) = F.BL2(k) - median(F.BL2(syB) - F.GL2(syB));
+    k = satG2 & ~satch('BL2'); G.pe_est(k) = F.BL2c(k) - median(F.BL2c(syB) - F.GL2(syB));
 end
 G.satG2 = satG2; %GL2-saturated (the preserved wrapper's kept cryptos)
 G.syn_GL2 = NaN; if sum(class == 2) >= sig.min_ref_n, G.syn_GL2 = median(F.GL2(class == 2)); end %Syn PE, for the Syn-clump PE cap
@@ -3210,6 +3227,16 @@ end
 if isfinite(vcut) && sum(x < vcut) >= V.min_n && sum(x >= vcut) >= V.min_n
     gap = best;
     if best <= V.max_gap, rcut = vcut; valley = vcut; return, end
+end
+% far-group guard (crypto_red_valley.far_guard, step 31): a separate group below the window,
+% beyond a dip of at most max_gap with min_n events under it, keeps the fixed cut instead of
+% the one-group call (EN720 C07N06 with sybr_comp: 11 low-PE at -0.95 went high-PE when the
+% main group's median came within near of the cut). No effect on the hold-out set without sybr_comp
+if isfield(V, 'far_guard') && V.far_guard
+    lf = find([false, fd(2:end-1) < fd(1:end-2) & fd(2:end-1) <= fd(3:end), false] & g < V.window(1));
+    for q = lf
+        if fd(q) / min(max(fd(1:q)), max(fd(q:end))) <= V.max_gap && sum(x < g(q)) >= V.min_n, return, end
+    end
 end
 if best > V.nodip && 1.4826 * mad(x, 1) <= V.max_sd && abs(median(x) - rcut) <= V.near
     if median(x) < rcut, rcut = Inf; else, rcut = -Inf; end

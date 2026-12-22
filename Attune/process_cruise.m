@@ -527,6 +527,7 @@ parfor (k = 1:n, M)
             o.class_meta.large_pro = field_or(info, 'large_pro', struct());
             o.class_meta.euk_autofluor = field_or(info, 'euk_autofluor', struct());
             o.class_meta.discrete_cfg = field_or(info, 'discrete_cfg', struct()); % settings used (version tag)
+            o.class_meta.sybr_drift = field_or(info, 'sybr_drift', struct()); % SYBR carryover: large-cell BL1 drift over the run (euk, crypto, value), flag (above sybr_comp.flag_min), corrected (crypto BL2 compensation applied)
             if strcmp(rt{k}, 'hbac')
                 o.class_meta.hbac = struct('n_core', field_or(info, 'n_core', NaN), ...
                     'chlx', field_or(info, 'chlx', []), 'pex', field_or(info, 'pex', []), 'hna', field_or(info, 'hna', struct()));

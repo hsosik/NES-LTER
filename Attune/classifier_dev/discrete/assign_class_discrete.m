@@ -487,8 +487,35 @@ end
 % Syn types and flags from the final classes (class_labels, classifier review step 2): v2's
 % were set before the steps above changed classes
 if isfield(info, 'label_ref'), [class, info] = class_labels(class, info, cfg.sig); end
+% SYBR carryover drift (sybr_comp, classifier step 31, Dec 2026): stain left in the fluidics by
+% SYBR (hbac) runs raises large cells' BL1 (530 nm) through a phyto run while Syn stays flat.
+% Drift = rise in median log(BL1-H / GL4-H) (GL4: chl under the green laser, not stained) from
+% 20-40% to 80-100% of the run time, for large Euks (class 1 above their median size) and
+% cryptos (3/4), each with >= 10 events in both windows. flag: the larger of the two is above
+% sybr_comp.flag_min (249 preserved hold-out runs: median 0.15, 63 runs above 0.25; runs
+% before any SYBR run in a session ~0.03). corrected: the crypto BL2 compensation was applied
+info.sybr_drift = struct('euk', NaN, 'crypto', NaN, 'value', NaN, 'flag', false, 'corrected', field_or_false(info, 'sybr_comp'));
+if isfield(cfg.sig, 'sybr_comp')
+    pn = {fcshdr.par.name}; jt = find(strcmpi(pn, 'Time'), 1); j1 = find(strcmp(pn, 'BL1-H'), 1); j4 = find(strcmp(pn, 'GL4-H'), 1);
+    if ~isempty(jt) && ~isempty(j1) && ~isempty(j4)
+        tm = fcsdat(:, jt); tm = (tm - min(tm)) / max(max(tm) - min(tm), eps);
+        xd = log10(max(fcsdat(:, j1), 1)) - log10(max(fcsdat(:, j4), 1));
+        eu = class(:) == 1; if any(eu), eu = eu & info.features.size(:) > median(info.features.size(eu)); end
+        grp = {eu, ismember(class(:), [3 4])}; dd = [NaN NaN];
+        for q = 1:2
+            a1 = grp{q} & tm >= 0.2 & tm < 0.4; a5 = grp{q} & tm >= 0.8;
+            if sum(a1) >= 10 && sum(a5) >= 10, dd(q) = median(xd(a5)) - median(xd(a1)); end
+        end
+        info.sybr_drift.euk = dd(1); info.sybr_drift.crypto = dd(2); info.sybr_drift.value = max(dd);
+        info.sybr_drift.flag = info.sybr_drift.value > cfg.sig.sybr_comp.flag_min;
+    end
+end
 info.pro = pro_completeness(info, class, cfg);
 info.discrete_cfg = cfg.sig;
+end
+
+function v = field_or_false(s, f)
+v = isfield(s, f) && s.(f);
 end
 
 function v = pro_floor_valley(b, e, pf)
