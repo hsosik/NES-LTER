@@ -1071,3 +1071,35 @@ Found in AR43 11Mar2020a Sample(112), where 99 of 244 Euk with Syn sat below the
 
   MVCO 2019 MV418N02 and MV418N01 hold over half of the 3-SD total. Live (240 files, 36,674 class 5): 3 SDs moves 112 in 15 files (mostly AR43 11Mar2020a and HRS2609); the old classes called 41% of them Euk, against 2% of all class 5. 2 SDs moves 800 in 133 files, two thirds of them crypto in the old classes, so 3 SDs was chosen.
 - Preserved runs use the same setting (`discrete_config` starts from `classifier_config`). `classifier_version` tags for v2 and discrete are now 2026-11-28a.
+
+## Preserved runs: SYBR carryover raises large-cell BL1 and BL2 during a run (22 Dec 2026)
+
+**Problem.** In preserved phyto runs that follow SYBR-stained bacteria (hbac) runs, large cells pick up green fluorescence while the run goes on. Syn does not. The stain appears to linger in the fluidics (tubing, sample line) and to stain large cells in the sample as it runs.
+
+- **First case.** AR92 C25N02 (phyto CHL, 1 Apr 2026, 16:48) was the first phyto run after four hbac_SYBR runs and one rinse, 6 minutes after the rinse. From the first fifth of the run to the last:
+
+  | signal | low-PE crypto | high-PE crypto | large Euk | Syn |
+  |---|---|---|---|---|
+  | BL1-H (530 nm, the SYBR channel) | +0.93 | +1.07 | +0.65 | +0.07 |
+  | BL2-H | +0.39 | +0.18 | +0.60 | 0.00 |
+  | BL3 − GL4 (blue vs green chl) | +0.05 | +0.11 | 0.00 | 0.00 |
+  | GL1, GL2 | ≤ +0.14 | | | |
+
+  Pulse shape (A/H) is flat in every channel, so this is not a core or timing change. BL2 rises because the SYBR emission tail reaches the BL2 window. In this run the low-PE cryptos' BL2:GL3 moves from −0.60 to −0.24 over the run, which makes them look like a spectral "arm" running into the high-PE group.
+
+- **Survey.** 249 preserved held-out runs, change in median log signal from 20–40% to 80–100% of the run (the analysed window; the first ~20% is skipped as carryover and flow settling). Large Euks: BL1 median +0.13 (90th percentile +0.33), BL2 follows BL1 (Spearman 0.92). Cryptos: BL1 +0.16. Syn: +0.01. 42 runs rise more than 0.3, across most cruises 2018–2026.
+
+- **Run order.** Sessions split at gaps over 3 h (normally an overnight shutdown with cleaning). Run order from the FCS headers ($DATE, $BTIM):
+
+  | SYBR history in the session | runs | large Euk BL1 rise, median | share > 0.3 |
+  |---|---|---|---|
+  | no SYBR run yet, first 5 runs | 13 | 0.05 | 8% |
+  | no SYBR run yet, later | 35 | 0.02 | 3% |
+  | SYBR run earlier, more than 3 runs ago | 155 | 0.15 | 13% |
+  | SYBR run within the last 3 runs | 28 | 0.31 | 57% |
+
+  Drift falls off with the number of runs since the last SYBR run (Spearman −0.43) but is still present many runs later. Runs before any SYBR run in a session barely drift, so the shutdown cleaning appears to clear most of the stain. Time since the previous run does not matter.
+
+**Effect on classification.** Any preserved-run rule that uses BL1 or BL2 for large cells can shift within a run: the crypto BL2:GL3 low/high split, the BL2-based PE estimate for GL2-saturated events, and Euk spectral checks. Syn rules are not affected. Live (underway) runs are not stained and are not affected.
+
+**Not done.** No classifier change yet. Open: whether the baseline drift after SYBR (0.15 even >3 runs later) can be reduced by a bleach/rinse step between hbac and phyto runs; whether to flag preserved runs by SYBR history (run order is in the FCS headers); whether Syn-free rules should use GL-laser channels only in preserved runs. Scripts were scratch (drift survey, run-order scan); the run-order table can be rebuilt from FCS headers.

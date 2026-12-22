@@ -59,3 +59,8 @@ This script generates:
 3. quality control step: "compare_filenames_to_samplelog.m"  
 
 To adjust sample names, add them to the list \\sosiknas1\Lab_data\Attune\cruise_data\label_lookup_table_Attune_cruise.csv
+
+
+## Known issue: SYBR stain carryover into phyto runs (Dec 2026)
+
+Phyto runs made after SYBR-stained bacteria (hbac) runs pick up stain: large cells (Euks, cryptos) gain green fluorescence (BL1, and BL2 through the SYBR emission tail) as the run goes on, by about 0.3 log in the median run when a SYBR run is within the last 3 runs. Runs made before any SYBR run in a session barely change. This shifts BL2-based spectral and PE measures for large cells in preserved phyto runs. Details and numbers: `classifier_dev/README.md`, section "Preserved runs: SYBR carryover". When possible, run phyto samples before SYBR samples in a session, or add a thorough cleaning step between them.
