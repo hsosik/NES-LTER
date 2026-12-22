@@ -21,7 +21,6 @@ cfg.sig.large_euk.on = false;  %large-cell rescue (assign_class_v2 large_euk) is
 %class 12 (high side-scatter nano-Euks) stays on: preserved CHL runs show the same blob (AR77 C18N06, EN727 C06N06; user call 17 Dec 2026)
 cfg.sig.euk_gap_mid_cluster = false; %Euk chl-gap mid-cluster test (assign_class_v2) is live only: validated on underway runs (EN617, EN644, HRS2303), not on preserved runs
 cfg.sig.sybr_comp.on = true; %SYBR carryover correction for the crypto split and BL2-based PE (step 31; README "Preserved runs: SYBR carryover")
-cfg.sig.crypto_red_valley.far_guard = true; %step 31: keeps a separate low-PE group below the dip window (EN720 C07N06)
 cfg.sig.crypto_abs.on_split = false; cfg.sig.crypto_abs.on_spec = false; %step 32 is live-only: preserved crypto spectra are shifted (preservation, SYBR carryover; step 31 handles them)
 % PE detected: above the preserved Euks' autofluorescence (Euk 95th percentile -1.42,
 % PE euk 5th -1.15); live -2.2
