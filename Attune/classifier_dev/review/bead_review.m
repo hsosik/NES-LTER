@@ -157,7 +157,9 @@ for i = 1:nfcb
 end
 
 % sample files and the reference each one is normalized against (bead_reference)
-isbead = contains(Fi.fcslist, {'FCB_bead' 'fcb_bead'});
+% underway samples as classify selects them: the cruise's exclude list (bead runs,
+% rinses, casts, tests, ...), so pre-cruise rinses do not stretch the timeline
+isbead = contains(Fi.fcslist, [{'FCB_bead' 'fcb_bead'} cellstr(s.exclude(:))']) | ~isfinite(Fi.matdate_start);
 if lab % preserved samples, as classify selects them
     isbead = strcmp(Fi.runtype, 'other') | contains(Fi.fcslist, s.exclude_preserved) | ~isfinite(Fi.matdate_start);
 end
