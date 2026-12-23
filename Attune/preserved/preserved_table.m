@@ -16,7 +16,8 @@ function T = preserved_table(p)
 %   heterotrophic bacteria (9), Pro in SYBR runs   hbac
 %     bacteria LNA / HNA (class file bact_type)
 %
-% Where a sample has several runs of one type (repeats), the last one is used
+% Where a sample has several runs of one type (repeats), a run whose label is
+% marked 'use' (AR61B C11N16use, AT46 C13N06use) is used, else the last one;
 % and n_<type>_runs says how many there were. Runs marked exclude in the class
 % review (bead_calibrated\review_decisions.csv) are left out first. Counts use only events in the
 % time gate (class file time_gate) and class_meta.vol_analyzed_ml (0.8 x run
@@ -33,6 +34,10 @@ function T = preserved_table(p)
 % Nov 2026, process_cruise preserved mode
 
 d = dir(fullfile(p.classpath, '*.mat'));
+% class files of runs now excluded by name (e.g. flagged bubble, software_problem)
+if isfield(p, 'filetype2exclude') && ~isempty(d)
+    d = d(~contains({d.name}, p.filetype2exclude));
+end
 wl = warning('off', 'MATLAB:load:variableNotFound'); % bact_type: SYBR runs only
 S = struct('file', {}, 'key', {}, 'runtype', {}, 'vol', {}, 'stats', {}, 'pro_lb', {}, 'hna_method', {}, 'meta', {});
 for k = 1:numel(d)
@@ -183,6 +188,8 @@ function [j, n] = last_run(q, S, tstart, rt)
 i = q(strcmp({S(q).runtype}, rt));
 n = numel(i); j = [];
 if n == 0, return, end
+use = ~cellfun(@isempty, regexp({S(i).file}, 'N\d{1,3}use(\(\d+\))?\.fcs$', 'once'));
+if any(use), i = i(use); end % runs marked 'use' in their names win
 [~, b] = max(tstart(i));
 j = i(b);
 end

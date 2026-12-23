@@ -39,6 +39,11 @@ switch lower(s.bottle_format)
         B = read_csv(src);
         B = ren(B, {'Cast' 'BottleNo' 'Lat' 'Lon' 'depth' 'potTemp1' 'sal1' 'sdate'}, ...
             {'cast' 'niskin' 'latitude' 'longitude' 'depth_m' 'potemp090c' 'salinity' 'date_sampled'});
+        % SR1812 casts >= 100 have no sdate text; their datenum column daten is filled
+        if ismember('daten', B.Properties.VariableNames)
+            d = to_datetime(B.date_sampled); k = isnat(d) & isfinite(B.daten);
+            d(k) = datetime(B.daten(k), 'ConvertFrom', 'datenum'); B.date_sampled = d;
+        end
     case 'tn368'
         S = load(src);
         f = fieldnames(S); BTL = S.(f{1});

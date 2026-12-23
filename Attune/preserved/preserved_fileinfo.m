@@ -35,9 +35,19 @@ for i = 1:n
     t = split(stem(i), '_'); lab(i) = t(end);
 end
 % the CxxNyy token can be followed by more text (EN657 ..._C12N18_medium)
-cnt = regexp(stem, '(?<=_)C?\d{1,3}N\d{1,2}[A-Za-z]?(?=_|$)', 'match', 'once');
+% or by a repeat '(n)' (TN368 ..._C15N24(1)_C16maybe); niskins can have 3 digits (C09N011)
+cnt = regexp(stem, '(?<=_)C?\d{1,3}N\d{1,3}[A-Za-z]?(?=_|$|\()', 'match', 'once');
 hascn = strlength(string(cnt)) > 0;
+% a label run into a note (TN368 software_problemC107N12, AR61B C11N16use): C required
+cnt2 = regexp(stem, '(?<=[_a-z])C\d{1,3}N\d{1,3}(?=[a-z]*(_|$|\())', 'match', 'once');
+h1 = ~hascn & strlength(string(cnt2)) > 0;
+cnt(h1) = cnt2(h1); hascn = hascn | h1;
 lab(hascn) = string(cnt(hascn));
+% repeat right after a mid-name label (C15N24(1)_C16maybe)
+for i = find(hascn & T.repeat == 0)'
+    r = regexp(stem(i), [char(lab(i)) '\((\d+)\)'], 'tokens', 'once');
+    if ~isempty(r), T.repeat(i) = str2double(r{1}); end
+end
 T.sample_label = cellstr(lab);
 
 % AR29 (Mar 2019) names end _C10_N11 (<project>_C10_C10_N11): label C10N11
@@ -45,7 +55,7 @@ cn2 = regexp(stem, '(?<=_)C(\d{1,3})_N(\d{1,2})$', 'tokens', 'once');
 h2 = ~hascn & ~cellfun(@isempty, cn2);
 lab(h2) = string(cellfun(@(x) sprintf('C%sN%s', x{1}, x{2}), cn2(h2), 'UniformOutput', false));
 T.sample_label = cellstr(lab);
-cn = regexp(lab, '^C?(\d{1,3})N(\d{1,2})[A-Za-z]?$', 'tokens', 'once');
+cn = regexp(lab, '^C?(\d{1,3})N(\d{1,3})[A-Za-z]?$', 'tokens', 'once');
 T.cast = zeros(n, 1); T.niskin = zeros(n, 1);
 ok = ~cellfun(@isempty, cn);
 T.cast(ok) = cellfun(@(x) str2double(x{1}), cn(ok));
