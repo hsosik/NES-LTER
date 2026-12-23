@@ -23,6 +23,13 @@ function made = preserved_bead_step(p, force)
 %    (discrete_bead_reference). They apply to this cruise only, not to the shared
 %    lab table. After changing them, rerun process_cruise from the beads step.
 %
+% 4. A cruise with preserved_bead_runs in attune_cruise_settings.csv (p.preserved_bead_runs:
+%    FCS bead runs, or one .mat bead table such as PT-transfer rows;
+%    AR29, run in Mar 2019 before the lab bead checks) uses those bead runs instead of
+%    the lab table, for every run day whatever the offset (meta.day_window Inf, read
+%    by process_cruise for discrete_bead_reference). Each run is measured with the
+%    lab configuration for its date (attune_config('LAB', t)).
+%
 % made - true when the cruise table was written
 %
 % Nov 2026, process_cruise preserved mode
@@ -30,12 +37,24 @@ function made = preserved_bead_step(p, force)
 if nargin < 2, force = false; end
 labdir = [nas_drive('root') 'beads\FCB_bead_mix_experiment_settings\between_cruises']; % NAS share the drive letter is mapped to
 labfile = fullfile(labdir, 'outputs', 'lab_beadstat.mat');
-[lab, labmeta] = update_lab_table(labdir, labfile, force);
+own = isfield(p, 'preserved_bead_runs') && ~isempty(p.preserved_bead_runs);
+if own && all(endsWith(p.preserved_bead_runs, '.mat'))
+    % a prepared bead table (AR29: PT-transfer rows per run day, bead stats session Dec 2026)
+    s = load(p.preserved_bead_runs{1}, 'beadstat', 'meta');
+    lab = s.beadstat; labmeta = s.meta;
+    labfile = string(p.preserved_bead_runs{1}); labdir = fileparts(p.preserved_bead_runs{1});
+    fprintf('beads: cruise bead table %s (%d rows)\n', p.preserved_bead_runs{1}, height(lab))
+elseif own
+    [lab, labmeta] = cruise_bead_runs(p.preserved_bead_runs);
+    labfile = ""; labdir = fileparts(p.preserved_bead_runs{1});
+else
+    [lab, labmeta] = update_lab_table(labdir, labfile, force);
+end
 % PT-transfer rows for run days before the first lab bead check (23 Apr 2021):
 % FCB bead peaks derived from a performance test with the FCB-PT offset of the
 % nearest lab FCB runs (bead stats session, Dec 2026). They have no FCS file.
 ptfile = fullfile(labdir, 'outputs', 'pt_transfer_beadstat.mat');
-if exist(ptfile, 'file')
+if ~own && exist(ptfile, 'file')
     pt = load(ptfile, 'beadstat');
     lab = sortrows([lab; pt.beadstat(:, lab.Properties.VariableNames)], 'time');
 end
@@ -59,6 +78,7 @@ P = {'05' '1' '6'};
 keep = false(height(lab), 1);
 D = table;
 win = 1; if isfield(cfg, 'preserved_bead_day_window'), win = cfg.preserved_bead_day_window; end
+if own, win = Inf; end % the cruise's own bead runs serve every run day
 for d = days'
     same = lday == d;
     nsame = sum(same);
@@ -89,8 +109,15 @@ for d = days'
         strjoin(fb, ' '), used, off, sum(same) * (nsame == 0), ...
         'VariableNames', {'day' 'n_samples' 'n_bead_runs' 'fallback_channels' 'bead_day_used' 'bead_day_offset' 'n_bead_runs_other_day'})]; %#ok<AGROW>
 end
+if isempty(days)
+    D = table(NaT(0, 1), zeros(0, 1), zeros(0, 1), strings(0, 1), NaT(0, 1), zeros(0, 1), zeros(0, 1), ...
+        'VariableNames', {'day' 'n_samples' 'n_bead_runs' 'fallback_channels' 'bead_day_used' 'bead_day_offset' 'n_bead_runs_other_day'});
+    fprintf('beads: no preserved sample files with a run type and run date; nothing to reference\n')
+end
 beadstat = lab(keep, :);
 meta.source = "lab FCB bead checks";
+meta.day_window = win;
+if own, meta.bead_runs = string(p.preserved_bead_runs(:)); end
 meta.lab_table = labfile;
 meta.lab_dir = labdir; % bead run FCS files (bead review)
 meta.config = labmeta.config; meta.signature = labmeta.signature; meta.nshift = labmeta.nshift;
@@ -131,6 +158,30 @@ fbd = strlength(D.fallback_channels) > 0 & ~nob;
 if any(fbd)
     fprintf('beads: fallback to nearest good run on %d days (%s)\n', sum(fbd), strjoin(unique(split(strjoin(D.fallback_channels(fbd), ' '))), ' '))
 end
+end
+
+
+function [lab, meta] = cruise_bead_runs(files)
+% a cruise's own preserved bead runs (attune_cruise_settings preserved_bead_runs),
+% measured as the lab table, with the lab configuration for each run's date
+dat = cell(numel(files), 1); hdr = dat;
+for k = 1:numel(files)
+    if ~isfile(files{k}), error('preserved_bead_step:file', 'bead run not found: %s', files{k}), end
+    [d, h] = fca_readfcs(files{k}); dat{k} = single(d); hdr{k} = h;
+end
+t = cellfun(@(h) datenum([h.date ' ' h.starttime]), hdr);
+conf = attune_config('LAB', min(t));
+if ~strcmp(attune_config('LAB', max(t)).layout, conf.layout)
+    error('preserved_bead_step:layout', 'preserved_bead_runs span the Aug 2019 filter change')
+end
+[~, n, e] = cellfun(@fileparts, files, 'UniformOutput', false);
+[lab, meta] = measure_beads(dat, hdr, strcat(n, e)', conf);
+lab = sortrows(lab, 'time');
+meta.source = string(strjoin(files, '; '));
+meta.processed = datetime('now');
+meta.code = "preserved\preserved_bead_step (measure_beads, cruise bead runs)";
+fprintf('beads: %d cruise bead run(s) (preserved_bead_runs); QC good 0.5 um %d, 1 um %d, 6 um %d\n', height(lab), ...
+    sum(lab.QC05), sum(lab.QC1), sum(lab.QC6))
 end
 
 

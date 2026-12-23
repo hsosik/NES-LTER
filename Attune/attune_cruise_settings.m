@@ -23,6 +23,12 @@ function s = attune_cruise_settings(cruise, root)
 %                       'exports', 'tn368', 'hb1907', 'ar43' (see preserved_bottles)
 % s.bottle_source     - bottle file or URL (default: NES-LTER API ctd/bottles)
 % s.elog_source       - event log file or URL, for underway discretes (default: API events)
+% s.preserved_runtype - run type for preserved files whose names carry none ('CHL',
+%                       'PE', 'pro', 'hbac'; AR29: transect names only), else ''
+% s.preserved_bead_runs - cellstr of bead run FCS files (csv: ';'-separated, paths under
+%                       the NAS share) used as this cruise's preserved bead runs in place
+%                       of the lab bead table, for any run day (AR29, Mar 2019: before
+%                       the lab bead checks), else {}
 % Live cast samples, process_cruise(..., Sample="discrete_live"):
 % s.discrete_live_path    - <basepath>\discrete_live
 % s.exclude_discrete_live - s.exclude without the patterns cast-sample names carry
@@ -58,7 +64,8 @@ if isempty(i)
     warning('attune_cruise_settings:notInTable', '%s is not in attune_cruise_settings.csv; using defaults', cruise)
     s.folder = d.name;
     row = struct('underway_source', "", 'exclude_extra', "", 'notes', "", 'bottle_format', "", ...
-        'bottle_source', "", 'elog_source', "", 'exclude_extra_preserved', "");
+        'bottle_source', "", 'elog_source', "", 'exclude_extra_preserved', "", ...
+        'preserved_runtype', "", 'preserved_bead_runs', "");
 else
     s.folder = char(T.folder(i));
     row = table2struct(T(i, :));
@@ -94,6 +101,13 @@ s.elog_source = [api 'events/' lower(char(cruise)) '.csv'];
 if isfield(row, 'bottle_format') && strlength(row.bottle_format) > 0, s.bottle_format = char(row.bottle_format); end
 if isfield(row, 'bottle_source') && strlength(row.bottle_source) > 0, s.bottle_source = on_nas(row.bottle_source); end
 if isfield(row, 'elog_source') && strlength(row.elog_source) > 0, s.elog_source = on_nas(row.elog_source); end
+s.preserved_runtype = '';
+if isfield(row, 'preserved_runtype') && strlength(row.preserved_runtype) > 0, s.preserved_runtype = char(row.preserved_runtype); end
+s.preserved_bead_runs = {};
+if isfield(row, 'preserved_bead_runs') && strlength(row.preserved_bead_runs) > 0
+    f = cellstr(strtrim(split(row.preserved_bead_runs, ';')))';
+    s.preserved_bead_runs = cellfun(@(x) fullfile(nas_drive('share'), x), f, 'UniformOutput', false);
+end
 s.config = attune_config(s.cruise);
 end
 

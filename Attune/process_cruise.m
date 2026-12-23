@@ -202,6 +202,7 @@ if dlive, p.beadpath = fullfile(s.basepath, 'bead_calibrated', filesep); end % t
 p.OD2setting = c.OD2;      % read by batch_mergedSSC2volume
 p.SSCDIM = 'H';            % batch_mergedSSC2volume: height channels
 p.beadfiles2include = {'FCB_bead' 'fcb_bead'};
+if pres, p.preserved_bead_runs = s.preserved_bead_runs; end % cruise's own bead runs (AR29), else {}
 p.filetype2exclude = s.exclude;
 if pres, p.filetype2exclude = s.exclude_preserved; end
 if dlive, p.filetype2exclude = s.exclude_discrete_live; end
@@ -446,8 +447,13 @@ bexcl = bmeta.excluded;
 if pres
     % preserved samples: lab runs (current layout, OD2 on GL1), preserved-sample settings
     cfg = discrete_config();
-    cfg.gl1_is_od2_scatter = true;
-    cfg.cruise = 'LAB'; %bead_reference: attune_config('LAB') = OD2 on GL1, current layout
+    cfg.cruise = 'LAB'; %bead_reference: attune_config('LAB', t) = OD2 on GL1, current layout (before Aug 2019: v2019, no OD2)
+    lc = attune_config('LAB', min(Fi.matdate_start));
+    if ~strcmp(lc.OD2, attune_config('LAB', max(Fi.matdate_start)).OD2)
+        error('process_cruise:layout', '%s preserved runs span the Aug 2019 filter change', p.cruise)
+    end
+    cfg.gl1_is_od2_scatter = strcmp(lc.OD2, 'GL1');
+    if isfield(bmeta, 'day_window'), cfg.preserved_bead_day_window = bmeta.day_window; end % Inf: cruise's own bead runs
 else
     cfg = classifier_config();
     cfg.gl1_is_od2_scatter = strcmp(c.OD2, 'GL1');

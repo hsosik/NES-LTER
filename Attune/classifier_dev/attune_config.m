@@ -20,12 +20,19 @@ function c = attune_config(cruise, t)
 % Blue laser channels kept their roles (SSC 488/10, BL1 530/30, BL2 575/40 or
 % 590/40, BL3 680/40 or 695/40).
 %
+% 'LAB' (preserved samples run in the lab): OD2 on GL1, current layout; with t
+% before the Aug 2019 filter change (AR29 preserved, Mar 2019): v2019 layout and
+% no OD2 (SSC at 200 V as the no-OD2 size-cal bead run of 20 Mar 2019, PT tests
+% of the time read no OD2; Dec 2026).
+%
 % Nov 2026, bead stats redesign prototype
 
 cruise = upper(char(cruise));
 if ismember(cruise, {'EN608' 'AR28B' 'AR29' 'EN617' 'AR31A' 'TN368'})
     c.OD2 = 'SSC';
 elseif ismember(cruise, {'EN627' 'AR34B' 'RB1904'})
+    c.OD2 = 'None';
+elseif strcmp(cruise, 'LAB') && nargin > 1 && ~isempty(t) && t < datenum(2019, 8, 19)
     c.OD2 = 'None';
 else
     c.OD2 = 'GL1';

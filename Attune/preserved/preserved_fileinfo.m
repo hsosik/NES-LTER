@@ -40,6 +40,11 @@ hascn = strlength(string(cnt)) > 0;
 lab(hascn) = string(cnt(hascn));
 T.sample_label = cellstr(lab);
 
+% AR29 (Mar 2019) names end _C10_N11 (<project>_C10_C10_N11): label C10N11
+cn2 = regexp(stem, '(?<=_)C(\d{1,3})_N(\d{1,2})$', 'tokens', 'once');
+h2 = ~hascn & ~cellfun(@isempty, cn2);
+lab(h2) = string(cellfun(@(x) sprintf('C%sN%s', x{1}, x{2}), cn2(h2), 'UniformOutput', false));
+T.sample_label = cellstr(lab);
 cn = regexp(lab, '^C?(\d{1,3})N(\d{1,2})[A-Za-z]?$', 'tokens', 'once');
 T.cast = zeros(n, 1); T.niskin = zeros(n, 1);
 ok = ~cellfun(@isempty, cn);
@@ -52,6 +57,11 @@ rt(contains(name, "phyto_CHL", 'IgnoreCase', true)) = "CHL";
 rt(contains(name, "phyto_PE", 'IgnoreCase', true)) = "PE";
 rt(contains(name, "phyto_CHL_SSC_pro", 'IgnoreCase', true)) = "pro";
 rt(contains(name, "hbac", 'IgnoreCase', true)) = "hbac";
+% names without a run type: the cruise's preserved_runtype (attune_cruise_settings; AR29 CHL)
+if nargin > 1 && ~isempty(cruise) && any(rt == "other")
+    s = attune_cruise_settings(cruise);
+    if ~isempty(s.preserved_runtype), rt(rt == "other") = string(s.preserved_runtype); end
+end
 T.runtype = cellstr(rt);
 
 sf = strings(n, 1);
