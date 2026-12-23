@@ -2743,6 +2743,7 @@ L.ex = F.BL2 - F.GL2;
 L.shortfall = max(0, sig.syn_typeA_min_above_floor - min(F.BL2 - finfo.floor.BL2, F.GL2 - finfo.floor.GL2));
 L.bmx = (F.BL2 - finfo.floor.BL2 + F.GL2 - finfo.floor.GL2) / 2;
 L.GL2 = F.GL2; L.GL2GL3 = F.GL2GL3;
+L.bl2_590 = isfield(sig, 'crypto_abs') && crypto_bl2_590(fcshdr, sig.crypto_abs); %BL2 590/40 period: typing settings in 590 units (class_labels, sig.syn_type_590)
 % long-pulse Euks (flag 10, sig.long_pulse, live; user OK 19 Dec 2026): SSC log10(A/H) of events with
 % unsaturated chl at the GL4 position above long_pulse.min_chl_H; class_labels compares them with the
 % file's Euk median once the classes are final. Not in green-loss files (no green-laser chl)
@@ -2759,8 +2760,6 @@ info.flag_names = {'Syn-pigment particle, low chl (degraded Syn/Euk, grazer, det
     'Euk chl:size cut (low chl for its size)' 'green part of a split Syn, merged into the preceding blue part: not counted' ...
     'unpaired green part of a split Syn (Syn-like PE under green, no SSC/chl pulse): separate Syn count' ...
     'unpaired blue part of a split Syn (no green-laser PE): not counted' 'unpaired green part, not Syn-like: not counted'};
-info.syn_type_names = sig.syn_type_names; info.syn_type_edges = sig.syn_type_edges;
-info.syn_typeA_min_above_floor = sig.syn_typeA_min_above_floor; info.syn_typeA_dim_slope = sig.syn_typeA_dim_slope;
 [F, info] = chl_fill_pe(F, info, class, fcsdat, finfo, sig, satch);
 info.features = F;
 end

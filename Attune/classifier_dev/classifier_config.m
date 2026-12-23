@@ -410,3 +410,16 @@ cfg.sig.syn_mix.shoulder_max = 0.10;  %... or below this share with its position
 cfg.sig.syn_mix.bg_mu = 0.1; cfg.sig.syn_mix.bg_sd = 0.5; cfg.sig.syn_mix.bg_max = 0.05; %broad outlier component, at most bg_max per band
 cfg.sig.syn_mix.pmin = 0.8;           %type assigned where its posterior is at least this; else code 5 (ambiguous)
 cfg.sig.syn_mix.xbins = -1:0.02:1.2;  %ratio bins of the fit
+% BL2 590/40 period (run date before crypto_abs.bl2_590_until, 1 Jul 2018: EN608, AR28B, AR29;
+% 575/36 from EN617). Syn PE emission peaks near 570 nm, so 590/40 passes less of it; the
+% broad-emission beads do not see the swap (PT BL2 voltage flat 335-338 V Jan-Oct 2018), so the
+% bead calibration cannot correct it. Bright class-2 Syn, 40 files per cruise
+% (output/syn_type_d/bl2_590_scan): peaks B/C/D -0.37/-0.17/+0.255, troughs -0.26/-0.005, vs
+% -0.22/0.00/+0.41..0.48 and -0.10/+0.16 with 575/36 (EN617, AR31A, EN627, EN649). Not the PE
+% voltage: EN617 files still at PE 300 V peak at -0.18. All modes move (+0.15 B, +0.17 C, +0.19 D),
+% so the typing settings go into 590 units by x590 = (x - a) / b (nominal = a + b * x590, fits all
+% three peaks and both troughs within 0.02): positions A-D -0.60/-0.37/-0.16/+0.25, edges
+% -0.53/-0.25/+0.02. Position windows and intrinsic widths scale by 1/b; band noise (measurement
+% noise of the ratio as measured) and the dim type-A bend stay. Before this, the B mode sat
+% between the A and B windows and was typed A or B file by file (EN608 01Feb2018A, user, 23 Dec 2026)
+cfg.sig.syn_type_590 = struct('on', true, 'a', 0.173, 'b', 1.088);

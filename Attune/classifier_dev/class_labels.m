@@ -53,7 +53,11 @@ L = info.label_ref;
 n = numel(class);
 class(L.noblue | L.nogreen | L.mergedg) = 0;
 
-% Syn type
+% Syn type (settings in BL2 590/40 units for runs in that period: syn_type_590)
+sig = syn_type_sig(sig, L);
+info.syn_type_names = sig.syn_type_names; info.syn_type_edges = sig.syn_type_edges;
+info.syn_typeA_min_above_floor = sig.syn_typeA_min_above_floor; info.syn_typeA_dim_slope = sig.syn_typeA_dim_slope;
+info.syn_type_bl2_590 = isfield(L, 'bl2_590') && L.bl2_590;
 st = zeros(n, 1, 'uint8');
 CS = class_scheme(); synlike = ismember(class, CS.syn_classes); %2, 5, 8, 11
 st(synlike) = 9;
@@ -101,4 +105,17 @@ info.n_noblue = sum(L.noblue);
 info.n_syn_noblue = sum(syn_noblue);
 info.n_syn_nogreen = sum(L.nogreen);
 info.dropout_frac_syn = (info.n_merged + info.n_syn_noblue) / max(1, sum(class == 2) + info.n_syn_noblue);
+end
+
+function sig = syn_type_sig(sig, L)
+% Syn-type settings in BL2 590/40 units (runs before 1 Jul 2018, L.bl2_590 from assign_class_v2):
+% positions and edges x590 = (x - a) / b, position windows and intrinsic widths / b; band noise
+% (measurement noise of the ratio as measured) and the dim type-A bend unchanged (classifier_config,
+% syn_type_590). Applied after the preserved +0.06 shift, which is in 575/36 units
+if ~isfield(L, 'bl2_590') || ~L.bl2_590 || ~isfield(sig, 'syn_type_590') || ~sig.syn_type_590.on, return, end
+a = sig.syn_type_590.a; b = sig.syn_type_590.b;
+sig.syn_type_edges = (sig.syn_type_edges - a) / b;
+m = sig.syn_mix;
+m.mu0 = (m.mu0 - a) / b; m.win = m.win / b; m.sgrid = m.sgrid / b; m.bg_mu = (m.bg_mu - a) / b;
+sig.syn_mix = m;
 end

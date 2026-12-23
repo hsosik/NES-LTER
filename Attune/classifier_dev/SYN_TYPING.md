@@ -84,6 +84,12 @@ Over whole cruises, ambiguous events are 3–6% of Syn in cruises with bright Sy
 
 Files with fewer than 500 typed class 2 Syn use fixed edges on BL2 − GL2 at **−0.40, −0.10, +0.19** (`syn_type_edges`). For dim Syn the A/B edge moves left: below 2 log10 above the floor in the dimmer of BL2 and GL2, it shifts 0.4 per log10 of shortfall (`syn_typeA_min_above_floor`, `syn_typeA_dim_slope`). These files have no code 5 and no soft counts. Setting `cfg.sig.syn_mix.on = false` uses the windows everywhere.
 
+## 4a. BL2 590/40 period (EN608, AR28B, AR29)
+
+Until mid 2018 BL2 had a 590/40 filter (575/36 from EN617; `filter_configuration_EN608.PNG` and `_EN617.PNG` on the NAS; EN617 FCS headers still say 590/40). Syn PE emission peaks near 570 nm, so 590/40 passes less of it, while the broad-emission beads do not see the change (performance-test BL2 voltage flat at 335–338 V from Jan to Oct 2018). Every Syn mode sits lower on BL2 − GL2: bright class 2 Syn peak at B −0.37, C −0.17, D +0.255 with troughs −0.26 and −0.005, against −0.22, 0.00, +0.41 to +0.48 and −0.10, +0.16 in the 575/36 cruises (`output/syn_type_d/bl2_590_scan.m`). It is not the PE voltage: EN617 files still at 300 V peak at −0.18. One line, nominal = 0.173 + 1.088 × (590 value), fits all three peaks and both troughs within 0.02.
+
+For runs dated before 1 Jul 2018 (`crypto_abs.bl2_590_until`, the same date as the crypto rules) the typing settings are mapped into 590 units (`syn_type_590`, since v2 2026-12-23a): positions A–D −0.60 / −0.37 / −0.16 / +0.25, window edges −0.53 / −0.25 / +0.02, position windows and intrinsic widths divided by 1.088. Band noise (measurement noise of the ratio as measured) and the dim type-A bend are unchanged. The class files keep the mapped edges (`syn_type_edges`) and `syn_type_bl2_590`. Before this, the B mode sat between the A and B windows and was typed A or B file by file, and C was typed B. No type A mode is seen in these cruises.
+
 ## 5. Discrete (preserved) samples
 
 `assign_class_discrete` calls `assign_class_v2`, so preserved runs use the same typing and codes. Preserved Syn sit about 0.06 higher on BL2 − GL2, so `discrete_config.m` shifts the window edges and the mixture positions up by 0.06. The type letters mean the same populations as underway. Band noise is the same as underway (preserved Syn are brighter, so it matters less).
