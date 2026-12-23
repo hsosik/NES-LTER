@@ -13,7 +13,9 @@ function [st, M] = syn_type_mixture(ex, bm, fit, mix)
 %   component (mean mix.bg_mu, sd mix.bg_sd plus noise, at most mix.bg_max per band)
 %   takes outliers.
 %   Types are dropped one at a time (backward elimination) while dropping costs less
-%   than mix.pen * log(n) in log-likelihood; dropped first, regardless of cost: types
+%   than mix.pen * log(n) in log-likelihood, and less than mix.c_min * n (a per-event gain,
+%   so a small file keeps a type a large file of the same water keeps); dropped first,
+%   regardless of cost: types
 %   with share below mix.wmin, and types under mix.shoulder_max whose position is
 %   pinned at the limit facing a kept neighbour (a shoulder of that neighbour).
 % st: 1-4 = type A-D where the most probable kept type has posterior >= mix.pmin,
@@ -42,7 +44,8 @@ while sum(kk) > 1
         if forced, d = -Inf; end
         if d < best, best = d; bi = t; B2 = F2; end
     end
-    if best >= mix.pen * log(n), break, end
+    thr = mix.pen * log(n); if isfield(mix, 'c_min'), thr = min(thr, mix.c_min * n); end
+    if best >= thr, break, end
     tn = 'ABCD'; M.path(end + 1, :) = {tn(bi), best / log(n)};
     kk(bi) = false; F = B2;
 end

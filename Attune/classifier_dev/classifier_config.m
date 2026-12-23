@@ -405,6 +405,7 @@ cfg.sig.syn_mix.band_sd = [0.377 0.21 0.21 0.175 0.13 0.10 0.085 0.07 0.065]; %.
 cfg.sig.syn_mix.s0ref = 0.06;         %typical intrinsic sd inside band_sd (noise = band_sd^2 - s0ref^2)
 cfg.sig.syn_mix.alpha = 200;          %band weights pulled toward the file's weights by this many pseudo-events
 cfg.sig.syn_mix.pen = 30;             %drop a type while that costs less than pen*log(n) in log-likelihood
+cfg.sig.syn_mix.c_min = 0.05;         %... but a type is always kept when dropping it costs at least c_min*n (per-event gain). pen*log(n) alone grows far slower than the cost, so files of 500-2,000 Syn lost real types that bigger files of the same water keep (AR29: C, ~35% of Syn, dropped in 65% of mixture files; EN627/AT46 C in 74%). 24 cruises (output/syn_type_d/mix_rule_test, syn_h tables): c 0.05 keeps C in 98-100% of files there, keep-set changes between consecutive files fall (AR29 21% -> 7%, EN661 17% -> 5%), adds real type A modes in fall cruises (AR31A, AR95, AR104, ~4% of Syn, a separate -0.50 mode), big files unchanged (AE2426, EN644, EN655, AR92). User pick 23 Dec 2026 (0.05 over 0.1)
 cfg.sig.syn_mix.wmin = 0.01;          %... and always below this share ...
 cfg.sig.syn_mix.shoulder_max = 0.10;  %... or below this share with its position pinned at the limit next to a kept type
 cfg.sig.syn_mix.bg_mu = 0.1; cfg.sig.syn_mix.bg_sd = 0.5; cfg.sig.syn_mix.bg_max = 0.05; %broad outlier component, at most bg_max per band

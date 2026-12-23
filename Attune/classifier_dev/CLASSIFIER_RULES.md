@@ -332,6 +332,7 @@ Classes 2, 5, 8 and 11 carry a type from BL2 − GL2:
 - 9 = spectrum not usable.
 
 Fixed windows `syn_type_edges` apply, with the type-A edge moved for dim Syn. Where a file has at least `syn_mix.min_n` typed class-2 Syn, a per-file mixture (`syn_mix`) replaces the windows: events with no type posterior of `syn_mix.pmin` (0.8) or more are ambiguous. Preserved edges and positions are shifted by +0.06. Details in `SYN_TYPING.md`.
+- **Keeping a type** (`syn_mix.c_min`, since v2 2026-12-23b): the mixture drops a type only when dropping it costs less than both `pen` × log n and `c_min` (0.05) × n. With `pen` × log n alone, files of 500–2,000 Syn lost real types that bigger files of the same water kept (AR29: C, about 35% of Syn, dropped in 65% of mixture files).
 - **BL2 590/40 period** (`syn_type_590`, since v2 2026-12-23a): runs dated before 1 Jul 2018 (EN608, AR28B, AR29; the date is `crypto_abs.bl2_590_until`) had BL2 590/40, which passes less of the Syn PE emission than 575/36. All Syn modes sit 0.15–0.19 lower on BL2 − GL2, and the beads cannot correct it. Positions and edges are mapped to 590 units, x590 = (x − 0.173) / 1.088: positions A–D −0.60 / −0.37 / −0.16 / +0.25, edges −0.53 / −0.25 / +0.02. The type letters mean the same populations as later.
 
 ## Flags (class 0, except 10)
