@@ -11,6 +11,10 @@ function B = preserved_bottles(s)
 %   'hb1907'  OTZ HB1907 bottle csv (its temperature is in situ t090c, not
 %             potential temperature)
 %   'ar43'    OTZ AR43 bottle csv
+%   'ar29'    SPIROPA AR29 bottle table (Olga's ar29_bottle_data_Apr_2019_table.mat,
+%             one row per cast and target depth) plus niskin depths from her
+%             ar29_bottle_depth_niskens_v2.mat (cast, niskin, target depth, depth),
+%             in the same folder
 %
 % B - table: cast, niskin, date_sampled (datetime, UTC), latitude, longitude,
 %     depth_m, potemp090c, salinity, nearest_station, r2r_event
@@ -48,6 +52,17 @@ switch lower(s.bottle_format)
         B = unique(B, 'rows'); % BTL repeats rows for productivity entries
         B = ren(B, {'x_Cast' 'Bottle' 'Depth_m_' 'Potemp090C' 'Sal00' 'Latitude_decimalDeg' 'Longitude_decimalDeg' 'datetime'}, ...
             {'cast' 'niskin' 'depth_m' 'potemp090c' 'salinity' 'latitude' 'longitude' 'date_sampled'});
+    case 'ar29'
+        S = load(src, 'BTL'); BTL = S.BTL;
+        N = load(fullfile(fileparts(src), 'ar29_bottle_depth_niskens_v2.mat'));
+        f = fieldnames(N); n = N.(f{1});
+        bd = array2table(n(:, 1:4), 'VariableNames', {'cast' 'niskin' 'TargetDepth_m' 'depth_m'});
+        BTL.date_sampled = datetime(BTL.Year, BTL.Month, BTL.Day, floor(BTL.UTCTimehhmm / 100), mod(BTL.UTCTimehhmm, 100), 0);
+        [~, i] = unique(BTL(:, {'Cast' 'TargetDepth_m'}), 'rows', 'stable'); BTL = BTL(i, :);
+        B = outerjoin(bd, BTL, 'LeftKeys', {'cast' 'TargetDepth_m'}, 'RightKeys', {'Cast' 'TargetDepth_m'}, ...
+            'RightVariables', {'date_sampled' 'Latitude_decimalDeg' 'Longitude_decimalDeg' 'Potemp090C' 'Sal00'}, 'Type', 'left');
+        B = ren(B, {'Potemp090C' 'Sal00' 'Latitude_decimalDeg' 'Longitude_decimalDeg'}, ...
+            {'potemp090c' 'salinity' 'latitude' 'longitude'});
     case 'hb1907'
         B = read_csv(src);
         B = ren(B, {'depth' 'date' 't090c'}, {'depth_m' 'date_sampled' 'potemp090c'});
