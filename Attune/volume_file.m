@@ -65,17 +65,21 @@ fcsdat = array2table(fcsdat, 'VariableNames', {fcshdr.par.name});
 file_hv = array2table([NaN [fcshdr.par.hv]], 'VariableNames', {fcshdr.par.name});
 row.SSC_hv = file_hv.(sscstr);
 row.GL1_hv = file_hv.(gl1str);
-bdrow = find(row.SSC_hv == beadSSCmean.SSC_hv);
-if isempty(bdrow)
-    error('volume_file:nobeads', 'no QC''d 1 um bead run at SSC %g V', row.SSC_hv)
-end
+% 1 um bead position at the file's voltage, per channel. With no bead run at that
+% voltage (e.g. Pro-setting cast runs, SSC 260 V, beads at 220 V), the nearest bead
+% voltage is scaled by (hv / hv0)^k, the classifier's voltage exponent (cfg.k, 8.5;
+% EN644 beads at 220 and 260 V SSC: 8.7). User OK 22 Dec 2026.
+[bSSCH, row.SSC_bead_hv] = bead_at_hv(beadSSCmean.SSC_hv, beadSSCmean.mean_SSCH_1micron, row.SSC_hv, V.cfg.k.SSC, 'SSC');
+[bSSCA, ~] = bead_at_hv(beadSSCmean.SSC_hv, beadSSCmean.mean_SSCA_1micron, row.SSC_hv, V.cfg.k.SSC, 'SSC');
+[bGL1H, row.GL1_bead_hv] = bead_at_hv(beadGL1mean.GL1_hv, beadGL1mean.mean_GL1H_1micron, row.GL1_hv, V.cfg.k.GL1, 'GL1');
+[bGL1A, ~] = bead_at_hv(beadGL1mean.GL1_hv, beadGL1mean.mean_GL1A_1micron, row.GL1_hv, V.cfg.k.GL1, 'GL1');
 if V.SSCDIM == 'A'
-    ssc_bdnorm = fcsdat.(sscstr) ./ beadSSCmean.mean_SSCA_1micron(bdrow);
-    gl1_bdnorm = fcsdat.(gl1str) ./ beadGL1mean.mean_GL1A_1micron(bdrow);
+    ssc_bdnorm = fcsdat.(sscstr) ./ bSSCA;
+    gl1_bdnorm = fcsdat.(gl1str) ./ bGL1A;
 else
     fcsdat.(sscstr)(fcsdat.(sscstr) == 0) = 1;
-    ssc_bdnorm = fcsdat.(sscstr) ./ beadSSCmean.mean_SSCH_1micron(bdrow);
-    gl1_bdnorm = fcsdat.(gl1str) ./ beadGL1mean.mean_GL1H_1micron(bdrow);
+    ssc_bdnorm = fcsdat.(sscstr) ./ bSSCH;
+    gl1_bdnorm = fcsdat.(gl1str) ./ bGL1H;
 end
 sscmerge_bdnorm = ssc_bdnorm;
 itemp = gl1_bdnorm > GL1_merge_bead(2);
@@ -97,13 +101,32 @@ ii = sscmerge_bdnorm > 0;
 [volume_cubic_micron(ii), vol_func_string] = Attune_SC2vol(sscmerge_bdnorm(ii), strcat('SSC-', V.SSCDIM), 0);
 if V.SSCDIM == 'A'
     ii = fcsdat.(sscstr) < SSCAmin; %for small signals use SSC-H instead (A goes negative)
-    volume_cubic_micron(ii) = Attune_SC2vol(fcsdat.("SSC-H")(ii) ./ beadSSCmean.mean_SSCH_1micron(bdrow), strcat('SSC-H'), 0);
+    volume_cubic_micron(ii) = Attune_SC2vol(fcsdat.("SSC-H")(ii) ./ bSSCH, strcat('SSC-H'), 0);
 end
 c.vol_notes = {strcat('calibrated: ', string(datetime())); strcat(' using SSC-', V.SSCDIM); vol_func_string; ...
     sprintf('SSC/GL1 merge window %g-%g x 1 um bead (GL1)', GL1_merge_bead)};
+if row.SSC_bead_hv ~= row.SSC_hv || row.GL1_bead_hv ~= row.GL1_hv
+    c.vol_notes{end + 1} = sprintf('no bead run at the file''s voltage: 1 um bead scaled from SSC %g V, GL1 %g V by (hv/hv0)^k, k SSC %g, GL1 %g', ...
+        row.SSC_bead_hv, row.GL1_bead_hv, V.cfg.k.SSC, V.cfg.k.GL1);
+end
 c.ssc_merge_bdnorm = sscmerge_bdnorm; c.beadSSCmean = beadSSCmean; c.beadGL1mean = beadGL1mean;
 c.file_hv.SSC = row.SSC_hv; c.file_hv.GL1 = row.GL1_hv;
 c.volume_cubic_microns = volume_cubic_micron;
+end
+
+
+function [b, hv0] = bead_at_hv(bead_hv, bead_val, hv, k, ch)
+% 1 um bead position at voltage hv: the bead mean at hv if there is one, else the
+% mean at the nearest bead voltage hv0 scaled by (hv / hv0)^k
+j = find(bead_hv == hv, 1);
+if ~isempty(j), b = bead_val(j); hv0 = hv; return, end
+ok = isfinite(bead_hv) & bead_hv > 0 & isfinite(bead_val) & bead_val > 0;
+if ~any(ok) || ~(hv > 0)
+    error('volume_file:nobeads', 'no QC''d 1 um bead run for %s (file at %g V)', ch, hv)
+end
+bh = bead_hv(ok); bv = bead_val(ok);
+[~, j] = min(abs(log(bh / hv)));
+hv0 = bh(j); b = bv(j) * (hv / hv0)^k;
 end
 
 
