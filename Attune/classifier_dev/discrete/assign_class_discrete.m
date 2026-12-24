@@ -43,6 +43,24 @@ if islogical(runtype) || isnumeric(runtype)
     if runtype, runtype = 'pro'; else, runtype = 'CHL'; end
 end
 runtype = char(runtype);
+% time break (time_break.m, Dec 2026): records go wrong partway through the run (Time steps
+% back; TN368 preserved, 5 runs). Classify the events before the break only (the time gate
+% then loses its share after the break: time_burst.frac_time)
+if isfield(cfg.sig, 'time_break') && cfg.sig.time_break.on && ~(isfield(cfg.sig, 'time_break_inner') && cfg.sig.time_break_inner)
+    gf_ = 1; if isfield(cfg.sig, 'time_burst') && isfield(cfg.sig.time_burst, 'gate_frac'), gf_ = cfg.sig.time_burst.gate_frac; end
+    tbk = time_break('find', fcsdat, fcshdr, cfg.sig.time_break, gf_);
+    if tbk.found
+        cfg.sig.time_break_inner = true; n_ = size(fcsdat, 1);
+        if tbk.keep_n >= 100
+            [class, info] = assign_class_discrete(fcsdat(1:tbk.keep_n, :), fcshdr, ref, cfg, runtype);
+            [~, class, info] = time_break('pad', tbk, class, info, n_);
+        else
+            class = zeros(n_, 1); info = struct('time_break', tbk, 'syn_type', zeros(n_, 1, 'uint8'), 'flag', zeros(n_, 1, 'uint8'));
+            info.time_burst = struct('n', n_, 'bins', [], 'median', NaN, 'frac_time', 1);
+        end
+        return
+    end
+end
 pro_run = strcmp(runtype, 'pro');
 assign_pro = pro_run || (strcmp(runtype, 'CHL') && cfg.sig.pro_in_chl_runs);
 [cfg.sig.pe_min_PEchl, info_pe] = euk_af_cut(attune_features(fcsdat, fcshdr, ref), cfg.sig, runtype); %shared with live (euk_af_cut.m)

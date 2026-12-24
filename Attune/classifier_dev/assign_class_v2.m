@@ -42,6 +42,24 @@ function [class, info] = assign_class_v2(fcsdat, fcshdr, ref, cfg, pro_measured)
 sig = cfg.sig; n = size(fcsdat, 1);
 mergedg = false(n, 1); noblue = false(n, 1); nogreen = false(n, 1); info.n_split_pairs = 0; info.nogreen_min_BL2 = NaN;
 pn = {fcshdr.par.name};
+% time break (sig.time_break, Dec 2026; time_break.m): event records that go wrong partway
+% through the run (Time steps back). Classify the events before the break only; the rest are
+% unassigned and their share of the run time comes out of the volume
+if isfield(sig, 'time_break') && sig.time_break.on && ~(isfield(sig, 'time_break_inner') && sig.time_break_inner)
+    gf_ = 1; if isfield(sig, 'time_burst') && isfield(sig.time_burst, 'gate_frac'), gf_ = sig.time_burst.gate_frac; end
+    tbk = time_break('find', fcsdat, fcshdr, sig.time_break, gf_);
+    if tbk.found
+        cfg.sig.time_break_inner = true;
+        if tbk.keep_n >= 100
+            [class, info] = assign_class_v2(fcsdat(1:tbk.keep_n, :), fcshdr, ref, cfg, pro_measured);
+            [~, class, info] = time_break('pad', tbk, class, info, n);
+        else % almost nothing before the break: all unassigned
+            class = zeros(n, 1); info = struct('time_break', tbk, 'syn_type', zeros(n, 1, 'uint8'), 'flag', zeros(n, 1, 'uint8'));
+            info.time_burst = struct('n', n, 'bins', [], 'median', NaN, 'frac_time', 1);
+        end
+        return
+    end
+end
 % pre_drop: events known beforehand to be junk (time-burst and late-start events, from the
 % burst_first pass below) are left out of split-Syn pairing, green-loss tests and euk_af_cut
 pdrop = false(n, 1); if isfield(sig, 'pre_drop') && numel(sig.pre_drop) == n, pdrop = logical(sig.pre_drop(:)); end
@@ -267,7 +285,7 @@ end
 % run time on its own (class_meta.slow_flow_frac; a file above exclude_file_above is excluded
 % by default: review page, tables). Preserved runs (discrete_config): measured over the time
 % gate and reported only (slow_flow.act false), not yet checked there
-info.slow_flow = struct('bins', [], 'frac_time', 0, 'n', 0, 'AH', []);
+info.slow_flow = struct('bins', [], 'frac_time', 0, 'n', 0, 'AH', [], 'SSC_AH', [], 'bins_fl', [], 'bins_ssc', []);
 if isfield(sig, 'slow_flow') && sig.slow_flow.on && isfield(info.time_burst, 'edges') && all(ismember({'FSC-A' 'FSC-H' 'Time'}, pn))
     SF = sig.slow_flow; be_ = info.time_burst.edges; nbn = numel(be_) - 1;
     [~, ~, bi_] = histcounts(fcsdat(:, find(strcmp(pn, 'Time'), 1)), be_);
@@ -282,9 +300,32 @@ if isfield(sig, 'slow_flow') && sig.slow_flow.on && isfield(info.time_burst, 'ed
         if ~isempty(b_), sl_(end + 1) = s_(b_); end %#ok<AGROW>
         s_(i) = ~isempty(sl_) && all(sl_);
     end
+    % SSC pulse shape (slow_flow.ssc_*, Dec 2026): bins whose events with SSC-A and SSC-H above
+    % ssc_min_raw (raw counts, as flow_qc) have median SSC A/H above ssc_max_AH in at least
+    % ssc_min_run adjacent bins. Catches the SSC fault (SSC A/H ~2.4 through a stretch or a
+    % whole run, SSC-H falling, fluorescent FSC A/H near normal: RB1904 16May2019a S18-S39 on
+    % and off mid-run; EN655, EN657, EN685, EN687 whole runs; Syn -0.3 to -1.0 log, Syn size
+    % +0.2-0.7 against neighbouring runs) and mild slow flow (SSC A/H 2-3). Normal bins: median
+    % 1.01, 99th percentile 1.31 (TN368 1.47); runs of 3 drop TN368's scattered single bins
+    % (every 5th underway file, 33,264 files; user call 24 Dec 2026)
+    mSSC = nan(1, nbn); s2_ = false(1, nbn);
+    if isfield(SF, 'ssc_max_AH') && all(ismember({'SSC-A' 'SSC-H'}, pn))
+        sa_ = fcsdat(:, find(strcmp(pn, 'SSC-A'), 1)); sh_ = fcsdat(:, find(strcmp(pn, 'SSC-H'), 1));
+        okS_ = sa_ > SF.ssc_min_raw & sh_ > SF.ssc_min_raw & bi_ > 0; rS_ = sa_ ./ max(sh_, 1);
+        for i = 1:nbn, e_ = okS_ & bi_ == i; if sum(e_) >= SF.ssc_min_n, mSSC(i) = median(rS_(e_)); end, end
+        v2_ = isfinite(mSSC); h_ = v2_ & mSSC > SF.ssc_max_AH;
+        for i = find(~v2_) % sparse bins inside a stretch join it
+            a_ = find(v2_(1:i - 1), 1, 'last'); b_ = find(v2_(i + 1:end), 1) + i;
+            h_(i) = ~isempty(a_) && ~isempty(b_) && h_(a_) && h_(b_);
+        end
+        x_ = diff([0 h_ 0]); r0_ = find(x_ == 1); r1_ = find(x_ == -1) - 1;
+        for r = find(r1_ - r0_ + 1 >= SF.ssc_min_run), s2_(r0_(r):r1_(r)) = true; end
+    end
+    fl1_ = s_; s_ = s_ | s2_;
     for g_ = 1:SF.guard, s_ = s_ | [s_(2:end) false] | [false s_(1:end - 1)]; end
     sb_ = find(s_); slow_ = ismember(bi_, sb_) & bi_ > 0;
-    info.slow_flow = struct('bins', sb_, 'frac_time', numel(sb_) / nbn, 'n', sum(slow_), 'AH', mAH, 'exclude_above', SF.exclude_file_above, 'act', ~isfield(SF, 'act') || SF.act);
+    info.slow_flow = struct('bins', sb_, 'frac_time', numel(sb_) / nbn, 'n', sum(slow_), 'AH', mAH, 'exclude_above', SF.exclude_file_above, 'act', ~isfield(SF, 'act') || SF.act, ...
+        'SSC_AH', mSSC, 'bins_fl', find(fl1_), 'bins_ssc', find(s2_)); %AH: fluorescent FSC A/H per bin; SSC_AH: SSC A/H per bin; bins_fl / bins_ssc: bins found by each test (before guard bins)
     if any(slow_) && (~isfield(SF, 'act') || SF.act) % act false (preserved runs): measured and reported only
         time_burst = time_burst | slow_;
         info.time_burst.bins = union(info.time_burst.bins(:)', sb_(:)');

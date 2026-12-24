@@ -198,7 +198,9 @@ const METRICS_PH = [
   // above the cutoff); handled as time-burst bins (unassigned, time out of the volume). Any makes a file unusual; above the
   // classifier's cutoff the file is excluded by default. Blank on pages built before 24 Dec 2026
   { key: 'slow', label: 'slow flow: share of run time removed', f: q => q.slow_frac == null ? NaN : q.slow_frac, floor: 9, abs: v => v > 0,
-    absTxt: (v, q) => `slow flow: ${q.slow_bins} of 100 time bins (${Math.round(v * 100)}% of run time; FSC A/H up to ${fmt(q.slow_AH_max)}) ` + (q.slow_act === 0 ? 'measured only (preserved runs: events keep their classes)' : 'unassigned and out of the volume') + (q.slow_exclude === 1 ? ' — file excluded by default' : '') },
+    absTxt: (v, q) => `slow flow: ${q.slow_bins} of 100 time bins (${Math.round(v * 100)}% of run time; FSC A/H up to ${fmt(q.slow_AH_max)}) ` + (q.slow_act === 0 ? 'measured only (preserved runs: events keep their classes)' : 'unassigned and out of the volume') + (q.slow_exclude === 1 ? ' — file excluded by default' : '') + (q.slow_bins_ssc > 0 ? ` [SSC pulse fault in ${q.slow_bins_ssc} bins, SSC A/H up to ${fmt(q.ssc_AH_max)}]` : '') },
+  { key: 'tbreak', label: 'event record broken: share of run time lost', f: q => q.tbreak_frac == null ? NaN : q.tbreak_frac, floor: 9, abs: v => v > 0,
+    absTxt: (v, q) => `event record breaks at event ${q.tbreak_event} (times run backwards): later events unassigned, ${Math.round(v * 100)}% of run time out of the volume` + (q.tbreak_exclude === 1 ? ' — file excluded by default' : '') },
   // late start (assign_class_v2 sig.late_start): sample arriving after particle-free fluid. Flag 1: events before the cut
   // unassigned, that share of run time out of the volume (AttuneTable LateStart_frac); flag 2: late, never levels off, not
   // corrected (exclude or keep). Either makes a file unusual; no comparison with neighbours (floor 9), as the cut is a fixed rule. Blank on pages built before 16 Dec 2026
@@ -214,9 +216,9 @@ const METRICS_PH = [
 // area over height, median and std, and event times running backwards. The FCSfileinfo
 // limits (median 1.5, std 2) always make a file unusual; blank on pages built before Dec 2026
 const FLOW = [
-  { key: 'flowMed', label: 'flow QC: SSC A/H median', f: q => q.flow_AH_median === undefined ? NaN : q.flow_AH_median, floor: .05, abs: v => v >= 1.5, absTxt: v => `flow QC failed: SSC A/H median ${fmt(v)} (limit 1.5)` },
-  { key: 'flowSd', label: 'flow QC: SSC A/H std', f: q => q.flow_AH_std === undefined ? NaN : q.flow_AH_std, floor: .1, abs: v => v >= 2, absTxt: v => `flow QC failed: SSC A/H std ${fmt(v)} (limit 2)` },
-  { key: 'flowTime', label: 'flow QC: event times run backwards', f: q => q.flow_time_back === undefined ? NaN : q.flow_time_back, floor: 1, abs: v => v > 0, absTxt: () => 'flow QC failed: event times run backwards (data integrity)' },
+  { key: 'flowMed', label: 'flow QC: SSC A/H median', f: q => q.flow_AH_median === undefined ? NaN : q.flow_AH_median, floor: .05, abs: (v, q) => q.tbreak_frac == null && v >= 1.5, absTxt: v => `flow QC failed: SSC A/H median ${fmt(v)} (limit 1.5)` },
+  { key: 'flowSd', label: 'flow QC: SSC A/H std', f: q => q.flow_AH_std === undefined ? NaN : q.flow_AH_std, floor: .1, abs: (v, q) => q.tbreak_frac == null && v >= 2, absTxt: v => `flow QC failed: SSC A/H std ${fmt(v)} (limit 2)` },
+  { key: 'flowTime', label: 'flow QC: event times run backwards', f: q => q.flow_time_back === undefined ? NaN : q.flow_time_back, floor: 1, abs: (v, q) => q.tbreak_frac == null && v > 0, absTxt: () => 'flow QC failed: event times run backwards (data integrity)' },
 ];
 METRICS_PH.push(...FLOW);
 // side-panel row: SSC A/H median / std and the QC verdict
@@ -577,6 +579,8 @@ function side() {
     ['flags: ' + R.flag_names.join(' / '), R.flag_names.map((_, i) => fmt(f['flag' + (i + 1)])).join(' / ')], ['long-pulse Euks, flag 10 (ref SSC A/H)', f.flag10 === undefined ? '–' : `${fmt(f.flag10)} (${fmt(f.long_pulse_ref_median)})`], ['crypto-type events, split', `${fmt(f.crypto_n)}, ${f.crypto_split_accepted ? 'two groups' : 'PE floor'}`],
     ['mixture components', f.ncomp], ['trigger-edge pile', f.edge_pile_frac, 3], ['laser-dropout share of Syn', f.dropout_frac_syn, 3],
     ['slow flow: bins / run time / events', f.slow_frac == null ? '–' : f.slow_n > 0 ? `${f.slow_bins} of 100 / ${Math.round(100 * f.slow_frac)}% / ${f.slow_n}` + (f.slow_exclude === 1 ? ' — file excluded by default' : '') : 'none'],
+    ['flow-fault bins: slow particles / SSC pulse fault', f.slow_bins_fl == null ? '–' : `${f.slow_bins_fl} / ${f.slow_bins_ssc}` + (f.ssc_AH_max != null ? ` (SSC A/H max ${fmt(f.ssc_AH_max)})` : '')],
+    ['event record break: event / run time lost', f.tbreak_frac == null ? '–' : f.tbreak_frac > 0 ? `${f.tbreak_event} / ${Math.round(100 * f.tbreak_frac)}%` + (f.tbreak_exclude === 1 ? ' — file excluded by default' : '') : 'none'],
     ['time burst: bins / run time / events', f.burst_frac_time === undefined ? '–' : f.burst_n > 0 ? `${f.burst_bins} of 100 / ${Math.round(100 * f.burst_frac_time)}% / ${f.burst_n} (${(100 * f.burst_share).toFixed(1)}%)` : 'none'],
     ['late start: run time cut / events', f.late_flag == null ? '–' : f.late_flag === 1 ? `${Math.round(100 * f.late_frac)}% / ${f.late_n}` : f.late_flag === 2 ? 'late, no plateau: not corrected' : 'none'],
     ['start transient: run time cut / events', f.start_flag == null ? '–' : f.start_flag === 1 ? `${Math.round(100 * f.start_frac)}% / ${f.start_n}` : f.start_flag === 2 ? 'start excess, no decay: not corrected' : 'none'],
@@ -641,7 +645,8 @@ const pill = d => d && ST[d.status] ? (d.dflt ? `<span class="pill" style="backg
 // applies the same rule to AttuneTable Review_exclude
 // ... and so is a file with more than the classifier's cutoff of its run time in slow-flow bins
 // (assign_class_v2 sig.slow_flow.exclude_file_above; slow_exclude 1): there even its normal bins undercount
-const dfltWhy = f => !f ? '' : f.flow_qc_flag === 0 ? 'flow QC failed' : f.slow_exclude === 1 ? `slow flow in ${Math.round(100 * f.slow_frac)}% of the run` : '';
+// files whose classifier checks per time bin (tbreak_frac set) use those checks, not the old QC
+const dfltWhy = f => !f ? '' : f.tbreak_frac == null && f.flow_qc_flag === 0 ? 'flow QC failed' : f.slow_exclude === 1 ? `flow fault (slow flow or SSC pulse fault) in ${Math.round(100 * f.slow_frac)}% of the run` : f.tbreak_exclude === 1 ? `event record broken, ${Math.round(100 * f.tbreak_frac)}% of the run lost` : '';
 const dflt = f => dfltWhy(f) ? 'exclude' : '';
 function effDec(f) {
   const d = DEC[f.file];

@@ -42,7 +42,8 @@ for k = 1:size(tabs, 1)
     T = S.(tabs{k, 2});
     qc = []; if ismember('QC_flag', T.Properties.VariableNames), qc = T.QC_flag; end % flow-QC failures: default exclude
     se = []; if ismember('SlowFlow_exclude', T.Properties.VariableNames), se = T.SlowFlow_exclude; end % mostly slow flow: default exclude
-    [ex, ndec] = review_exclude_column(T.Filename, decfile, qc, se);
+    tbe = []; if ismember('TimeBreak_exclude', T.Properties.VariableNames), tbe = T.TimeBreak_exclude; end % record broken partway: default exclude; NaN = old QC_flag applies
+    [ex, ndec] = review_exclude_column(T.Filename, decfile, qc, se, tbe);
     T.Review_exclude = ex;
     S.(tabs{k, 2}) = T;
     save(f, '-struct', 'S')

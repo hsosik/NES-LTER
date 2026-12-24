@@ -538,6 +538,10 @@ parfor (k = 1:n, M)
         o.class_meta.classifier_tag = classifier_version(classifier); ctag(k) = o.class_meta.classifier_tag; % cruise_status: stale when the tag changes
         o.class_meta.dropout_frac_syn = field_or(info, 'dropout_frac_syn', NaN); % laser-dropout QC: (merged pairs + flag 7) / (Syn + flag 7); high: Syn chl and FSC read low
         sf = field_or(info, 'slow_flow', struct()); o.class_meta.slow_flow_frac = field_or(sf, 'frac_time', NaN); o.class_meta.slow_flow_AH = field_or(sf, 'AH', []); % share of run time in slow-flow bins (assign_class_v2 sig.slow_flow; already inside time_burst_frac): above sig.slow_flow.exclude_file_above the file is excluded by default
+        if classifier ~= "assign_class_hbac" % event record broken partway (time_break.m): lost share of run time, already inside time_burst_frac; NaN (hbac, older class files): the old FCSfileinfo QC_flag still applies
+            tbk = field_or(info, 'time_break', struct('found', false, 'lost', 0, 'exclude', false));
+            o.class_meta.time_break = tbk; o.class_meta.time_break_frac = tbk.lost; o.class_meta.time_break_exclude = tbk.exclude;
+        end
         o.class_meta.n_split_pairs = field_or(info, 'n_split_pairs', NaN); % split Syn pairs merged (assign_class_v2; SPLIT_SYN.md)
         o.class_meta.greenloss = field_or(info, 'greenloss', false); % green-laser signal loss (assign_class_v2 step 27): blue-only Syn counted as Syn (class 2, type 9) ...
         o.class_meta.greenloss_frac_syn = field_or(info, 'greenloss_frac_syn', 0); % ... their share of class 2 (no green PE: Syn PE and type unknown for them)

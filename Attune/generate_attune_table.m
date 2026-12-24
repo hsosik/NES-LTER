@@ -73,6 +73,7 @@ FlagCount = NaN(length(filelist), size(flag_codes, 1));
 Num_particles= NaN(length(filelist), 1); 
 Unassigned_count = NaN(length(filelist), 1); %class 0 (flagged events included): detritus-burst check
 TimeBurst_frac = zeros(length(filelist), 1); %share of run time in junk bursts (assign_class_v2 time_burst): out of VolAnalyzed_ml
+TimeBreak_frac = nan(length(filelist), 1); TimeBreak_exclude = nan(length(filelist), 1); %event record broken partway (time_break.m; lost time inside TimeBurst_frac); NaN: no such check, old QC_flag applies
 SlowFlow_frac = zeros(length(filelist), 1); SlowFlow_exclude = zeros(length(filelist), 1); %slow-flow bins (assign_class_v2 sig.slow_flow; inside TimeBurst_frac); exclude 1: above the classifier's cutoff, default exclude
 LateStart_frac = zeros(length(filelist), 1); LateStart_flag = zeros(length(filelist), 1); %run time before a late-arriving sample (assign_class_v2 late start): out of VolAnalyzed_ml; flag 2 = no plateau, not corrected
 
@@ -107,6 +108,7 @@ for count = 1:length(filelist) %go through each of the files in the FCSfileinfo
     if isfield(r, 'TimeBurst_frac'), TimeBurst_frac(count) = r.TimeBurst_frac; end
     if isfield(r, 'LateStart_frac'), LateStart_frac(count) = r.LateStart_frac; LateStart_flag(count) = r.LateStart_flag; end
     if isfield(r, 'SlowFlow_frac'), SlowFlow_frac(count) = r.SlowFlow_frac; SlowFlow_exclude(count) = r.SlowFlow_exclude; end
+    if isfield(r, 'TimeBreak_frac'), TimeBreak_frac(count) = r.TimeBreak_frac; TimeBreak_exclude(count) = r.TimeBreak_exclude; end
     meta_row = r;
 end
 if any(have), fprintf('table: %d rows made in the classify loop, %d class files read\n', sum(have), n_read), end
@@ -177,7 +179,8 @@ AttuneTable.QC_dataintegrity = Attune.FCSfileinfo.QC_dataintegrity;
 % (bead_calibrated\review_decisions.csv). Every row is kept here; the EDI tables leave
 % these out. After a later review, update with apply_review_excludes(cruise)
 AttuneTable.SlowFlow_frac = SlowFlow_frac; AttuneTable.SlowFlow_exclude = SlowFlow_exclude;
-AttuneTable.Review_exclude = review_exclude_column(AttuneTable.Filename, fullfile(classpath, '..', 'review_decisions.csv'), AttuneTable.QC_flag, AttuneTable.SlowFlow_exclude);
+AttuneTable.TimeBreak_frac = TimeBreak_frac; AttuneTable.TimeBreak_exclude = TimeBreak_exclude;
+AttuneTable.Review_exclude = review_exclude_column(AttuneTable.Filename, fullfile(classpath, '..', 'review_decisions.csv'), AttuneTable.QC_flag, AttuneTable.SlowFlow_exclude, AttuneTable.TimeBreak_exclude);
 
 AttuneTable.Scatter_hv = Scatter_hv; 
 % junk bursts (assign_class_v2 time_burst, Dec 2026): their share of the run time is not
@@ -211,8 +214,10 @@ else
             'Pro_count/biovolume/carbon NaN in files run without Pro settings; Pro_lower_bound_count = class 7 (Pro above the chl trigger) plus Pro-like events (flag 4) there, NaN in Pro-setting files; Pro_near_trigger_fraction = share of Pro within 0.1 log of the SSC or chl trigger edge (Pro-setting files)'; ...
             'TimeBurst_frac = share of the run time in junk bursts (many times the usual event rate; their events unassigned), already taken out of VolAnalyzed_ml'; ...
             'LateStart_frac = share of the run time before a late-arriving sample (run starting with particle-free fluid; those events unassigned), already taken out of VolAnalyzed_ml; LateStart_flag = 1 corrected that way, 2 late start whose cell rate never levels off (not corrected; review)'; ...
-            'SlowFlow_frac = share of the run time where particles crossed the beams far slower than usual (median FSC A/H of fluorescent events above 3 per time bin): those events unassigned and their time already inside TimeBurst_frac; SlowFlow_exclude = 1 above the classifier cutoff (0.3), where the rest of the run undercounts too'; ...
-            'Review_exclude = 1: file marked exclude in the class review (review_decisions.csv), or failed the flow QC (QC_flag 0) or has SlowFlow_exclude 1, with no review status (default exclude); rows kept here, left out of the EDI tables'; ...
+            'SlowFlow_frac = share of the run time in flow-fault bins (per 2% time bin: median FSC A/H of fluorescent events above 3, slow particles; or median SSC A/H above 1.5 in at least 3 adjacent bins, SSC pulse fault): those events unassigned and their time already inside TimeBurst_frac; SlowFlow_exclude = 1 above the classifier cutoff (0.3), where the rest of the run is biased too'; ...
+            'TimeBreak_frac = share of the run time lost after the event record breaks (values offset from one event on, so event times step backwards): events after the break unassigned, their time already inside TimeBurst_frac; TimeBreak_exclude = 1 when more than half the run is lost; NaN where the classifier has no such check (SYBR runs, older class files)'; ...
+            'QC_flag = file-level flow QC from FCSfileinfo (SSC A/H median < 1.5, std < 2, event times never backwards); kept for reference, sets the default exclude only where TimeBreak_frac is NaN'; ...
+            'Review_exclude = 1: file marked exclude in the class review (review_decisions.csv), or with no review status and SlowFlow_exclude 1 or TimeBreak_exclude 1 (or QC_flag 0 where TimeBreak_frac is NaN) (default exclude); rows kept here, left out of the EDI tables'; ...
             'Unassigned_count = class 0 events (flagged events included); Unassigned_burst_ratio = unassigned per ml over the median of up to 10 files each side with the same Pro setting within 6 h (NaN with fewer than 4); Detritus_burst = 1 when that ratio is 3 or more: a burst of small detritus-like particles whose upper tail reaches the small Euks, so Euk counts may be too high (detritus_burst)'}];
     end
 end

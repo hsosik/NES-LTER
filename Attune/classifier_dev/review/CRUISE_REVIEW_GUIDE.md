@@ -207,8 +207,9 @@ the class has too few events (50 for Syn and Euk, 20 for each crypto class).
 | time burst: share of run time removed ‡ | 0.02 | Share of the run's 100 equal-time bins that `assign_class_v2` called a junk burst (bins with many times the usual event rate, grown into the washout around them). Its events are unassigned and its time is taken out of the volume (AttuneTable `TimeBurst_frac`). Blank on pages built before 13 Dec 2026 | Junk passing through (a flat PE:chl band across sizes), start-of-run carryover and washout, or a burst of one cell type. Check the timing panel |
 | flow QC: SSC A/H median, std † | 0.05, 0.1 | The FCSfileinfo flow QC (`flow_qc`; `QC_flowrates`): median and std of SSC-A/SSC-H for events with both above 200. Blank on pages built before 3 Dec 2026 | Slow or disturbed flow, bubbles, clogging; or laser timing (wide or split pulses) |
 | flow QC: event times run backwards † | 1 | Event times that decrease (`QC_dataintegrity` < 0) | Corrupt or concatenated data |
+| event record broken: share of run time lost ‡ | fixed | From one event on the record's values are offset, so times step backwards (`time_break.m`). Events after the break are unassigned and the lost run time comes out of the volume (AttuneTable `TimeBreak_frac`); more than half lost: excluded by default. Blank on pages built before 24 Dec 2026 | Written that way at acquisition (the ATX copy is identical); EN688 OTZ setting runs |
 
-† The FCSfileinfo `QC_flag` limits always make a file unusual, whatever its neighbours: SSC A/H median 1.5 or more, std 2 or more, or event times running backwards ("flow QC failed: ..."). The side panel shows the median / std and whether the file passed. These come from the FCS file itself, so they match FCSfileinfo `QC_flag`; classify does not skip files that fail it.
+† For pages built from v2/discrete class files of 24 Dec 2026 on, these old limits no longer apply: the per-bin slow-flow and SSC-fault tests and the record-break cut replace them (the slow-flow row also counts SSC pulse-fault bins: SSC A/H above 1.5 in at least 3 adjacent bins). For SYBR runs and older pages: the FCSfileinfo `QC_flag` limits always make a file unusual, whatever its neighbours: SSC A/H median 1.5 or more, std 2 or more, or event times running backwards ("flow QC failed: ..."). The side panel shows the median / std and whether the file passed. These come from the FCS file itself, so they match FCSfileinfo `QC_flag`; classify does not skip files that fail it.
 
 ‡ Any time burst makes a file unusual. The last panel (timing) shows events per time bin against run time (% of acquisition) on a log scale relative to the median bin: grey bars, burst bins magenta, Euk / Syn / Pro / unassigned rates as lines, the median dashed and, for preserved runs, the start of the time gate in blue (bins cover only the gate). Tick **hide burst events** in the header (key `b`) to see the cytogram panels without the burst events (pages built after 14 Dec 2026); they are unassigned either way, so the toggle shows only what the rest of the run looks like.
 
@@ -244,9 +245,9 @@ bad = T.file(strcmp(T.status, 'exclude'));
 (`generate_attune_table_EDI_*`) and `AttuneVolTable` leave those rows out. The other
 statuses and the notes are records only.
 
-**Flow QC failures and slow-flow files are excluded by default.** A file with more than 30% of its run time in slow-flow bins is treated like a flow QC failure here (the page shows the reason); `Review_exclude` does not apply this yet.
+**Flow-fault and broken-record files are excluded by default.** A file with more than 30% of its run time in flow-fault bins (slow particles or the SSC pulse fault), or whose event record breaks before half the run, has no review status, counts as exclude (the page shows the reason; AttuneTable `SlowFlow_exclude`, `TimeBreak_exclude`, `Review_exclude`). The old file-level flow QC (†) sets this default only for SYBR runs and class files from before 24 Dec 2026 (`TimeBreak_frac` NaN).
 
-**Flow QC failures are excluded by default.** A file that fails the flow QC (†) and has no
+**These defaults work the same way.** A file excluded by default (as above) that has no
 review status counts as exclude: the page shows "exclude (default)" and `Review_exclude`
 is 1. Choosing any status (OK, problem, needs another look) overrides the default, and the
 file goes back into the tables. The default is not written to `review_decisions.csv`.

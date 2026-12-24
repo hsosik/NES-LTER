@@ -51,6 +51,14 @@ if isfield(o, 'class_meta') && isfield(o.class_meta, 'slow_flow_frac') && isfini
     cut = Inf; try, cut = o.class_meta.cfg.sig.slow_flow.exclude_file_above; catch, end
     r.SlowFlow_exclude = double(r.SlowFlow_frac > cut);
 end
+% event record broken partway through the run (class_meta.time_break_frac, time_break.m):
+% share of run time lost after the break, already inside TimeBurst_frac; TimeBreak_exclude 1
+% when more than the classifier cutoff (0.5) is lost. NaN for class files without the check
+% (SYBR runs, older classifier versions): there the old QC_flag still sets the default exclude
+r.TimeBreak_frac = NaN; r.TimeBreak_exclude = NaN;
+if isfield(o, 'class_meta') && isfield(o.class_meta, 'time_break_frac')
+    r.TimeBreak_frac = double(o.class_meta.time_break_frac); r.TimeBreak_exclude = double(o.class_meta.time_break_exclude);
+end
 if isfield(o, 'file_hv') && isstruct(o.file_hv), r.Scatter_hv = o.file_hv.SSC;
 elseif isfield(o, 'file_hv') && isscalar(o.file_hv), r.Scatter_hv = o.file_hv; end % class files before 2023 kept SSC hv as a number (EN644 _test_ runs)
 
