@@ -14,7 +14,10 @@ function info = dashboard_export(cruise, opt)
 %   samples.parquet  one row per sample file (underway FCS file / preserved run):
 %       id, file, sample, runtype, t_start, t_stop, date_sampled, lat, lon, depth_m,
 %       cast, niskin, sample_label, repeat, sizefrac, station, temperature, salinity,
-%       qc_flag, review_status, vol_ml (volume the counts come from: time-gated for
+%       qc_flag, review_status, slow_frac, slow_exclude, tbreak_frac, tbreak_exclude,
+%       default_exclude (1: excluded unless reviewed, as AttuneTable Review_exclude:
+%       slow_exclude or tbreak_exclude; class files without the record-break check, tbreak_frac
+%       NaN: qc_flag 0 for underway files), vol_ml (volume the counts come from: time-gated for
 %       preserved runs), pro_measured, pro_lower_bound, pro_near_trigger_frac,
 %       bead_fallback_days, n_events (all events in the file, before the time gate), storage_days, classifier, classifier_tag,
 %       class_date (class file time), export_error, then per group g (meta.json
@@ -147,7 +150,8 @@ ok = err == "";
 nf = D.groups.kind ~= "flag";
 gcols = [strcat("n_", D.groups.id); strcat("bv_", D.groups.id(nf)); strcat("pc_", D.groups.id(nf))];
 G = NaN(n, numel(gcols));
-mcols = ["vol_ml" "pro_measured" "pro_lower_bound" "pro_near_trigger_frac" "bead_fallback_days" "n_events" "burst_frac" "late_frac"];
+mcols = ["vol_ml" "pro_measured" "pro_lower_bound" "pro_near_trigger_frac" "bead_fallback_days" "n_events" "burst_frac" "late_frac" ...
+    "slow_frac" "slow_exclude" "tbreak_frac" "tbreak_exclude"];
 M = NaN(n, numel(mcols));
 ctag = strings(n, 1); cname = strings(n, 1);
 for k = find(ok & redo)'
@@ -195,6 +199,11 @@ nov = isnan(T.vol_ml); % underway class files carry no volume: FCS $VOL, as Attu
 bf = T.burst_frac; bf(isnan(bf)) = 0; % junk-burst share of the run time (class_meta.time_burst_frac), out of the volume
 lf = T.late_frac; lf(isnan(lf)) = 0; % run time before a late-arriving sample (class_meta.late_start_frac), out of the volume
 T.vol_ml(nov) = F.vol_analyzed(nov) / 1e6 .* (1 - bf(nov) - lf(nov)); T.burst_frac = []; T.late_frac = [];
+% default exclude (as review_exclude_column): flow faults over the classifier's cutoff or a
+% record break losing over half the run; class files without these checks (tbreak_frac NaN,
+% before 24 Dec 2026): the old file-level flow QC, underway only (as before)
+T.default_exclude = double(T.slow_exclude == 1 | T.tbreak_exclude == 1);
+old_ = isnan(T.tbreak_frac); T.default_exclude(old_) = double(T.sample(old_) == "underway" & T.qc_flag(old_) == 0);
 T.storage_days = days(T.t_start - T.date_sampled);
 if sample == "underway", T.storage_days(:) = 0; end
 T.classifier = cname; T.classifier_tag = ctag;
@@ -274,7 +283,10 @@ try
     if isfield(m, 'bead_fallback_days') && isstruct(m.bead_fallback_days)
         x = struct2cell(m.bead_fallback_days); x = [x{:}]; if ~isempty(x), bfd = max(double(x)); end
     end
-    r.m = [vol field_or(m, 'pro_measured', NaN) plb field_or(m, 'pro_near_trigger_frac', NaN) bfd ne field_or(m, 'time_burst_frac', 0) field_or(m, 'late_start_frac', 0)];
+    sfr = field_or(m, 'slow_flow_frac', NaN); scut = Inf; try, scut = m.cfg.sig.slow_flow.exclude_file_above; catch, end % flow faults (slow particles, SSC pulse fault)
+    tfr = NaN; tex = NaN; if isfield(m, 'time_break_frac'), tfr = double(m.time_break_frac); tex = double(m.time_break_exclude); end % record break (time_break.m); NaN: no check
+    r.m = [vol field_or(m, 'pro_measured', NaN) plb field_or(m, 'pro_near_trigger_frac', NaN) bfd ne field_or(m, 'time_burst_frac', 0) field_or(m, 'late_start_frac', 0) ...
+        sfr double(isfinite(sfr) && sfr > scut) tfr tex];
     r.tag = string(field_or(m, 'classifier_tag', "")); r.classifier = string(field_or(m, 'classifier', ""));
     % size histograms
     nb = numel(D.edges) - 1;

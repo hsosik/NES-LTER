@@ -31,6 +31,7 @@ The export reads the class files directly, not AttuneTable or DiscreteTable. It 
 
 - `samples.parquet`: one row per FCS file or run. Columns:
   - metadata
+  - QC: `qc_flag` (old file-level flow QC), `slow_frac` / `slow_exclude` (flow-fault bins: slow particles or SSC pulse fault), `tbreak_frac` / `tbreak_exclude` (event record broken partway), `default_exclude` (1: excluded unless reviewed, as AttuneTable `Review_exclude`; class files without the record-break check fall back to `qc_flag` 0, underway only). The page's "drop files excluded by default" box uses `default_exclude` and a file's review status overrides it. Rows reused from an older export lack these columns until `Force=true`.
   - `n_<group>`, `bv_<group>` (µm³), `pc_<group>` (pg C)
   - groups: classes `c0`–`c11`, Syn types per Syn-bearing class, bacteria `c9_LNA` / `c9_HNA`, flags
 - `sizehist.parquet`: `id`, `group`, `bin`, `count`, for nonzero bins of log10 cell volume (1/16 decade).

@@ -122,7 +122,13 @@ function pooled(rows, gids) { // sum over files / summed volume
   return m === 'pc' ? s / v / 1000 : s / v
 }
 const keep = r => !(($('dropExcluded').checked && r.review_status === 'exclude') ||
-  ($('dropQC').checked && r.sample === 'underway' && r.qc_flag === 0) || (r.export_error && r.export_error !== ''))
+  ($('dropQC').checked && !r.review_status && defaultExcluded(r)) || (r.export_error && r.export_error !== ''))
+// excluded by default unless reviewed (as AttuneTable Review_exclude): flow faults or a record break
+// (default_exclude, exports from 24 Dec 2026); older exports: the old flow QC, underway files
+function defaultExcluded(r) {
+  if (r.default_exclude !== undefined && r.default_exclude !== null && !Number.isNaN(r.default_exclude)) return r.default_exclude === 1
+  return r.sample === 'underway' && r.qc_flag === 0
+}
 const hasPro = s => s.gids.some(g => g === 'c7' || g.startsWith('c7_'))
 const groupById = id => S.groups.find(g => g.id === id)
 
