@@ -1191,10 +1191,21 @@ if sig.syn_ref_above_edge && isfield(edge, 'BL3')
         synr = sa;
     end
 end
+% ... and never from a set whose median size is no Syn size: with fewer than
+% syn_ref_min_n small Syn-named events the fallback to all of them took a broad large PE
+% component as the reference (AR29 16Apr2018A Sample(9): 16 small Syn, 70 large PE
+% particles, reference size +1.2, Euks 7,049 -> 195 as "smaller than Syn" (Dec 2026)).
+% The small ones are then used when there are syn_ref_min_n_small, else the defaults
+info.syn_ref_fallback = 0;
+if isfield(sig, 'syn_ref_min_n_small') && any(synr) && median(F.size(synr)) > sig.syn_ref_max_size
+    sm = syn & F.size <= sig.syn_ref_max_size;
+    if sum(sm) >= sig.syn_ref_min_n_small, synr = sm; info.syn_ref_fallback = 1;
+    else, synr = false(size(syn)); info.syn_ref_fallback = 2; end
+end
 info.syn_ref_n_above = sum(syn & ~synr);
 syn_PEchl = median(F.PEchl(synr)); syn_size = median(F.size(synr));
 syn_GL2GL3 = median(F.GL2GL3(synr)); syn_BL3 = median(F.BL3(synr));
-if ~any(syn)
+if ~any(synr)
     % no Syn: every Syn reference from the defaults (syn_BL3 and syn_GL2GL3 stayed NaN before
     % classifier review step 3, which made the crypto PE scale NaN and every crypto bright)
     syn_PEchl = sig.syn_PEchl_default; syn_size = sig.syn_size_default;
@@ -1219,7 +1230,7 @@ syn_range = syn_ratio_range(mu, syn_GL2GL3, sig);
 % PE:chl below Syn (PE euks) uses the fixed tolerance; size uses it widened to the
 % file's Syn spread; more PE per chl than Syn is allowed further (dim-chl Syn near the
 % chl trigger edge or detected by PE alone), up to syn_PEchl_sd robust SDs
-if any(syn)
+if any(synr)
     syn_PEchl_sdv = 1.4826 * mad(F.PEchl(synr), 1);
     % size centre and spread from the peak of the distribution, which neither an upward
     % smear of large Syn nor tiny signals below shift or stretch
