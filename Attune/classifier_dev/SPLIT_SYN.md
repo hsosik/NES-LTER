@@ -154,6 +154,13 @@ count as Euk.
   99,902 Syn; AR66B none.
 - **Decision:** left as is and documented (user call 24 Dec 2026). A rule for one hour of one
   cruise was not worth the risk; the files are listed here for anyone using AR29 Syn types.
+- **If it is addressed later:** in files that merged same-stamp pairs, flag Syn with feature
+  BL2−GL2 below about −0.9 (beyond every type window; type A's edge is −0.71) as unpaired green parts
+  (flag 7): they stay in the Syn total but leave typing and sizing. Check first that controls stay
+  near zero (99th percentile 1.5% now) and that no real Syn sit there in split files. This leaves the
+  extra Euks from their blue halves; catching those would need pairing at 2–4 Time units, which the
+  lagged rule above tried and was dropped for. Scan scripts: `midcount.m`/`midsum.m` (session
+  scratch, not kept); rerun from `class_meta.n_split_pairs` and `dropout_frac_syn` in the class files.
 
 ## Current layout: the 3.5 floor stays (checked 15 Dec 2026)
 
