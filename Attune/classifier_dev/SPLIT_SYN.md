@@ -136,6 +136,25 @@ at normal flow the rule only added ~22 pairs per file in 163 AR29/AR28B files, t
 20-pair minimum to trust. Same-stamp splits are mostly not slow flow: 976 of 1,014 merged AR29
 files and 259 of 262 AR28B files have no slow bin.
 
+### Known residual: mid-pulse halves in AR29 23Apr2018A (left as is, 24 Dec 2026)
+
+In AR29 23Apr2018A Sample(88)–(112) (and possibly S125, 25Apr2018A S60, Dilution11 27Apr C144
+Micro10D1), where same-stamp splits are heavy (51–1,723 pairs per file), some cells were cut in the
+middle of the pulse. The green half keeps full PE (raw PE-G ~3.8) but carries a tail of the blue
+signals (BL2 ~2.5 against ~3.4 for Syn, chl ~2.0 against ~3.1, SSC ~1.3 against ~2.1). Its raw
+PE-G − BL2 (~1.3) misses the green-part test (1.5), so it stays Syn and types as A, pinned at the
+type-A window edge (BL2−GL2 below −0.9). About half are 2–4 Time units after their blue half, so
+same-stamp pairing can't catch them; their blue halves are partly flag 8, the rest (57–85 per file)
+count as Euk.
+
+- **Size:** 4–10% of Syn per file (2,192 events, ~2.3% of Syn in AR29 split files); Syn type and
+  size wrong for those, Syn count about right; Euk +0.6–0.8%.
+- **Elsewhere:** none. Scan of 413 split files (pairs ≥ 20 or dropout share > 0.05) against 1,508
+  controls: controls' Syn below BL2−GL2 −0.9 median 0, 99th percentile 1.5%; EN661 1 event in
+  99,902 Syn; AR66B none.
+- **Decision:** left as is and documented (user call 24 Dec 2026). A rule for one hour of one
+  cruise was not worth the risk; the files are listed here for anyone using AR29 Syn types.
+
 ## Current layout: the 3.5 floor stays (checked 15 Dec 2026)
 
 **EN644 19Aug2019a/b is not a split.** These files have ~1,100 events per file with PE under green
