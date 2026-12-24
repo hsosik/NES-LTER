@@ -12,7 +12,7 @@ function [ex, ndec] = review_exclude_column(filenames, decfile, qc_flag, slow_ex
 %     reviewer chooses (OK, problem, needs another look) overrides the default.
 %   - its event record breaks early, losing more than half the run (tbreak_ex 1: AttuneTable
 %     TimeBreak_exclude), with no review status: also default exclude.
-%   - for rows whose classifier has neither check (tbreak_ex NaN: SYBR runs, older class
+%   - for rows whose classifier has neither check (tbreak_ex NaN: older class
 %     files, or no tbreak_ex given), the old file-level flow QC (qc_flag 0: FCSfileinfo
 %     QC_flag, SSC A/H median >= 1.5, std >= 2 or event times running backwards) with no
 %     review status is the default exclude instead.

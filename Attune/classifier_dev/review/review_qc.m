@@ -90,32 +90,7 @@ q.burst_gate = NaN;
 if isstruct(tb) && isfield(tb, 'edges') && numel(tb.edges) > 1 && isfield(tb, 't0')
     q.burst_gate = 100 * (tb.edges(1) - tb.t0) / max(eps, tb.edges(end) - tb.t0);
 end
-% slow flow (assign_class_v2 sig.slow_flow): bins where particles cross the beams far slower
-% than usual; handled as time-burst bins (inside burst_frac_time and burst_n). slow_frac: their
-% share of run time; slow_exclude: above sig.slow_flow.exclude_file_above, excluded by default
-sf = fieldor(info, 'slow_flow', struct());
-q.slow_frac = fieldor(sf, 'frac_time', NaN);
-q.slow_n = fieldor(sf, 'n', NaN);
-q.slow_bins = NaN; if isstruct(sf) && isfield(sf, 'bins'), q.slow_bins = numel(sf.bins); end
-q.slow_AH_max = NaN; if isstruct(sf) && isfield(sf, 'AH') && any(isfinite(sf.AH)), q.slow_AH_max = max(sf.AH); end
-q.slow_act = double(fieldor(sf, 'act', true)); % 0: measured only (preserved runs), events keep their classes
-q.slow_exclude = double(isfinite(q.slow_frac) && q.slow_frac > fieldor(sf, 'exclude_above', Inf));
-% which test flagged the bins (before the guard): slow particles (fluorescent FSC A/H) or the
-% SSC pulse fault (SSC A/H above 1.5 in >= 3 adjacent bins); ssc_AH_max: highest bin SSC A/H
-q.slow_bins_fl = NaN; if isstruct(sf) && isfield(sf, 'bins_fl'), q.slow_bins_fl = numel(sf.bins_fl); end
-q.slow_bins_ssc = NaN; if isstruct(sf) && isfield(sf, 'bins_ssc'), q.slow_bins_ssc = numel(sf.bins_ssc); end
-q.ssc_AH_max = NaN; if isstruct(sf) && isfield(sf, 'SSC_AH') && any(isfinite(sf.SSC_AH)), q.ssc_AH_max = max(sf.SSC_AH); end
-% event record broken partway (time_break.m): tbreak_frac share of run time lost after the
-% break (NaN: no such check, e.g. SYBR runs; the old flow QC then sets the default exclude),
-% tbreak_event first event after which times step back, tbreak_exclude more than half lost
-tk = fieldor(info, 'time_break', struct());
-q.tbreak_frac = NaN; q.tbreak_event = NaN; q.tbreak_exclude = NaN;
-if isfield(info, 'slow_flow') || isfield(info, 'time_break') % classifiers with the check (v2, discrete)
-    q.tbreak_frac = 0; q.tbreak_exclude = 0;
-    if isstruct(tk) && fieldor(tk, 'found', false)
-        q.tbreak_frac = tk.lost; q.tbreak_event = tk.event; q.tbreak_exclude = double(tk.exclude);
-    end
-end
+q = review_flow_fields(q, info); % slow flow / SSC pulse fault / record break (review_flow_fields.m)
 % late start (assign_class_v2 sig.late_start): sample arriving after particle-free fluid.
 % late_flag 0 none, 1 cut (events before the cut unassigned, late_frac of run time out of the
 % volume, AttuneTable LateStart_frac), 2 late but no plateau (not corrected). late_gate: the

@@ -17,4 +17,5 @@ q.pro_measured = 1;
 q.trigger = sprintf('%s %g', fcshdr.tr1_par, fcshdr.tr1_level);
 if nargin < 9, fcsdat = []; end
 q = add_flow_qc(q, fcsdat, fcshdr);
+q = review_flow_fields(q, info); % slow flow (stained BL1 A/H), SSC pulse fault, record break: hbac_flow_check, time_break.m
 end

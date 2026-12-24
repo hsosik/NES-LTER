@@ -39,7 +39,7 @@ if isfield(p, 'filetype2exclude') && ~isempty(d)
     d = d(~contains({d.name}, p.filetype2exclude));
 end
 wl = warning('off', 'MATLAB:load:variableNotFound'); % bact_type: SYBR runs only
-S = struct('file', {}, 'key', {}, 'runtype', {}, 'vol', {}, 'stats', {}, 'pro_lb', {}, 'hna_method', {}, 'meta', {});
+S = struct('file', {}, 'key', {}, 'runtype', {}, 'vol', {}, 'stats', {}, 'pro_lb', {}, 'hna_method', {}, 'meta', {}, 'tbreak_ex', {});
 for k = 1:numel(d)
     c = load(fullfile(d(k).folder, d(k).name), 'class', 'syn_type', 'bact_type', 'time_gate', 'class_meta', 'volume_cubic_microns');
     if ~isfield(c, 'class_meta') || ~isfield(c.class_meta, 'sample') || c.class_meta.sample ~= "preserved", continue, end
@@ -54,14 +54,17 @@ for k = 1:numel(d)
     if m.cast > 0, key = sprintf('%d_%d_%s', m.cast, m.niskin, m.sizefrac); else, key = sprintf('0_0_%s_%s', m.sample_label, m.sizefrac); end
     meta = struct('cast', m.cast, 'niskin', m.niskin, 'sample_label', string(m.sample_label), 'sizefrac', string(m.sizefrac));
     S(end+1) = struct('file', regexprep(d(k).name, '\.mat$', '.fcs'), 'key', key, 'runtype', char(m.runtype), ...
-        'vol', m.vol_analyzed_ml, 'stats', file_stats(cl, st, bt, v, c12_tier(m)), 'pro_lb', lb, 'hna_method', hm, 'meta', meta); %#ok<AGROW>
+        'vol', m.vol_analyzed_ml, 'stats', file_stats(cl, st, bt, v, c12_tier(m)), 'pro_lb', lb, 'hna_method', hm, 'meta', meta, ...
+        'tbreak_ex', double(isfield(m, 'time_break_exclude') && m.time_break_exclude)); %#ok<AGROW>
 end
 warning(wl)
 if isempty(S), error('preserved_table:none', 'no preserved class files in %s (run classify first)', p.classpath), end
 % Runs marked exclude in the class review (review_decisions.csv, e.g. EN668 BL3-voltage
-% tests) are left out, so a sample's regular run is used and n_<type>_runs counts only kept runs
-ex = review_exclude_column({S.file}', fullfile(p.outpath, 'review_decisions.csv'));
-if any(ex), fprintf('preserved_table: %d run(s) marked exclude in the class review left out\n', sum(ex)); end
+% tests) are left out, so a sample's regular run is used and n_<type>_runs counts only kept runs.
+% So are runs whose event record breaks before half the time gate (class_meta.time_break_exclude,
+% time_break.m; TN368 5 runs, volume 0) unless the review gives them a status
+ex = review_exclude_column({S.file}', fullfile(p.outpath, 'review_decisions.csv'), [], [], [S.tbreak_ex]');
+if any(ex), fprintf('preserved_table: %d run(s) excluded in the class review or by a record break left out\n', sum(ex)); end
 S = S(~ex);
 if isempty(S), error('preserved_table:none', 'every preserved class file in %s is marked exclude', p.classpath), end
 % Tube labels that do not match the bottle sampled (sample-log review,

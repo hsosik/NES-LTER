@@ -48,6 +48,24 @@ function [class, info] = assign_class_hbac(fcsdat, fcshdr, ref, cfg)
 % Nov 2026, discrete-sample classifier development
 
 h = cfg.hbac;
+% time break (time_break.m, Dec 2026): records that go wrong partway through the run (Time
+% steps back). Classify the events before the break only; the lost share of the time gate
+% goes into time_burst.frac_time (out of the volume). No SYBR run had one by Dec 2026
+if isfield(cfg, 'sig') && isfield(cfg.sig, 'time_break') && cfg.sig.time_break.on && ~(isfield(cfg.sig, 'time_break_inner') && cfg.sig.time_break_inner)
+    gf_ = 1; if isfield(cfg.sig, 'time_burst') && isfield(cfg.sig.time_burst, 'gate_frac'), gf_ = cfg.sig.time_burst.gate_frac; end
+    tbk = time_break('find', fcsdat, fcshdr, cfg.sig.time_break, gf_);
+    if tbk.found
+        cfg.sig.time_break_inner = true; n_ = size(fcsdat, 1);
+        if tbk.keep_n >= 100
+            [class, info] = assign_class_hbac(fcsdat(1:tbk.keep_n, :), fcshdr, ref, cfg);
+            [~, class, info] = time_break('pad', tbk, class, info, n_);
+        else
+            class = zeros(n_, 1); info = struct('time_break', tbk, 'bact_type', zeros(n_, 1, 'uint8'));
+            info.time_burst = struct('n', n_, 'bins', [], 'median', NaN, 'frac_time', 1);
+        end
+        return
+    end
+end
 [F, finfo] = attune_features(fcsdat, fcshdr, ref);
 n = height(F);
 class = zeros(n, 1);
@@ -357,6 +375,9 @@ info.chlx = [oc sc cut_c]; info.pex = [op sp cut_p];
 info.bact_type_names = info.hna.names;
 info.counts = struct('syn', sum(class == 2), 'euk', sum(class == 1), 'pro', sum(class == 7), 'bact', sum(class == 9), ...
     'lna', info.hna.n_lna, 'hna', info.hna.n_hna);
+% flow faults (hbac_flow_check, Dec 2026): stained-event BL1 pulse shape and SSC pulse
+% fault per time bin over the gate, reported on the review page only
+if isfield(cfg, 'sig'), info = hbac_flow_check(info, fcsdat, fcshdr, stain > h.stain_min & F.BL1 > e.BL1 + h.bl1_edge_margin, cfg.sig); end
 end
 
 function [drop, s] = hbac_syn_valley(syn, GL2, chlSSC, stain, v)
