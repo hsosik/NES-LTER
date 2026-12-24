@@ -42,6 +42,15 @@ if isfield(o, 'class_meta') && isfield(o.class_meta, 'time_burst_frac') && isfin
 r.LateStart_frac = 0; r.LateStart_flag = 0;
 if isfield(o, 'class_meta') && isfield(o.class_meta, 'late_start_frac') && isfinite(o.class_meta.late_start_frac), r.LateStart_frac = o.class_meta.late_start_frac; end
 if isfield(o, 'class_meta') && isfield(o.class_meta, 'late_start_flag'), r.LateStart_flag = double(o.class_meta.late_start_flag); end
+% slow flow (class_meta.slow_flow_frac, assign_class_v2 sig.slow_flow): share of run time in
+% slow-flow bins, already inside TimeBurst_frac; SlowFlow_exclude 1 above the cutoff of the
+% classifier settings that made the file (cfg.sig.slow_flow.exclude_file_above): default exclude
+r.SlowFlow_frac = 0; r.SlowFlow_exclude = 0;
+if isfield(o, 'class_meta') && isfield(o.class_meta, 'slow_flow_frac') && isfinite(o.class_meta.slow_flow_frac)
+    r.SlowFlow_frac = o.class_meta.slow_flow_frac;
+    cut = Inf; try, cut = o.class_meta.cfg.sig.slow_flow.exclude_file_above; catch, end
+    r.SlowFlow_exclude = double(r.SlowFlow_frac > cut);
+end
 if isfield(o, 'file_hv') && isstruct(o.file_hv), r.Scatter_hv = o.file_hv.SSC;
 elseif isfield(o, 'file_hv') && isscalar(o.file_hv), r.Scatter_hv = o.file_hv; end % class files before 2023 kept SSC hv as a number (EN644 _test_ runs)
 

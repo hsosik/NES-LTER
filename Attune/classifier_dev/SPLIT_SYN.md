@@ -119,6 +119,23 @@ Effect of the pre-2019 handling (compared with v2 2026-12-15a):
 - **Everything else:** files with no merge before or after are identical by construction (20 random
   EN617 files checked). AR98A green-loss files and EN661 split files are identical (current layout).
 
+## Splits during slow flow (AR29, Dec 2026)
+
+In AR29 23–29 Apr 2018 many green parts came 2–4 Time units after their blue part, often with other
+events in between, so they were not same-stamp neighbours and nothing merged (23Apr2018A
+Sample(121): 98 of 1,055 blue parts paired). Those files were in slow flow: every pulse 10–20× wider
+(Syn FSC-W 300–430 against 30–45, SSC A/H ~14 against ~1.1), so the time between the blue and green
+beams stretched past the event window. The events in between were mostly the file's trigger-level
+background (89%, the same share as in the whole file), whole particles no more often than by chance.
+The "chance pairs" in AR29 23–25 Apr noted above were these.
+
+A lagged pairing rule (nearest later green part within a few events, checked against the reverse
+order) was tried and dropped (23 Dec 2026): slow-flow bins are now left out altogether
+(`slow_flow`, CLASSIFIER_RULES rule 1), since volume, size and Syn ratios are off there too, and
+at normal flow the rule only added ~22 pairs per file in 163 AR29/AR28B files, too close to the
+20-pair minimum to trust. Same-stamp splits are mostly not slow flow: 976 of 1,014 merged AR29
+files and 259 of 262 AR28B files have no slow bin.
+
 ## Current layout: the 3.5 floor stays (checked 15 Dec 2026)
 
 **EN644 19Aug2019a/b is not a split.** These files have ~1,100 events per file with PE under green

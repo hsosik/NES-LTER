@@ -41,7 +41,8 @@ for k = 1:size(tabs, 1)
     if ~isfield(S, tabs{k, 2}), warning('apply_review_excludes:var', '%s has no %s', f, tabs{k, 2}); continue, end
     T = S.(tabs{k, 2});
     qc = []; if ismember('QC_flag', T.Properties.VariableNames), qc = T.QC_flag; end % flow-QC failures: default exclude
-    [ex, ndec] = review_exclude_column(T.Filename, decfile, qc);
+    se = []; if ismember('SlowFlow_exclude', T.Properties.VariableNames), se = T.SlowFlow_exclude; end % mostly slow flow: default exclude
+    [ex, ndec] = review_exclude_column(T.Filename, decfile, qc, se);
     T.Review_exclude = ex;
     S.(tabs{k, 2}) = T;
     save(f, '-struct', 'S')

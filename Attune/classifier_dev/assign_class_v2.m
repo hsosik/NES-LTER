@@ -252,6 +252,46 @@ if isfield(sig, 'time_burst') && any(strcmp(pn, 'Time'))
     end
     has_chl(time_burst) = false; has_pe(time_burst) = false;
 end
+% slow flow (sig.slow_flow, Dec 2026): stretches where every particle crosses the beams 10-20x
+% slower than usual (AR29 23-29 Apr 2018: FSC A/H of fluorescent events 5-20 per bin against
+% 1.1-1.3; ~294,000 of ~305,000 AR29 bins below 1.5, ~11,000 at 5-20, few between). Then the
+% volume is not what the pump reports (fluorescent-event rate 0.27-1.93x the same file's
+% normal bins), SSC reads +0.2-0.3 log, GL1:GL3 +0.15 and the Syn PE ratio shifts (same file,
+% same water), and Syn split into blue and green events. Bins on the time-burst grid whose
+% fluorescent events (chl or PE more than fl_above above its minimum) have median FSC A/H
+% above max_AH are slow; bins with
+% fewer than min_n of them take the state of the nearest bins with enough (slow when those on
+% both sides are slow); guard bins on each side join. Slow events are handled as time-burst
+% events (unassigned, left out of every rule and, by burst_first, of split pairing; their run
+% time out of the volume through time_burst.frac_time); slow_flow.frac_time is their share of
+% run time on its own (class_meta.slow_flow_frac; a file above exclude_file_above is excluded
+% by default: review page, tables). Preserved runs (discrete_config): measured over the time
+% gate and reported only (slow_flow.act false), not yet checked there
+info.slow_flow = struct('bins', [], 'frac_time', 0, 'n', 0, 'AH', []);
+if isfield(sig, 'slow_flow') && sig.slow_flow.on && isfield(info.time_burst, 'edges') && all(ismember({'FSC-A' 'FSC-H' 'Time'}, pn))
+    SF = sig.slow_flow; be_ = info.time_burst.edges; nbn = numel(be_) - 1;
+    [~, ~, bi_] = histcounts(fcsdat(:, find(strcmp(pn, 'Time'), 1)), be_);
+    ah_ = fcsdat(:, find(strcmp(pn, 'FSC-A'), 1)) ./ max(fcsdat(:, find(strcmp(pn, 'FSC-H'), 1)), 1);
+    fl_ = (F.BL3 > chl_min + SF.fl_above | F.GL2 > pe_min + SF.fl_above) & bi_ > 0; %clearly fluorescent, pre_drop events included (the burst_first pass must find the same slow bins); (the trigger-level pile, ~87% of AR29 events, has normal pulses throughout)
+    mAH = nan(1, nbn);
+    for i = 1:nbn, e_ = fl_ & bi_ == i; if sum(e_) >= SF.min_n, mAH(i) = median(ah_(e_)); end, end
+    v_ = isfinite(mAH); s_ = v_ & mAH > SF.max_AH;
+    for i = find(~v_)
+        a_ = find(v_(1:i - 1), 1, 'last'); b_ = find(v_(i + 1:end), 1) + i; sl_ = [];
+        if ~isempty(a_), sl_(end + 1) = s_(a_); end %#ok<AGROW>
+        if ~isempty(b_), sl_(end + 1) = s_(b_); end %#ok<AGROW>
+        s_(i) = ~isempty(sl_) && all(sl_);
+    end
+    for g_ = 1:SF.guard, s_ = s_ | [s_(2:end) false] | [false s_(1:end - 1)]; end
+    sb_ = find(s_); slow_ = ismember(bi_, sb_) & bi_ > 0;
+    info.slow_flow = struct('bins', sb_, 'frac_time', numel(sb_) / nbn, 'n', sum(slow_), 'AH', mAH, 'exclude_above', SF.exclude_file_above, 'act', ~isfield(SF, 'act') || SF.act);
+    if any(slow_) && (~isfield(SF, 'act') || SF.act) % act false (preserved runs): measured and reported only
+        time_burst = time_burst | slow_;
+        info.time_burst.bins = union(info.time_burst.bins(:)', sb_(:)');
+        info.time_burst.n = sum(time_burst); info.time_burst.frac_time = numel(info.time_burst.bins) / nbn;
+        has_chl(slow_) = false; has_pe(slow_) = false;
+    end
+end
 info.trace.time_burst = time_burst;
 % late start (sig.late_start, Dec 2026): the run begins with particle-free fluid and the
 % sample arrives later, mixing in (AR28B 03Apr2018A, all 200 runs: no cells for 36-56 s of

@@ -69,7 +69,7 @@ kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:3px; 
   <span id="fbadge"></span>
   <label title="n / p skip unusual files that already have a review status"><input id="skiprev" type="checkbox" checked> skip reviewed</label>
   <label id="rawwrap" title="SYBR-corrected preserved runs (u): crypto panel at unadjusted BL2 (raw BL2:GL3, and PE from raw BL2 where GL2 saturates); the classes are the same either way. Default: adjusted, BL2 - 5.6 x BL1"><input id="rawbl2" type="checkbox"> unadjusted BL2</label>
-  <label id="nbwrap" title="files with a time burst (b): cytogram panels without the burst events, which are unassigned either way; the timing panel always shows the whole run"><input id="noburst" type="checkbox"> hide burst events</label>
+  <label id="nbwrap" title="files with a time burst or slow flow (b): cytogram panels without those events, which are unassigned either way; the timing panel always shows the whole run"><input id="noburst" type="checkbox"> hide burst / slow-flow events</label>
   <select id="prosel" title="show only the runs with the Pro setting (SSC trigger, low threshold), only the others, or all"></select>
 </header>
 <main>
@@ -194,6 +194,11 @@ const METRICS_PH = [
   // of run time is taken out of the volume (AttuneTable TimeBurst_frac). Blank on pages built before Dec 2026
   { key: 'burst', label: 'time burst: share of run time removed', f: q => q.burst_frac_time === undefined ? NaN : q.burst_frac_time, floor: .02, abs: v => v > 0,
     absTxt: (v, q) => `time burst: ${q.burst_bins} of 100 time bins (${Math.round(v * 100)}% of run time) removed, ${q.burst_n} events (${(100 * q.burst_share).toFixed(1)}% of the file) unassigned` + (q.start_flag === 1 ? `; the first ${Math.round(100 * q.start_frac)}% of the run is a start-of-run transient` : '') },
+  // slow flow (assign_class_v2 sig.slow_flow): particles crossing the beams far slower than usual (FSC A/H of fluorescent events
+  // above the cutoff); handled as time-burst bins (unassigned, time out of the volume). Any makes a file unusual; above the
+  // classifier's cutoff the file is excluded by default. Blank on pages built before 24 Dec 2026
+  { key: 'slow', label: 'slow flow: share of run time removed', f: q => q.slow_frac == null ? NaN : q.slow_frac, floor: 9, abs: v => v > 0,
+    absTxt: (v, q) => `slow flow: ${q.slow_bins} of 100 time bins (${Math.round(v * 100)}% of run time; FSC A/H up to ${fmt(q.slow_AH_max)}) ` + (q.slow_act === 0 ? 'measured only (preserved runs: events keep their classes)' : 'unassigned and out of the volume') + (q.slow_exclude === 1 ? ' — file excluded by default' : '') },
   // late start (assign_class_v2 sig.late_start): sample arriving after particle-free fluid. Flag 1: events before the cut
   // unassigned, that share of run time out of the volume (AttuneTable LateStart_frac); flag 2: late, never levels off, not
   // corrected (exclude or keep). Either makes a file unusual; no comparison with neighbours (floor 9), as the cut is a fixed rule. Blank on pages built before 16 Dec 2026
@@ -534,7 +539,7 @@ function legend() {
   }
   let h = sw(R.col0, 'unassigned') + R.codes.map((k, i) => sw(R.cols[i], R.names[i] + (R.rare.includes(k) ? (R.rare_pts_max ? ` (points; density above ${R.rare_pts_max})` : ' (points)') : ''))).join('');
   h += '<span style="color:#333">Syn type panel (Syn, Euk with Syn, Syn on particle):</span>' + ['A', 'B', 'C', 'D'].map((t, i) => R.syn_type_cols[i] ? sw(R.syn_type_cols[i], 'type ' + t) : '').join('') + sw(R.syn_untyped_col, 'untyped or ambiguous') + sw([.6, .6, .6], 'other');
-  if (R.views.some(v => v.type === 'time')) h += '<span>timing panel: ' + sw([.86, .86, .86], 'events per time bin') + sw(R.burst_col || [.85, 0, .65], 'time burst (events unassigned, time out of the volume)') + 'lines: Euk, Syn, Pro, unassigned in their colours; - - median bin; <span style="color:#1f6feb">— time gate (preserved runs)</span>; <span style="color:#d29922">▌ late-start cut (sample arrived late; time out of the volume)</span>; <span style="color:' + rgb(R.burst_col || [.85, 0, .65]) + '">- - end of the start-transient cut (junk at the start, cut as time-burst bins)</span></span>';
+  if (R.views.some(v => v.type === 'time')) h += '<span>timing panel: ' + sw([.86, .86, .86], 'events per time bin') + sw(R.burst_col || [.85, 0, .65], 'time burst (events unassigned, time out of the volume)') + sw(R.slow_col || [.85, .45, 0], 'slow flow (as time burst)') + 'lines: Euk, Syn, Pro, unassigned in their colours; - - median bin; <span style="color:#1f6feb">— time gate (preserved runs)</span>; <span style="color:#d29922">▌ late-start cut (sample arrived late; time out of the volume)</span>; <span style="color:' + rgb(R.burst_col || [.85, 0, .65]) + '">- - end of the start-transient cut (junk at the start, cut as time-burst bins)</span></span>';
   if (R.show_flags) h += R.flag_names.map((t, i) => sw(R.flag_cols[i], 'flag: ' + t)).join(''); // frames built with flag colours only
   if (F.some(f => f.nrow === 3)) h += sw(R.diff_cols[0], 'v2 adds') + sw(R.diff_cols[1], 'v2 drops') + sw(R.diff_cols[2], 'relabelled');
   h += '<span>lines: <b>- -</b> trigger edge, <span style="color:#888">··· BL3 ceiling (chl above it from GL4)</span>, <span style="color:' + rgb(colOf(1)) + '">··· Euk chl gap, — Euk chl-size line, -·- Euk min size</span>, <span style="color:' + rgb(colOf(5)) + '">- - Euk with Syn cut (below: unassigned, flag 1)</span>, <span style="color:' + rgb(colOf(2)) + '">··· Syn PE floor</span>, <span style="color:' + rgb(colOf(7)) + '">- - Pro wide-pulse cut (pulse-shape panel)</span>, crypto panel (PE vs BL2:GL3): <span style="color:' + rgb(colOf(2)) + '">— Syn reference</span>, <span style="color:' + rgb(colOf(4)) + '">- - crypto cut, ··· crypto low cut (every Syn type; left of it crypto whatever the PE)</span>, <span style="color:' + rgb(colOf(3)) + '">- - red cut (left: low-PE crypto)</span>' + (R.views.some(v => v.type === 'diag' || v.type === 'vbox') ?
@@ -571,6 +576,7 @@ function side() {
     ['Syn typing', f.syn_mix_method ? `${f.syn_mix_method}, types ${f.syn_mix_keep}` + (f.syn_mix_method === 'mixture' ? `; ambiguous ${fmt(f.syn_ambiguous)} (${fmt(f.syn_ambiguous_share)})` : '') : '–'],
     ['flags: ' + R.flag_names.join(' / '), R.flag_names.map((_, i) => fmt(f['flag' + (i + 1)])).join(' / ')], ['long-pulse Euks, flag 10 (ref SSC A/H)', f.flag10 === undefined ? '–' : `${fmt(f.flag10)} (${fmt(f.long_pulse_ref_median)})`], ['crypto-type events, split', `${fmt(f.crypto_n)}, ${f.crypto_split_accepted ? 'two groups' : 'PE floor'}`],
     ['mixture components', f.ncomp], ['trigger-edge pile', f.edge_pile_frac, 3], ['laser-dropout share of Syn', f.dropout_frac_syn, 3],
+    ['slow flow: bins / run time / events', f.slow_frac == null ? '–' : f.slow_n > 0 ? `${f.slow_bins} of 100 / ${Math.round(100 * f.slow_frac)}% / ${f.slow_n}` + (f.slow_exclude === 1 ? ' — file excluded by default' : '') : 'none'],
     ['time burst: bins / run time / events', f.burst_frac_time === undefined ? '–' : f.burst_n > 0 ? `${f.burst_bins} of 100 / ${Math.round(100 * f.burst_frac_time)}% / ${f.burst_n} (${(100 * f.burst_share).toFixed(1)}%)` : 'none'],
     ['late start: run time cut / events', f.late_flag == null ? '–' : f.late_flag === 1 ? `${Math.round(100 * f.late_frac)}% / ${f.late_n}` : f.late_flag === 2 ? 'late, no plateau: not corrected' : 'none'],
     ['start transient: run time cut / events', f.start_flag == null ? '–' : f.start_flag === 1 ? `${Math.round(100 * f.start_frac)}% / ${f.start_n}` : f.start_flag === 2 ? 'start excess, no decay: not corrected' : 'none'],
@@ -599,7 +605,7 @@ function list() {
     h += '</table>';
   } else h += `<div class="mut">none yet; they are saved to <code>${esc(NP(DEC_PATH))}</code></div>`;
   const nd = F.filter(f => { const e = effDec(f); return e && e.dflt; }).length;
-  if (nd) h += `<div class="mut" style="margin-top:4px">${nd} more file${nd === 1 ? '' : 's'} excluded by default (flow QC failed, no review status); choose a status to override</div>`;
+  if (nd) h += `<div class="mut" style="margin-top:4px">${nd} more file${nd === 1 ? '' : 's'} excluded by default (flow QC failed or slow flow, no review status); choose a status to override</div>`;
   $('list').innerHTML = h;
 }
 $('list').addEventListener('click', e => { const tr = e.target.closest('tr[data-i]'); if (tr) go(+tr.dataset.i); });
@@ -628,17 +634,20 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 let DRV = (lsGet('nas_drive', 'Z') || 'Z').toUpperCase();
 const NP = s => String(s ?? '').replace(/^\\\\sosiknas1\\Lab_data\\/i, DRV + ':\\').replace(/^[A-Za-z]:\\(?=Attune\\)/, DRV + ':\\');
 const when = s => { const t = new Date(s); return s && !isNaN(t) ? t.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : esc(s); };
-const pill = d => d && ST[d.status] ? (d.dflt ? `<span class="pill" style="background:${ST[d.status].col};opacity:.6" title="flow QC failed and no review status yet: excluded unless a status is chosen">${ST[d.status].label} (default)</span>` : `<span class="pill" style="background:${ST[d.status].col}">${ST[d.status].label}</span>`) + (d.note ? ' ✎' : '') : (d && d.note ? '✎ note' : '');
+const pill = d => d && ST[d.status] ? (d.dflt ? `<span class="pill" style="background:${ST[d.status].col};opacity:.6" title="${esc(d.why || 'flow QC failed')} and no review status yet: excluded unless a status is chosen">${ST[d.status].label} (default)</span>` : `<span class="pill" style="background:${ST[d.status].col}">${ST[d.status].label}</span>`) + (d.note ? ' ✎' : '') : (d && d.note ? '✎ note' : '');
 // default status: a file that failed the flow QC (SSC A/H median >= 1.5, std >= 2 or event
 // times backwards; flow_qc_flag 0, as FCSfileinfo QC_flag) is excluded unless the reviewer
 // chooses a status. The default is not written to the decisions file: review_exclude_column
 // applies the same rule to AttuneTable Review_exclude
-const dflt = f => f && f.flow_qc_flag === 0 ? 'exclude' : '';
+// ... and so is a file with more than the classifier's cutoff of its run time in slow-flow bins
+// (assign_class_v2 sig.slow_flow.exclude_file_above; slow_exclude 1): there even its normal bins undercount
+const dfltWhy = f => !f ? '' : f.flow_qc_flag === 0 ? 'flow QC failed' : f.slow_exclude === 1 ? `slow flow in ${Math.round(100 * f.slow_frac)}% of the run` : '';
+const dflt = f => dfltWhy(f) ? 'exclude' : '';
 function effDec(f) {
   const d = DEC[f.file];
   if (d && ST[d.status]) return d;
   const s = dflt(f);
-  return s ? { ...(d || { file: f.file, note: '' }), status: s, dflt: true } : d;
+  return s ? { ...(d || { file: f.file, note: '' }), status: s, dflt: true, why: dfltWhy(f) } : d;
 }
 function mergeIn(rows) {
   // newest change per file wins; returns how many rows changed
@@ -850,7 +859,7 @@ function review() {
   if (document.activeElement !== $('note')) $('note').value = (d && d.note) || '';
   $('revmeta').innerHTML = d && (d.status || d.note) ? `${esc(d.reviewer) || 'someone'}, ${when(d.saved)}` +
     (d.build && d.build !== BUILD ? ` <span class="old">— decided on an older build (${esc(d.build)}; this one ${esc(BUILD)})</span>` : '') : 'not reviewed';
-  if (e && e.dflt) $('revmeta').innerHTML += ' — <b>excluded by default</b>: flow QC failed; choose a status to override';
+  if (e && e.dflt) $('revmeta').innerHTML += ` — <b>excluded by default</b>: ${esc(e.why || 'flow QC failed')}; choose a status to override`;
 }
 function badge() {
   const f = F[cur], n = f.why.filter(counts).length;

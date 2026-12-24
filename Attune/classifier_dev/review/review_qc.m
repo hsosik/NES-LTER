@@ -90,6 +90,16 @@ q.burst_gate = NaN;
 if isstruct(tb) && isfield(tb, 'edges') && numel(tb.edges) > 1 && isfield(tb, 't0')
     q.burst_gate = 100 * (tb.edges(1) - tb.t0) / max(eps, tb.edges(end) - tb.t0);
 end
+% slow flow (assign_class_v2 sig.slow_flow): bins where particles cross the beams far slower
+% than usual; handled as time-burst bins (inside burst_frac_time and burst_n). slow_frac: their
+% share of run time; slow_exclude: above sig.slow_flow.exclude_file_above, excluded by default
+sf = fieldor(info, 'slow_flow', struct());
+q.slow_frac = fieldor(sf, 'frac_time', NaN);
+q.slow_n = fieldor(sf, 'n', NaN);
+q.slow_bins = NaN; if isstruct(sf) && isfield(sf, 'bins'), q.slow_bins = numel(sf.bins); end
+q.slow_AH_max = NaN; if isstruct(sf) && isfield(sf, 'AH') && any(isfinite(sf.AH)), q.slow_AH_max = max(sf.AH); end
+q.slow_act = double(fieldor(sf, 'act', true)); % 0: measured only (preserved runs), events keep their classes
+q.slow_exclude = double(isfinite(q.slow_frac) && q.slow_frac > fieldor(sf, 'exclude_above', Inf));
 % late start (assign_class_v2 sig.late_start): sample arriving after particle-free fluid.
 % late_flag 0 none, 1 cut (events before the cut unassigned, late_frac of run time out of the
 % volume, AttuneTable LateStart_frac), 2 late but no plateau (not corrected). late_gate: the

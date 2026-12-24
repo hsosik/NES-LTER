@@ -203,6 +203,7 @@ the class has too few events (50 for Syn and Euk, 20 for each crypto class).
 | Syn PE gap \* | 0.08 | PE of the valley between Syn and no-PE events (blank = none) | As above |
 | agreement with old classes | 0.03 | Share of events with the same class in the old (pre-v2) classification; only when old class files exist | v2 and the old gates diverge |
 | laser-dropout share of Syn | 0.03 | Share of Syn recorded as split blue/green events (laser dropout: merged pairs and unpaired green parts, flags 6 and 7). Blank on pages built before 3 Dec 2026 | Laser delay or alignment trouble; Syn chl and FSC read low. In TN368 it rose to ~0.6 in the same files that failed the flow QC on SSC A/H median |
+| slow flow: share of run time removed ‡ | fixed | Share of the 100 time bins where particles crossed the beams far slower than usual (median FSC A/H of fluorescent events above 3; `assign_class_v2` `slow_flow`). Handled like burst bins: events unassigned, time out of the volume. Orange in the timing panel. More than 30% slow: the file is excluded by default (the rest undercounts too). Preserved runs: measured only. Blank on pages built before 24 Dec 2026 | Flow trouble (AR29 23–29 Apr 2018). Under 30%: the rest of the run is usable as it is |
 | time burst: share of run time removed ‡ | 0.02 | Share of the run's 100 equal-time bins that `assign_class_v2` called a junk burst (bins with many times the usual event rate, grown into the washout around them). Its events are unassigned and its time is taken out of the volume (AttuneTable `TimeBurst_frac`). Blank on pages built before 13 Dec 2026 | Junk passing through (a flat PE:chl band across sizes), start-of-run carryover and washout, or a burst of one cell type. Check the timing panel |
 | flow QC: SSC A/H median, std † | 0.05, 0.1 | The FCSfileinfo flow QC (`flow_qc`; `QC_flowrates`): median and std of SSC-A/SSC-H for events with both above 200. Blank on pages built before 3 Dec 2026 | Slow or disturbed flow, bubbles, clogging; or laser timing (wide or split pulses) |
 | flow QC: event times run backwards † | 1 | Event times that decrease (`QC_dataintegrity` < 0) | Corrupt or concatenated data |
@@ -242,6 +243,8 @@ bad = T.file(strcmp(T.status, 'exclude'));
 `Review_exclude` column, set to 1 for files marked exclude. The EDI tables
 (`generate_attune_table_EDI_*`) and `AttuneVolTable` leave those rows out. The other
 statuses and the notes are records only.
+
+**Flow QC failures and slow-flow files are excluded by default.** A file with more than 30% of its run time in slow-flow bins is treated like a flow QC failure here (the page shows the reason); `Review_exclude` does not apply this yet.
 
 **Flow QC failures are excluded by default.** A file that fails the flow QC (†) and has no
 review status counts as exclude: the page shows "exclude (default)" and `Review_exclude`

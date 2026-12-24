@@ -45,6 +45,7 @@ R.views(end + 1, :) = {'runtime' 'rate' 'run time (% of acquisition)' 'events pe
 R.type_views{end + 1} = 'time'; R.view_lim{end + 1} = [];
 R.lim.runtime = [0 100]; R.lim.rate = [-2.5 2];
 R.burst_col = [.85 0 .65]; % burst bins
+R.slow_col = [.85 .45 0]; % slow-flow bins (assign_class_v2 sig.slow_flow: particles crossing far slower than usual; handled as burst bins)
 R.px = 240;       % panel width and height in pixels
 R.gap = 4;        % white pixels between panels
 R.compare_rows = false; % true: add old-class and disagreement rows when old classes are given

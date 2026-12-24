@@ -176,7 +176,8 @@ function P = timing(fcsdat, pn, cls, info, lx, ly, W, R)
 % timing panel: events per time-burst bin (assign_class_v2 info.time_burst) relative to
 % the median bin, log10, against run time as % of acquisition (from info.time_burst.t0:
 % acquisition start for preserved runs, whose bins cover only the time gate; the first
-% event for live runs). Bars: all events, grey, burst bins in R.burst_col; lines: Euk, Syn,
+% event for live runs). Bars: all events, grey, burst bins in R.burst_col, slow-flow bins in
+% R.slow_col; lines: Euk, Syn,
 % Pro and unassigned (burst events left out) per bin in their class colours
 P = ones(W, W, 3);
 tb = struct(); if isfield(info, 'time_burst'), tb = info.time_burst; end
@@ -191,6 +192,8 @@ end
 [hc, ~, bi] = histcounts(tt, be);
 mh = median(hc); if ~(mh > 0), mh = max(1, mean(hc)); end
 bb = []; if isfield(tb, 'bins'), bb = tb.bins(:)'; end
+sb = []; if isfield(info, 'slow_flow') && isfield(info.slow_flow, 'bins'), sb = info.slow_flow.bins(:)'; end % slow-flow bins (assign_class_v2 sig.slow_flow), part of the burst bins
+scol = [.85 .45 0]; if isfield(R, 'slow_col'), scol = R.slow_col; end
 X = @(t) 1 + floor((100 * (t - t0) / max(eps, be(end) - t0) - lx(1)) / diff(lx) * W); % pixel column
 Y = @(v) W - floor((v - ly(1)) / diff(ly) * W);                                     % pixel row
 nb = numel(hc);
@@ -198,7 +201,7 @@ for i = 1:nb
     if hc(i) == 0, continue, end
     c1 = min(max(X(be(i)), 1), W); c2 = min(max(X(be(i + 1)) - 1, c1), W);
     r1 = min(max(Y(log10(hc(i) / mh)), 1), W);
-    if ismember(i, bb), col = R.burst_col; else, col = [.86 .86 .86]; end
+    if ismember(i, sb), col = scol; elseif ismember(i, bb), col = R.burst_col; else, col = [.86 .86 .86]; end
     for ch = 1:3, P(r1:W, c1:c2, ch) = col(ch); end
 end
 % median line drawn by the viewer; class rates as lines through the bin centres
