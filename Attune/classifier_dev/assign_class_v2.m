@@ -1202,6 +1202,19 @@ if isfield(sig, 'syn_ref_min_n_small') && any(synr) && median(F.size(synr)) > si
     if sum(sm) >= sig.syn_ref_min_n_small, synr = sm; info.syn_ref_fallback = 1;
     else, synr = false(size(syn)); info.syn_ref_fallback = 2; end
 end
+% ... and with no small Syn-named events, the mixture may have named the real Syn
+% something else (AR29 28Apr2018B Sample(38): 33 small PE events with the Syn spectrum
+% in a crypto component, a large PE component named Syn). Small PE events with a
+% Syn-type spectrum (GL3 clear of its floor, GL2:GL3 above syn_min_GL2GL3) and Syn-like
+% PE:chl are then named Syn and set the reference when there are syn_ref_pe_min_n
+if info.syn_ref_fallback == 2 && isfield(sig, 'syn_ref_pe_min_n')
+    sp = has_pe & F.size <= sig.syn_ref_max_size & F.GL3 > finfo.floor.GL3 + sig.ratio_min_above_floor & ...
+        F.GL2GL3 > sig.syn_min_GL2GL3 & abs(F.PEchl - sig.syn_PEchl_default) < sig.syn_PEchl_tol;
+    if sum(sp) >= sig.syn_ref_pe_min_n
+        class(sp) = 2; syn = class == 2; synr = sp; info.syn_ref_fallback = 3;
+    end
+end
+info.n_syn_ref_pe = sum(synr & info.syn_ref_fallback == 3);
 info.syn_ref_n_above = sum(syn & ~synr);
 syn_PEchl = median(F.PEchl(synr)); syn_size = median(F.size(synr));
 syn_GL2GL3 = median(F.GL2GL3(synr)); syn_BL3 = median(F.BL3(synr));
