@@ -44,7 +44,7 @@ c = {
    10  'low-chl Euk-like'           'Euk_like_low_chl'  'n10_lowchl_euklike'   [.6 .75 .1]      false false 10  'low-chl Euk-like cells (no PE, 0.25-1 log larger than Syn, chl:size below 0.8; identity uncertain; own table column, not in Euk)'
    11  'Syn clump'                  'Syn_clump'         'n11_syn_clump'        [.55 .55 .55]    true  true  11  'Syn clump (Syn PE spectrum and PE:chl, several Syn''s worth of PE and chl, much larger than Syn; not in Syn counts)'
    12  'high-SSC nano-Euk'          'Euk_high_SSC'      'n12_euk_high_ssc'     [.9 .75 0]       true  false 12  'high side-scatter nano-Euk, possible coccolithophore (no PE, FSC and chl of ~4-6 um Euks, 10-30x their side scatter; volume from FSC-H, not SSC; own table column, not in Euk)'
-   13  'very-low-PE Euk'            'Euk_low_PE'        'n13_euk_low_pe'       [.95 .5 .5]      true  false 13  'very-low-PE Euk (live only): a compact cluster of Euk-sized cells with Euk-like chl:SSC, a Syn/Euk PE spectrum and PE ~1-1.5 log below Syn, separated in PE from low-chl particles at the same size and chl (AR28B, AR29 Apr 2018); identity unknown; own table column, not in Euk'
+   13  'very-low-PE Euk'            'Euk_low_PE'        'n13_euk_low_pe'       [0 .4 .4]        true  false 13  'very-low-PE Euk (live only): a compact cluster of Euk-sized cells with Euk-like chl:SSC, a Syn/Euk PE spectrum and PE ~1-1.5 log below Syn, separated in PE from low-chl particles at the same size and chl (AR28B, AR29 Apr 2018); identity unknown; own table column, not in Euk'
 };
 S.class = cell2table(c, 'VariableNames', {'code' 'name' 'column' 'log_name' 'colour' 'rare' 'syn_bearing' 'score' 'note'});
 S.class.colour = vertcat(c{:, 5});
