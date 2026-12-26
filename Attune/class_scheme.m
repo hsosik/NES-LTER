@@ -8,7 +8,7 @@ function S = class_scheme()
 % the classifiers return is here.
 %
 % S.class        table, one row per class code:
-%   code         0-12
+%   code         0-13
 %   name         short display name
 %   column       table/column stem ('' for classes without their own column)
 %   log_name     class_log count column (process_cruise)
@@ -44,6 +44,7 @@ c = {
    10  'low-chl Euk-like'           'Euk_like_low_chl'  'n10_lowchl_euklike'   [.6 .75 .1]      false false 10  'low-chl Euk-like cells (no PE, 0.25-1 log larger than Syn, chl:size below 0.8; identity uncertain; own table column, not in Euk)'
    11  'Syn clump'                  'Syn_clump'         'n11_syn_clump'        [.55 .55 .55]    true  true  11  'Syn clump (Syn PE spectrum and PE:chl, several Syn''s worth of PE and chl, much larger than Syn; not in Syn counts)'
    12  'high-SSC nano-Euk'          'Euk_high_SSC'      'n12_euk_high_ssc'     [.9 .75 0]       true  false 12  'high side-scatter nano-Euk, possible coccolithophore (no PE, FSC and chl of ~4-6 um Euks, 10-30x their side scatter; volume from FSC-H, not SSC; own table column, not in Euk)'
+   13  'very-low-PE Euk'            'Euk_low_PE'        'n13_euk_low_pe'       [.95 .5 .5]      true  false 13  'very-low-PE Euk (live only): a compact cluster of Euk-sized cells with Euk-like chl:SSC, a Syn/Euk PE spectrum and PE ~1-1.5 log below Syn, separated in PE from low-chl particles at the same size and chl (AR28B, AR29 Apr 2018); identity unknown; own table column, not in Euk'
 };
 S.class = cell2table(c, 'VariableNames', {'code' 'name' 'column' 'log_name' 'colour' 'rare' 'syn_bearing' 'score' 'note'});
 S.class.colour = vertcat(c{:, 5});
@@ -52,7 +53,7 @@ S.syn_classes = S.class.code(S.class.syn_bearing)';
 % table groups
 S.table.euk = 1;                %Euk columns: class 1 only (6 and 12 have their own columns; 10 is no longer assigned)
 S.table.syn = 2;                %Syn columns: class 2 only (8 and 11 counted apart; flag 7 its own live column)
-S.table.own = [3 4 5 6 11 12];  %live AttuneTable: own count, biovolume and carbon columns (class 10 dropped 22 Dec 2026: off since 12 Dec, columns all zero)
+S.table.own = [3 4 5 6 11 12 13];  %live AttuneTable: own count, biovolume and carbon columns (class 10 dropped 22 Dec 2026: off since 12 Dec, columns all zero)
 S.table.long_pulse_flag = 10;   %live AttuneTable: Euk_long_pulse_count/biovolume/carbon = Euks (class 1 or 12) with this flag; a subset of the Euk columns, not added to them
 S.retired = 10;                 %classes no longer assigned (kept so older class files read; left out of the dashboard)
 S.table.syn_part = 8;           %live AttuneTable: count only (SynPart_count)

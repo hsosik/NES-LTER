@@ -15,6 +15,7 @@ function cfg = discrete_config()
 % Nov 2026, discrete-sample classifier development
 
 cfg = classifier_config();
+cfg.sig.class13.on = false; %class 13 (very-low-PE Euks) is live-only: not tested on preserved runs
 cfg.sig.greenloss.on = false;     %green-laser signal-loss rule (assign_class_v2 step 27) is live only: preserved runs have blue-only events of their own (not checked for this loss)
 cfg.sig.long_pulse.on = false;  %long-pulse Euk flag (flag 10) is live only: preserved pulse shapes not checked
 cfg.sig.large_euk.on = false;  %large-cell rescue (assign_class_v2 large_euk) is live only: preserved runs not checked

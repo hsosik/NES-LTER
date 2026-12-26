@@ -3,7 +3,7 @@ function M = class_rules(F, G, sig)
 % The conditions an event must meet to hold each class, whichever route gave it the class
 % (mixture components and main rules, Syn-check rejects, the PE-euk step, the catch-all,
 % later post-steps, the preserved wrapper). M(i, k + 1) is true when event i meets the
-% rules of class k (codes 0-12; 0 and 9 always true). Each class's conditions are those
+% rules of class k (codes 0-13; 0 and 9 always true). Each class's conditions are those
 % of its main-rule route, written once, so a route that skips a check is caught here
 % (classifier review step 1, Nov 2026; CLASSIFIER_REVIEW.md).
 %
@@ -44,7 +44,7 @@ function M = class_rules(F, G, sig)
 % Nov 2026, classifier review
 
 n = height(F);
-M = false(n, 13);
+M = false(n, 14);
 M(:, [1 10]) = true; % 0 unassigned, 9 bacteria (SYBR runs only)
 det = sig.detritus_max_chlSSC;
 base = G.valid & ~G.pile_ev;
@@ -99,6 +99,7 @@ end
 M(:, 12) = cell & G.has_pe & big & notdet & G.okB & G.dBc >= G.crypto_dB_cut & abs(F.PEchl - G.syn_PEchl) < sig.syn_PEchl_tol & ...
     ~(G.pe_est > G.syn_GL2 + sig.syn_clump_max_PE_above_syn);
 M(:, 13) = base & ~G.has_pe; % 12 high side-scatter nano-Euk: no PE; its own 2-D gate (assign_class_v2 class 12) is the rule, below the detritus cut included
+M(:, 14) = cell & G.has_pe & big; % 13 very-low-PE Euk: PE detected, larger than Syn + peeuk_size_above_syn; its cluster test (assign_class_v2 step 35) is the rule
 end
 
 

@@ -23,7 +23,7 @@ M = class_rules(F, G, sig);
 c = double(class(:));
 ok = M(sub2ind(size(M), (1:n)', c + 1));
 fail = ~ok;
-info.(field) = accumarray(c(fail) + 1, 1, [13 1])';
+info.(field) = accumarray(c(fail) + 1, 1, [14 1])';
 if ~isfield(info, 'trace') || ~isfield(info.trace, 'rule_fail'), info.trace.rule_fail = false(n, 1); end
 info.trace.rule_fail = info.trace.rule_fail | fail;
 if any(fail & c == 5) && ~isempty(G.euk_line)

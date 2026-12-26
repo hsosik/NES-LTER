@@ -119,6 +119,8 @@ cfg.sig.crypto_abs = struct('on_split', true, 'on_spec', true, 'split_590_only',
 cfg.sig.crypto_valley_keep = struct('on', true, 'max_gap', 0.3, 'boundary', true); %where the red cut sits in a clear BL2:GL3 dip (crypto_red_split gap <= max_gap) the spectral split decides low-PE vs high-PE: PE-follow, the 2D fallback split and (boundary) the 2D boundary pass are skipped (assign_class_v2; live HRS2303 03May2023(2) Sample(43), user call 15 Dec 2026). Preserved runs get it too
 cfg.sig.crypto_min_sep = 3;        %PE split (and crypto_pe_follow): group centres this many pooled robust SDs apart
 cfg.sig.crypto_min_PE_above_syn = 1; %without an accepted per-file split, crypto-type events with PE < this above Syn (log10, ~10 Syn) are dim (3), brighter are bright (4); EN727 dim groups ~0.25-0.75, bright 1.2-2.2
+cfg.sig.crypto_gl3_clip = true; %step 34 (Dec 2026): GL3-clipped events with PE > crypto_min_PE_above_syn above Syn are crypto-type, like GL2-saturated ones (BL2 590/40 cruises clip GL3 first: EN608, AR28B, AR29 high-PE crypto about doubles)
+cfg.sig.crypto_min_PE_rel_syn = -0.7; %step 34 (Dec 2026), BL2 590/40 runs only: events made crypto-type only by the fixed step 32 cut or the no-Syn-reference GL2:GL3 test need PE no more than this (log10) below Syn, else unassigned; NaN = off
 cfg.sig.euksyn_max_chl_below_euk = 0.5; %Euk-with-Syn (5) more than this below the Euk chl-size line (log10, ~3x) are Syn on a particle (8)
 cfg.sig.euksyn_low_chl_class = 0;   %class for Euk-with-Syn events below that: 0 = leave unassigned (they match neither Euk with Syn nor Syn on particle; the main Syn-on-particle rule can still take those that fit it), 8 = Syn on particle
 cfg.sig.euksyn_min_syn_PE_prc = 1;   %Euk with Syn (5) needs GL2 at least this percentile of the file's Syn GL2 (one Syn's PE); below -> Euk (1). 0 = off
@@ -259,6 +261,11 @@ cfg.sig.class12 = struct('on', true, ... %live: high side-scatter nano-Euks, pos
     'min_group', 15, 'r_peak', 0.2, 'min_peak_n', 15, 'min_median_dS', 0.7, ... %... at least min_group, min_peak_n within r_peak of the blob peak, median dS at least min_median_dS (AR95 20 Oct Euk-tail pass out) ...
     'vol_ref', 0.4, 'min_floor', 6, ... %... min_group and min_peak_n are for runs of vol_ref ml or more; smaller runs scale them down by volume, not below min_floor (AR95 Pro runs 0.15 ml: same cells per ml, groups of ~13; user pick floor 6, 19 Dec 2026) ...
     'sparse_on', true, 'sparse_dS', 1.2, 'sparse_margin', 0.3, 'sparse_min_ref', 10, 'sparse_min_n', 3); %... no group: sparse tier (tier 2, own table columns): dS above sparse_dS, chl sparse_margin below the Euk chl-size curve (bins with sparse_min_ref), at least sparse_min_n (user pick 3); chl: merged (sig.chl_fill)
+cfg.sig.class13 = struct('on', true, ... %live: very-low-PE Euk cluster (assign_class_v2 class 13, step 35; user call 26 Dec 2026)
+    'cz', -2, 'size_above_syn', 0.5, 'dx', 0.15, 'below_syn', 0.7, 'cs', 1.2, ... %seed: chl > 2 SD below the Euk chl:size line, > 0.5 log larger than Syn, BL2:GL3 no more than 0.15 below Syn, PE > 0.7 log below Syn, chl:SSC within 1.2 log of the Euk median
+    'bw2', 0.15, 'dens_frac', 0.4, 'md', 2, 'max_axis', 0.6, ... %ellipse: dense core (density >= 0.4 of peak, kernel 0.15 size / 0.3 chl), md SD wide, longest half-axis <= max_axis
+    'bw', 0.08, 'min_sep', 0.4, 'max_ratio', 0.6, 'min_share', 0.15, 'min_n', 20, ... %PE modes in the ellipse: >= 0.4 log apart, valley <= 0.6 of the smaller peak, smaller mode >= 15%, >= 20 events above the valley
+    'from', [0 1 3 5]); %classes the cluster may take
 cfg.sig.long_pulse = struct('on', true, ... %live: flag 10 on Euks with very long side-scatter pulses, chain-forming diatoms (class_labels; user OK 19 Dec 2026) ...
     'min_excess', 0.45, ...          %... SSC log10(area/height) more than this above the median of the file's reference Euks (11 cruises vs IFCB centric chains: partial r 0.39-0.86) ...
     'min_ref', 50, 'min_chl_H', 100); %... reference: class 1/12, raw chl (GL4 position) height above min_chl_H, not saturated; at least min_ref of them

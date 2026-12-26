@@ -18,6 +18,7 @@ function [class, info] = assign_class_v2(fcsdat, fcshdr, ref, cfg, pro_measured)
 %  10 = low-chl Euk-like cells (identity uncertain),
 %  11 = Syn clump (Syn-type PE spectrum and Syn PE:chl, PE and chl several Syn's worth
 %      on the Syn line, much larger than Syn; from the catch-all)
+%  12 = high side-scatter nano-Euk, 13 = very-low-PE Euk (live; step 35)
 %  (9 = heterotrophic bacteria: SYBR runs, assign_class_hbac)
 % Rules by class as they stand: CLASSIFIER_RULES.md; removed rules: RETIRED_RULES.md
 %
@@ -1521,6 +1522,13 @@ info.trace.after_pro_pe = class;
 % physical channel -> file column (attune_config map; the PE channel is GL1-H before Aug 2019)
 satch = @(ch) sat_col(fcsdat, finfo.col.(ch), sig.sat_frac);
 satG2 = satch('GL2');
+% GL3 clipped (crypto_gl3_clip, classifier step 34, Dec 2026): with BL2 590/40 (EN608, AR28B, AR29)
+% GL3's ceiling (~1.6 log) is far below GL2's (~2.2), so the brightest cryptos pin GL3 while GL2 is
+% still on scale; BL2:GL3 and GL2:GL3 then read Syn/Euk-like (+0.2 to +0.3 instead of ~-0.25) and
+% no spectral test took them (AR29 22Apr(B) Sample(91): 112 unassigned at PE ~2, the top of the
+% high-PE crypto cluster). Like GL2-saturated events, GL3-clipped ones with far more PE than a Syn
+% (> crypto_min_PE_above_syn) are crypto-type. Later cruises clip GL2 first (GL3 ceiling ~2.3-2.7)
+satG3 = false(n, 1); if isfield(sig, 'crypto_gl3_clip') && sig.crypto_gl3_clip, satG3 = satch('GL3'); end
 % SYBR carryover compensation (sybr_comp, classifier step 31, Dec 2026): preserved phyto runs
 % after SYBR-stained hbac runs pick up stain in large cells during the run (BL1 +0.31 log
 % median with a SYBR run in the last 3 runs; Syn flat); the SYBR emission reaches BL2 at
@@ -1560,6 +1568,7 @@ spec = F.GL2GL3 < sig.peeuk_max_GL2GL3 | (okB & dB < dB_cut);
 % held-out live runs, 659 old-class crypto, 18 Syn; AR95, AR82A high-PE cryptos)
 if any(class == 2), syn_GL2 = median(F.GL2(class == 2)); else, syn_GL2 = syn_PEchl + syn_BL3; end
 spec_ok = satG2 | F.PEchl < syn_PEchl - sig.peeuk_spec_PEchl_below_syn | F.GL2 - syn_GL2 > sig.crypto_min_PE_above_syn;
+g3cr = satG3 & F.GL2 - syn_GL2 > sig.crypto_min_PE_above_syn; spec = spec | g3cr; info.n_gl3clip_cr = sum(g3cr); %GL3-clipped bright cryptos (step 34)
 % PE present on a large particle: clearly above the PE-channel signal of this
 % file's large Euks, which is chl spillover (no PE). Their PE:chl falls with chl,
 % so the floor is the Euks' PE:chl-vs-chl trend plus peeuk_spill_sd robust SDs
@@ -1625,7 +1634,8 @@ crypto_spec = false(n, 1); %crypto-type spectrum by the main rule, for class_rul
 euk_line5 = []; %Euk chl-size line of the class-5 low-chl test
 info.crypto_split = struct('n', 0, 'accepted', false);
 if any(pe3)
-    satcr = satG2; %GL2-saturated events taken as crypto-type (see peeuk_sat_spectrum below)
+    satcr = satG2 | g3cr; %GL2-saturated (and step 34 GL3-clipped) events taken as crypto-type (see peeuk_sat_spectrum below)
+    nosynref = false; dB_rel = NaN; %for the step 34 PE requirement below
     % Syn spectrum references from the same Syn as dB_cut above (the Syn before the PE-euk
     % step; recomputed from the Syn after it until classifier review step 4, so an event
     % could enter pe_euk on one cut and fail 'loose' on the other)
@@ -1635,6 +1645,7 @@ if any(pe3)
         dG = F.GL2GL3 - median(F.GL2GL3(sy));
         % spectral cuts relative to this file's Syn spread (see dB_cut above)
         dB_cut = min(sig.peeuk4_dBL2GL3, -sig.crypto_dB_sd * 1.4826 * mad(dB(sy), 1));
+        dB_rel = dB_cut; %the file-relative cut before the fixed (step 32) floor
         dB_cut = crypto_abs_spec(dB_cut, median(F.BL2(sy) - F.GL3(sy)), fcshdr, sig);
         dG_cut = min(sig.peeuk4_dGL2GL3, -sig.crypto_dB_sd * 1.4826 * mad(dG(sy), 1));
         info.crypto_dB_cut = dB_cut;
@@ -1658,6 +1669,7 @@ if any(pe3)
         % GL2-saturated events are crypto-type unless (peeuk_sat_spectrum) BL2:GL3 is
         % usable and not crypto-type (bright Euks whose chl spillover saturates GL2)
         satcr = satG2; if sig.peeuk_sat_spectrum, satcr = satG2 & ~(okB & ~(dB < dB_cut)); end
+        satcr = satcr | g3cr;
         % ... or both spectra crypto-type (crypto_both_spectra, Dec 2026): BL2:GL3 below the
         % median-relative cut and GL2:GL3 below every Syn type too. Where the Syn spectrum has
         % a long low tail dB_low falls below the file's own cryptos (AR92 preserved C25N02:
@@ -1740,9 +1752,24 @@ if any(pe3)
             info.trace.cr_floor = dimc;
         end
     else
-        crypto = F.GL2GL3 < sig.peeuk_max_GL2GL3 | satG2;
+        crypto = F.GL2GL3 < sig.peeuk_max_GL2GL3 | satG2 | g3cr;
+        nosynref = true;
         dB = nan(n, 1); PEs = F.GL2 - syn_PEchl - syn_BL3;
         joined = false(n, 1);
+    end
+    % PE requirement for BL2 590/40 crypto-type events (crypto_min_PE_rel_syn, step 34, Dec 2026): the
+    % fixed step 32 cut puts the crypto spectral cut only ~0.1-0.15 below Syn in these files, and
+    % the no-Syn-reference branch takes GL2:GL3 alone; very-low-PE Euk-band and Euk PE-tail events
+    % (PE 0.7-1.6 log below Syn, faint noisy BL2/GL3) crossed them (AR28B 10Apr(C) Sample(193): 204
+    % low-PE 'cryptos', Sample(183): 8 high-PE). Cryptos on every later cruise carry at least ~Syn's
+    % PE (30 test files: 5th percentile no lower than 0.1 below Syn). Events made crypto-type only by
+    % the fixed cut (BL2:GL3 not below the file-relative cut) or by the no-Syn-reference test, with
+    % PE more than crypto_min_PE_rel_syn below Syn, are unassigned (not Euk with Syn: far less PE
+    % than one Syn); GL2-saturated and GL3-clipped events are exempt
+    if isfield(sig, 'crypto_min_PE_rel_syn') && isfinite(sig.crypto_min_PE_rel_syn) && isfield(sig, 'crypto_abs') && crypto_bl2_590(fcshdr, sig.crypto_abs)
+        if nosynref, wk = true(n, 1); else, wk = okB & isfinite(dB) & isfinite(dB_rel) & dB >= dB_rel; end
+        pfl = pe3 & crypto & ~satG2 & ~g3cr & wk & F.GL2 - syn_GL2 < sig.crypto_min_PE_rel_syn;
+        crypto(pfl) = false; pe3(pfl) = false; class(pfl) = 0; info.n_crypto_pe_rel_syn = sum(pfl); info.trace.crypto_pe_rel_syn = pfl;
     end
     cr = pe3 & crypto;
     crypto_spec = crypto;
@@ -2826,6 +2853,22 @@ if isfield(sig, 'large_euk') && sig.large_euk.on
         info.trace.large_euk = le; info.trace.large_euk_chl = chl; info.trace.large_euk_dref = chl - b_ref; info.trace.large_euk_bothsat = bothsat; %(trace: rescued, chl used, chl relative to the large Euks, both saturated)
     end
 end
+if isfield(info.trace, 'crypto_pe_rel_syn'), class(info.trace.crypto_pe_rel_syn & (class == 1 | class == 5)) = 0; end %step 34 PE-requirement events stay unassigned (no later Euk / Euk-with-Syn rescue; class 12 stands)
+% very-low-PE Euks (class 13, step 35, live only; user call 26 Dec 2026): a compact cluster of
+% Euk-sized cells with Euk-like chl:SSC (pigmented, not detritus), a Syn/Euk PE spectrum and
+% PE about 1-1.5 log below Syn, separated in PE by a valley from the low-chl particles at the
+% same size and chl (AR28B 10Apr2018C Sample(183): 184 events at size 0.2-0.6, chl 1.6-2.4,
+% PE ~-1). Low chl for size (cz below the Euk chl:size line) seeds the cluster; its dense core
+% sets an ellipse in size and chl (md SD, longest half-axis <= max_axis: junk streaks and
+% broad bands are longer); events in the ellipse above the PE valley are class 13 (from the
+% classes in 'from'; Syn, high-PE crypto, Pro and class 12 stay)
+info.class13 = struct('fired', false, 'why', "off", 'n', 0);
+if isfield(sig, 'class13') && sig.class13.on
+    ok13 = ~info.trace.time_burst & ~info.trace.late_start & ~info.trace.start_transient;
+    [lab13, D13] = vlpe_detect(F, class, info.rule_ref.pe_big, satG2, ok13, sig.class13);
+    lab13 = lab13 & ismember(class, sig.class13.from);
+    class(lab13) = 13; D13.n = sum(lab13); info.class13 = D13; info.trace.class13 = lab13;
+end
 class(info.trace.time_burst) = 0; %time-burst events: unassigned, whatever a later rule made them
 class(info.trace.late_start | info.trace.start_transient) = 0; %late-start events (before the sample arrived): unassigned
 % unassigned events with the class-6 spectrum join an accepted class-6 cluster
@@ -3563,4 +3606,34 @@ if pk > ca - A.self_reach
     end
     ca = min(ca, pk - A.self_gap);
 end
+end
+
+function [lab, D] = vlpe_detect(F, c, pe_big, satG2, ok, P)
+% very-low-PE Euk cluster (class 13): see the step 35 block in the main function
+lab = false(size(c)); D = struct('fired', false, 'why', "", 'n', 0, 'n_pe', 0, 'n_box', 0, 'valley', NaN, 'ratio', NaN, 'share', NaN, 'axes', [NaN NaN], 'mu', [NaN NaN], 'cs_mu', NaN);
+sy = c == 2; if sum(sy) < 20, D.why = "no Syn"; return, end
+x = F.BL2 - F.GL3; sx = median(x(sy)); sg = median(F.GL2(sy)); ss = median(F.size(sy));
+e1 = c == 1 & F.BL3 > 0.5; if sum(e1) < 200, D.why = "few Euks"; return, end
+bc = robustfit(F.size(e1), F.BL3(e1)); r = F.BL3 - (bc(1) + bc(2) * F.size); cz = r / (1.4826 * mad(r(e1), 1));
+v = F.chlSSC(e1); v = v(isfinite(v)); D.cs_mu = median(v);
+base = ok & ~sy & F.size > ss + P.size_above_syn & x > sx - P.dx & ~satG2 & F.GL2 < sg - P.below_syn & ...
+    isfinite(F.GL2) & isfinite(F.BL3) & isfinite(F.size) & F.chlSSC > D.cs_mu - P.cs;
+pe = base & cz < P.cz & pe_big; D.n_pe = sum(pe); if D.n_pe < 2 * P.min_n, D.why = "few PE"; return, end
+s = F.size(pe); h = F.BL3(pe); dd = zeros(numel(s), 1);
+for i = 1:numel(s), dd(i) = sum(exp(-0.5 * (((s - s(i)) / P.bw2).^2 + ((h - h(i)) / (2 * P.bw2)).^2))); end
+core = dd >= P.dens_frac * max(dd);
+mu = [mean(s(core)) mean(h(core))]; S = cov([s(core) h(core)]) + diag([0.05 0.1].^2); D.mu = mu;
+dz = [F.size - mu(1), F.BL3 - mu(2)]; inb = base & sum((dz / S) .* dz, 2) <= P.md^2;
+D.axes = P.md * sqrt(eig(S))'; if max(D.axes) > P.max_axis, D.why = "broad"; return, end
+D.n_box = sum(inb); if D.n_box < P.min_n, D.why = "few in region"; return, end
+p = F.GL2(inb); g = (min(p) - 0.2):0.02:(sg - P.below_syn); dn = sum(exp(-0.5 * ((g - p(:)) / P.bw).^2), 1);
+[pk, ip] = findpeaks(dn); if numel(ip) < 2, D.why = "one mode"; return, end
+[~, o] = sort(pk, 'descend'); top = sort(ip(o(1:2))); lo = top(1); hi = top(2);
+if g(hi) - g(lo) < P.min_sep, D.why = "modes close"; return, end
+[vm, iv] = min(dn(lo:hi)); iv = iv + lo - 1; D.valley = g(iv); D.ratio = vm / min(dn(lo), dn(hi));
+D.share = min(sum(p <= g(iv)), sum(p > g(iv))) / numel(p);
+if D.ratio > P.max_ratio, D.why = "shallow"; return, end
+if D.share < P.min_share, D.why = "small mode"; return, end
+if sum(p > g(iv)) < P.min_n, D.why = "few above"; return, end
+lab = inb & F.GL2 > g(iv); D.fired = true; D.why = "fired";
 end

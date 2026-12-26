@@ -18,7 +18,7 @@ end
 ok = true;
 bad = @(msg) fprintf('  FAIL %s\n', msg);
 % class_rules: one column per code 0-12
-if ~isequal(CS.class.code', 0:12), bad('class codes are not 0-12 (class_rules columns are code + 1)'); ok = false; end
+if ~isequal(CS.class.code', 0:13), bad('class codes are not 0-13 (class_rules columns are code + 1)'); ok = false; end
 if numel(unique(CS.class.log_name)) ~= height(CS.class), bad('duplicate log names'); ok = false; end
 if size(CS.class.colour, 2) ~= 3 || any(isnan(CS.class.colour(:))), bad('class colours'); ok = false; end
 for f = string(baselines)
