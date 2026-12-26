@@ -1821,6 +1821,7 @@ if any(pe3)
             else
                 info.crypto_red_valley = NaN; info.crypto_red_valley_gap = NaN;
             end
+            if isfield(A, 'self_ref') && A.self_ref, ca = crypto_self_cut(dBr(us) + sh, ca, A, PEs(us), sig.crypto_min_PE_above_syn); end %crypto-referenced cut (step 33)
             rcut = ca - sh; info.crypto_abs = true; info.crypto_abs_cut = ca;
         end
         info.crypto_red_cut = rcut;
@@ -2032,6 +2033,20 @@ if any(pe3)
     else
         % no Syn reference: low-PE (3) below crypto_min_PE_above_syn Syn equivalents, else high-PE (4)
         class(cr & PEs < sig.crypto_min_PE_above_syn) = 3;
+        % step 33 (Dec 2026): in the BL2 590/40 period step 32's fixed cut is on the absolute
+        % bead-calibrated BL2:GL3 scale, so it needs no Syn reference. AR29 16 Apr A: about half the
+        % files have no Syn reference and the PE floor above put most of the single high-PE group
+        % (BL2:GL3 -0.34) into low-PE (low-PE share 0.64 -> 0.03 with this)
+        if isfield(sig, 'crypto_abs') && isfield(sig.crypto_abs, 'nosyn') && sig.crypto_abs.nosyn && sig.crypto_abs.on_split && crypto_bl2_590(fcshdr, sig.crypto_abs)
+            A = sig.crypto_abs; xa = F.BL2c - F.GL3; usa = cr & okB & isfinite(xa) & ~satG2; ca = A.split_590;
+            V = sig; V.crypto_red_valley.window = ca + [-1 1] * A.valley_hw; V.crypto_red_valley.near = 0;
+            [ca2, vv, vg] = crypto_red_split(xa(usa), ca, V); if isfinite(ca2), ca = ca2; end
+            if isfield(A, 'self_ref') && A.self_ref, ca = crypto_self_cut(xa(usa), ca, A, PEs(usa), sig.crypto_min_PE_above_syn); end
+            % step 33 guard (nosyn_spec): events without a crypto-type spectrum (BL2:GL3 above spec_590) keep the PE-floor call
+            if isfield(A, 'nosyn_spec') && A.nosyn_spec, usa = usa & xa < A.spec_590; end
+            class(usa & xa < ca) = 3; class(usa & xa >= ca) = 4;
+            info.crypto_abs = true; info.crypto_abs_cut = ca; info.crypto_red_valley = vv; info.crypto_red_valley_gap = vg; info.crypto_abs_nosyn = true;
+        end
         % PE euks at or near GL2 saturation are high-PE cryptos: no other class carries
         % that much PE (Syn on a particle and Euk with Syn hold ~one Syn's worth), and
         % saturation compresses their PE:chl and GL2:GL3 toward Syn-like values
@@ -3528,4 +3543,24 @@ function tf = crypto_bl2_590(hdr, A)
 % take the later filter
 tf = false;
 try, tf = datenum(hdr.date) < A.bl2_590_until; catch, end
+end
+
+function ca = crypto_self_cut(x, ca, A, pe, pe_min)
+% crypto-referenced cut (step 33, Dec 2026): step 32's fixed cut moves left when the file's main
+% crypto peak sits close above it. x - absolute BL2:GL3 of unsaturated cryptos; peak = KDE mode on
+% [-0.8 0.2] (bandwidth 0.03). If the peak is right of cut - self_reach, cut = min(cut, peak - self_gap).
+% A file whose main peak is the low-PE group (further left) is untouched. AR29 28-29 Apr: Syn and
+% high-PE cryptos both sit ~0.1 lower in BL2:GL3 (water mass, not instrument: bead PTs steady), so the
+% -0.40 cut sliced the high-PE group (low-PE share 0.26 -> 0.05); EN608 unchanged.
+if nargin < 4, pe = nan(size(x)); end
+ok = isfinite(x); x = x(ok); pe = pe(ok); if numel(x) < 10 || ~isfinite(ca), return, end
+g = -0.8:0.005:0.2; d = sum(exp(-0.5 * ((g - x(:)) / 0.03).^2), 1); [~, im] = max(d); pk = g(im);
+if pk > ca - A.self_reach
+    % step 33 guard (self_pe): move only when the peak is a high-PE group (median PE of its events >= pe_min above Syn, ~10 Syn)
+    if isfield(A, 'self_pe') && A.self_pe && nargin >= 5
+        nr = abs(x - pk) < 0.06; pp = pe(nr); pp = pp(isfinite(pp));
+        if numel(pp) >= 3 && median(pp) < pe_min, return, end
+    end
+    ca = min(ca, pk - A.self_gap);
+end
 end
