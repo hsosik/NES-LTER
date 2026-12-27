@@ -105,6 +105,7 @@ cfg.sig.euk_chl.pile_gate = false;    %per-run Euk chl:size cut (euk_chl_cut, se
 cfg.sig.pro_in_euk_runs = false;      %v2 Pro at the chl edge in runs without Pro settings: off, Pro in CHL runs is assigned here (pro_in_chl_runs)
 cfg.sig.dim_euk_class = false;        %v2 class 10 (small, low chl:size Euk-like cells): off until tested on the preserved hand gates
 cfg.sig.nope.pro_max_size_rel_syn = 0.05; %no-PE density rules: preserved Pro basin peak may be as large as Syn (EN655 C15N09: Pro -1.25, Syn -1.24)
+cfg.sig.nope.lp_min_peak = 0.15;       %sparse large Pro well above the trigger may take the large-Pro route with a peak down to this (TN368 (7) pro C108N14, peak 0.22; assign_class_v2)
 cfg.sig.nope.lp_route = true;          %no-PE density rules: compact basins too large for the Pro size rules are Pro on the Pro side of lp_lda (deep large Pro, HB1907 C04N02)
 cfg.sig.cryptokeep = struct('on', true, 'PEchl_above_euk', 0.5);  %events v2 had as crypto before its event-level PE test keep it with a crypto spectrum, size > Syn + peeuk_size_above_syn and PE:chl this far above the clear Euks (assign_class_discrete; EN649 C21N18)
 cfg.sig.lowpe_crypto = struct('on', true, 'min_n', 100, 'min_rejected_frac', 0.8, 'size_above_syn', 1.0, 'PEchl_above_euk', 0.5, 'PEchl_below_syn', 0.5, 'chlSSC_below_euk', 0.4, 'max_sd_size', 0.35, 'max_sd_PEchl', 0.35);  %Syn-named components the Syn check rejected that are low-PE crypto (assign_class_discrete; EN727 C20N02)

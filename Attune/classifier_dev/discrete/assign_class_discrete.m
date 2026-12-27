@@ -65,6 +65,7 @@ pro_run = strcmp(runtype, 'pro');
 assign_pro = pro_run || (strcmp(runtype, 'CHL') && cfg.sig.pro_in_chl_runs);
 [cfg.sig.pe_min_PEchl, info_pe] = euk_af_cut(attune_features(fcsdat, fcshdr, ref), cfg.sig, runtype); %shared with live (euk_af_cut.m)
 if isfield(cfg.sig, 'nope') && strcmp(runtype, 'PE'), cfg.sig.nope.no_pro = true; end %no density-basin Pro in PE runs
+if ~pro_run && isfield(cfg.sig, 'nope') && isfield(cfg.sig.nope, 'lp_min_peak'), cfg.sig.nope.lp_min_peak = NaN; end %sparse large-Pro route in Pro-setting runs only (TN368 (7) pro C108N14)
 cfg.sig.no_pro_runtype =strcmp(runtype, 'PE') && isfield(cfg.sig, 'prolike_off_pe') && cfg.sig.prolike_off_pe; %no Pro-like Euk cut in PE runs (dev Dec 2026)
 % catch-all Syn band margin (dev, Dec 2026) in PE runs only: there the low-chl PE events near the
 % no-chl band are particles (EN668 C002N17, TN368 15N24(1)); in Pro and CHL runs they are dim Syn

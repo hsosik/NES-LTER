@@ -110,6 +110,11 @@ for i = 1:height(L)
         % group at Syn size has chl:size 0.03-1.28 (median 0.65), half below the Pro floor.
         % Not usable for quantifying Pro: Pro left out of both labellings (user, 25 Nov 2026)
         if contains(fn, ["EN687_Aug2022_preserved(2)_phyto_CHL_SSC_pro_C05N08" "EN687_Aug2022_preserved(2)_phyto_CHL_SSC_pro_C10N10"]), h(h == 7) = 0; a(a == 7) = 0; end
+        % TN368 (7) pro C114N18: the hand Pro gate is a particle group at the trigger (size -1.62,
+        % BL3 -0.98, chl:size 0.69); the real Pro is the Syn-sized no-PE group 0.4 log below Syn
+        % in chl, hand-unassigned (size -1.17, BL3 -0.11, chl:size 1.09). Pro left out of both
+        % labellings (user, 26 Dec 2026)
+        if contains(fn, "TN368_Jul2019_preserved(7)_phyto_CHL_SSC_pro_C114N18"), m = h == 7 | a == 7; h(m) = 0; a(m) = 0; end
         % EN668 C014N03 CHL (L9, 96 m, high-salinity offshore water; EN668 has no Pro runs):
         % the hand "Euk" cluster (size -0.93, chl 0.21, chl:size 1.17, PE:chl -1.89, GL2:GL3
         % 0.04) matches hand deep Pro in HB1907 C04N02 and EN720 C07N02 within ~0.1 in every

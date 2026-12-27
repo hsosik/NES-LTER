@@ -928,6 +928,18 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
             end
             compact = sb <= sc_lim && ss <= ss_lim && ~B.pile(k) && B.f(k) >= pk_min;
             if basin_only && isfield(sig.nope, 'pro_max_saddle_chl_runs') && B.sad(k) > sig.nope.pro_max_saddle_chl_runs * B.f(k), compact = false; end
+            % sparse large Pro (nope.lp_min_peak, Pro-setting runs, dev Dec 2026): the peak-density
+            % minimum (pro_min_peak) rejects sparse patches on the chl trigger, but a sparse Pro
+            % population well above the trigger falls under it too (TN368 (7) pro C108N14: 128
+            % events at size -1.21, BL3 -0.07, 1 log above the trigger, chl:size 1.18, peak 0.22;
+            % user: Pro, from the cast). For the large-Pro route below, such a basin may have a
+            % peak down to lp_min_peak if it lies at least lp_min_above_edge above the BL3
+            % trigger; the spectral test (lp_lda) still decides
+            compact_lp = compact;
+            if ~compact_lp && pro_measured && isfield(sig.nope, 'lp_min_peak') && isfinite(sig.nope.lp_min_peak) && isfield(edge, 'BL3') && ...
+                    sb <= sc_lim && ss <= ss_lim && ~B.pile(k) && B.f(k) >= sig.nope.lp_min_peak && py >= edge.BL3 + sig.nope.lp_min_above_edge
+                compact_lp = ~(basin_only && isfield(sig.nope, 'pro_max_saddle_chl_runs') && B.sad(k) > sig.nope.pro_max_saddle_chl_runs * B.f(k));
+            end
             B.pro(k) = px < syns + sig.nope.pro_max_size_rel_syn && px <= sig.pro_max_size_abs && px >= syns - sig.pro_max_size_below_syn && ...
                 py < sig.pro_max_BL3 && pc <= sync + sig.pro_max_chlSSC_above_syn && pc >= sync - chl_lim && compact;
             % large Pro (preserved deep samples, nope.lp_route): a compact basin too large
@@ -935,7 +947,7 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
             % Pro-vs-Euk spectral boundary (lp_lda on chl:size and GL2:GL3), as the wrapper's
             % Euk-component step judged component means (HB1907 C04N02 CHL, 60 m: Pro peak
             % at size -1.03; EN720 C07N02 CHL deep Pro -1.09)
-            if ~B.pro(k) && sig.nope.lp_route && compact && px < syns + sig.lp_size_above_syn && py < sig.lp_max_BL3
+            if ~B.pro(k) && sig.nope.lp_route && compact_lp && px < syns + sig.lp_size_above_syn && py < sig.lp_max_BL3
                 sc = sig.lp_lda(1) * F.chlSSC(m) + sig.lp_lda(2) * F.GL2GL3(m) + sig.lp_lda(3);
                 B.lp_score(k) = mean(sc, 'omitnan'); %(the score of the mean, as for component means)
                 B.pro(k) = B.lp_score(k) >= sig.nope.lp_min_score && mean(F.chlSSC(m)) >= sig.lp_comp_min_chlSSC;

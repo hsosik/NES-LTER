@@ -231,6 +231,8 @@ cfg.sig.nope.pile_band = 0.1;          %... a basin with over pile_frac of its e
 cfg.sig.nope.pile_frac = 0.3;          %(HRS2609 19Aug2026(2) Pro(8) band: 0.43 of its basin; trigger-cut Pro basins 0-0.11)
 cfg.sig.nope.lp_route = false;         %large Pro by the Pro-vs-Euk spectral boundary (lp_lda; preserved only, discrete_config)
 cfg.sig.nope.lp_min_score = 0.3;       %... basin mean score at least this (HB1907 C04N02 CHL deep Pro basin 0.46: the basin holds both halves the mixture split, one on the Euk side)
+cfg.sig.nope.lp_min_peak = NaN;      %... sparse large Pro: in Pro-setting runs a basin with peak below pro_min_peak but at least this may take the large-Pro route (NaN: off; preserved sets it)
+cfg.sig.nope.lp_min_above_edge = 0.5; %... if its peak is at least this above the BL3 trigger
 % Dec 2026 redesign (no-PE phyto by density rules, split-mode fit; test-bed variant t,
 % 12 Dec 2026): density-basin Pro in every run type, judged with each basin's own
 % tilted (Mahalanobis) spread
