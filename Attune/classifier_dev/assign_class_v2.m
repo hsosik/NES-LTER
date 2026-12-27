@@ -1021,21 +1021,12 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
         info.nope.n_sub_pro = 0; info.nope.sub_rows = [];
         if isfield(sig.nope, 'sub_min_above_edge') && isfield(edge, 'BL3') && ~basin_only
             nb0 = height(B);
-            % ... at successive floors (nope.sub_floor_steps, dev Dec 2026): a sparse Pro shoulder on a
-            % noise basin stays under the noise peak at the first floor (AR92 preserved(1) C13N02 pro, deep:
-            % 238 hand Pro at size -1.40, chl -0.34 above noise peaking at -0.79); the first floor whose
-            % search finds Pro is kept. Spread then from the core (nope.sub_core_sd: fast MCD, half the
-            % events), since the catchment still takes in noise, and sub-peaks need nope.sub_min_peak
-            fl_steps = sig.nope.sub_min_above_edge; if isfield(sig.nope, 'sub_floor_steps'), fl_steps = sig.nope.sub_floor_steps; end
-            info.nope.sub_floor = [];
             for k = 1:nb0
                 if B.pro(k), continue, end
                 near_ = isfield(sig.nope, 'noise_max_above_edge') && B.y(k) - edge.BL3 < sig.nope.noise_max_above_edge;
                 if ~(B.pile(k) || near_), continue, end
-              for fl_ = fl_steps(:)'
-                n_rows0 = height(B);
-                pos = find(ball == k & F.BL3(ip) > edge.BL3 + fl_);
-                if numel(pos) < sig.nope.pro_min_n, break, end
+                pos = find(ball == k & F.BL3(ip) > edge.BL3 + sig.nope.sub_min_above_edge);
+                if numel(pos) < sig.nope.pro_min_n, continue, end
                 [sb_, SB, sball] = density_basins(F.size(ip(pos)), F.BL3(ip(pos)), sig.nope);
                 for j = 1:height(SB)
                     m = ip(pos(sb_ == j));
@@ -1049,22 +1040,16 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
                         up = F.size(mn); up = up(up >= px);
                         if numel(up) >= 10, ssj = max(ssj, 1.4826 * median(up - px)); end
                     end
-                    if isfield(sig.nope, 'sub_core_sd') && sig.nope.sub_core_sd && numel(mn) >= 30
-                        try, Cc_ = robustcov([F.size(mn) F.BL3(mn)], 'Method', 'fmcd', 'OutlierFraction', 0.5); ssj = sqrt(Cc_(1, 1)); sbj = sqrt(Cc_(2, 2)); catch, end
-                    end
-                    pk_sub = pk_min; if isfield(sig.nope, 'sub_min_peak'), pk_sub = sig.nope.sub_min_peak; end
-                    ok_ = sbj <= sig.nope.pro_max_sd_chl && ssj <= sig.nope.pro_max_sd_size && SB.f(j) >= pk_sub && ...
+                    ok_ = sbj <= sig.nope.pro_max_sd_chl && ssj <= sig.nope.pro_max_sd_size && SB.f(j) >= pk_min && ...
                         px < syns + sig.nope.pro_max_size_rel_syn && px <= sig.pro_max_size_abs && px >= syns - sig.pro_max_size_below_syn && ...
                         py < sig.pro_max_BL3 && pc <= sync + sig.pro_max_chlSSC_above_syn && pc >= sync - chl_lim;
                     if ~ok_, continue, end
                     r = B(k, :); r.x = px; r.y = py; r.f = SB.f(j); r.n = numel(m); r.pro = true; r.pile = false;
                     r.sd_chl = sbj; r.sd_size = ssj; r.f_edge = NaN; r.pile_edge = false; r.tband = false;
-                    B = [B; r]; kn = height(B); info.nope.sub_rows(end + 1) = kn; info.nope.sub_floor(end + 1) = fl_; %#ok<AGROW>
+                    B = [B; r]; kn = height(B); info.nope.sub_rows(end + 1) = kn; %#ok<AGROW>
                     b(pos(sb_ == j)) = kn; ball(pos(sball == j)) = kn; b(pos(sball == j & sb_ ~= j)) = 0;
                     info.nope.n_sub_pro = info.nope.n_sub_pro + sum(sball == j);
                 end
-                if height(B) > n_rows0, break, end
-              end
             end
         end
         % runs where Pro is never assigned (preserved PE runs, set by the discrete wrapper):
@@ -1153,8 +1138,7 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
             for kb_ = find(B.pro)'
                 dk = basin_dist(F.size(cnd), F.BL3(cnd), B, kb_, sig.nope);
                 % a Pro sub-basin found above the trigger pile does not reach back into the pile
-                [is_sub_, w_sub_] = ismember(kb_, info.nope.sub_rows);
-                if is_sub_, dk(F.BL3(cnd) <= edge.BL3 + info.nope.sub_floor(w_sub_)) = Inf; end
+                if ismember(kb_, info.nope.sub_rows), dk(F.BL3(cnd) <= edge.BL3 + sig.nope.sub_min_above_edge) = Inf; end
                 dz = min(dz, dk);
             end
             cnd = cnd(dz <= sig.nope.below_pool_pro_sd); class(cnd) = 7; info.trace.pro_src(cnd) = 3; tp = [tp(:); cnd(:)]; info.nope.n_below_pool_pro = numel(cnd);
