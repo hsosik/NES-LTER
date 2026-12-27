@@ -92,7 +92,9 @@ s.preserved_path = fullfile(s.basepath, 'preserved');
 s.discrete_live_path = fullfile(s.basepath, 'discrete_live');
 s.exclude_discrete_live = [setdiff(s.exclude, {'discrete' 'Cast' 'cast'}, 'stable') {'dockwater' 'miliQ' 'milliQ' 'MilliQ'}];
 s.exclude_preserved = {'Rinses' 'skip' 'xxx' 'qwater' 'badlystained' ...
-    'bubble' 'software_problem' 'rinse_before' 'maybe'}; % runs flagged bad in their names (user call 23 Dec 2026)
+    'bubble' 'software_problem' 'rinse_before' 'maybe' ... % runs flagged bad in their names (user call 23 Dec 2026)
+    '_stained'}; % stained phyto runs: the stain puts GL2 on one diagonal with chl, junk swamps the cells
+    %(TN368 preserved(4) pro C59N12_stained, the only one; the bottle's unstained CHL and Pro runs are counted; user call 27 Dec 2026)
 if isfield(row, 'exclude_extra_preserved') && strlength(row.exclude_extra_preserved) > 0
     s.exclude_preserved = [s.exclude_preserved cellstr(strtrim(split(row.exclude_extra_preserved, ';')))'];
 end
