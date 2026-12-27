@@ -48,6 +48,10 @@ for i = 1:height(L)
     % polygons miss the Pro run's populations (EN712 C10N06: 78 of ~1,800 Syn inside the
     % Syn gate); not a valid hand reference (workspace_mismatch.csv, 22 Nov 2026)
     if r == "pro" && contains(fn, ["EN712_Feb2024_preserved(1)_phyto_CHL_SSC_pro_C10N06" "EN627_Feb2019_preserved(1)_phyto_CHL_SSC_pro_C17N08"]), continue, end
+    % stained sample on Pro settings, hand gates wrong (user call 27 Dec 2026): TN368 preserved(4)
+    % C59N12_stained. Stain puts GL2 on one diagonal with chl; the real Pro are the off-diagonal
+    % group hand-gated Euk, and the hand Pro polygon is stained junk
+    if contains(fn, "TN368_Jul2019_preserved(4)_phyto_CHL_SSC_pro_C59N12_stained"), continue, end
     % suspect sample, left out (9 Dec 2026): EN644 C09N18 (L8, 4.7 m), a dense cloud of
     % no-PE events between Syn and the Euks down to the chl trigger, PE not tracking chl,
     % 61% hand-unassigned (other near-surface EN644 CHL runs ~20%, same cast at 15 m 22%);
@@ -115,6 +119,10 @@ for i = 1:height(L)
         % in chl, hand-unassigned (size -1.17, BL3 -0.11, chl:size 1.09). Pro left out of both
         % labellings (user, 26 Dec 2026)
         if contains(fn, "TN368_Jul2019_preserved(7)_phyto_CHL_SSC_pro_C114N18"), m = h == 7 | a == 7; h(m) = 0; a(m) = 0; end
+        % EN644 pro C08N02: the hand Pro gate (312 events) is a diffuse patch at size -1 to 0,
+        % BL3 ~ -0.3, GL2 ~ -2.1, mixed into the noise; not Pro (cast 8 N08 and N10 have none,
+        % N13/N15/N21 abundant). Pro left out of both labellings (user, 27 Dec 2026)
+        if contains(fn, "EN644_Aug2019_preserved_phyto_CHL_SSC_pro_C08N02"), m = h == 7 | a == 7; h(m) = 0; a(m) = 0; end
         % EN668 C014N03 CHL (L9, 96 m, high-salinity offshore water; EN668 has no Pro runs):
         % the hand "Euk" cluster (size -0.93, chl 0.21, chl:size 1.17, PE:chl -1.89, GL2:GL3
         % 0.04) matches hand deep Pro in HB1907 C04N02 and EN720 C07N02 within ~0.1 in every
