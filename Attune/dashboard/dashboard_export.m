@@ -113,6 +113,11 @@ if ~force && exist(fullfile(outdir, 'samples.parquet'), 'file') && exist(fullfil
         if m.format_version == D.format_version
             old = parquetread(fullfile(outdir, 'samples.parquet'));
             oldH = parquetread(fullfile(outdir, 'sizehist.parquet'));
+            % a group added to the class scheme since the saved export (class 13, 26 Dec 2026):
+            % the saved rows lack its columns, so read every file again
+            nfg = D.groups.kind ~= "flag";
+            need = [strcat("n_", D.groups.id); strcat("bv_", D.groups.id(nfg)); strcat("pc_", D.groups.id(nfg))];
+            if ~all(ismember(need, string(old.Properties.VariableNames))), old = []; oldH = []; end
         end
     catch ME
         warning('dashboard_export:reuse', 'previous export not reused: %s', ME.message); old = [];
