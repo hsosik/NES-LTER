@@ -1294,10 +1294,28 @@ if any(class == 2)
     % the peak density, with density rising again below it by syn_PE_gap_rise into a
     % pile of at least syn_PE_gap_min_pile events. Syn whose PE runs smoothly down to
     % the trigger edge (summer) have no such gap and keep the statistical floor
-    pe_gap = -Inf;
+    pe_gap = -Inf; info.syn_PE_gap_peak = NaN;
     if numel(gs0) >= sig.syn_PE_gap_min_n
         [fk, gk] = ksdensity(gs0, 'NumPoints', 400, 'Bandwidth', sig.syn_PE_gap_bw);
         [fm, ip] = max(fk); best = Inf;
+        % the Syn peak is taken above the GL2 trigger band (syn_PE_gap_peak_above_edge, Dec
+        % 2026): before the Syn check the trigger pile can outnumber the Syn, and the highest
+        % density is then the pile itself, below which there is no gap (AR92 14Aug2025(3)
+        % Sample(18): ~1,800 pile events at the GL2 edge, Syn peak 1.4 log above; ~130 pile
+        % events, chl below the BL3 trigger and off the Syn BL2:GL2 line, stayed Syn). As in
+        % the Euk chl gap, where the window's top density is only the pile's falling slope,
+        % the highest local maximum above it is the peak
+        if isfield(sig, 'syn_PE_gap_peak_above_edge') && isfinite(sig.syn_PE_gap_peak_above_edge) && isfield(edge, 'GL2')
+            up = find(gk >= edge.GL2 + sig.syn_PE_gap_peak_above_edge);
+            if ~isempty(up)
+                [fm, ip] = max(fk(up)); ip = up(ip);
+                if ip == up(1) && ip > 1 && fk(ip - 1) > fk(ip)
+                    lm = up(2:end - 1); lm = lm(fk(lm) >= fk(lm - 1) & fk(lm) >= fk(lm + 1));
+                    if ~isempty(lm), [fm, k] = max(fk(lm)); ip = lm(k); end
+                end
+            end
+        end
+        info.syn_PE_gap_peak = gk(ip);
         for j = ip - 1:-1:2
             if fk(j) <= fk(j - 1) && fk(j) <= fk(j + 1) && fk(j) < sig.syn_PE_gap_frac * fm && ...
                     max(fk(1:j - 1)) > sig.syn_PE_gap_rise * fk(j) && sum(gs0 < gk(j)) >= sig.syn_PE_gap_min_pile && fk(j) < best
@@ -2675,6 +2693,14 @@ info.euk_low = struct('ref', NaN, 'n', 0, 'basins', table);
 if isfield(sig, 'euk_low') && sig.euk_low.on && sig.euk_chl_in_v2 && isfield(edge, 'BL3')
     [lw, info.euk_low] = euk_low_cloud(class, F, sig, edge.BL3);
     class(lw) = 0; euk_chl_low = euk_chl_low | lw;
+end
+% faint particles named Syn as a separate group: a density basin below the main Syn,
+% split from it by a valley and off the Syn PE spectrum (syn_junk_basins; Dec 2026).
+% Live and preserved (the wrapper calls this classifier). Unassigned, no flag
+info.syn_junk = struct('on', false, 'n', 0, 'main', NaN, 'basins', table);
+if isfield(sig, 'syn_junk') && sig.syn_junk.on
+    [sjm, info.syn_junk] = syn_junk_basins(class, F, sig.syn_junk, syn_BL3, syn_PEchl + syn_BL3);
+    class(sjm) = 0;
 end
 % the rest of the Pro cluster in files run without Pro settings (Nov 2026): the mixture
 % can give a Pro cluster Euk components; only their small dim part was unassigned as

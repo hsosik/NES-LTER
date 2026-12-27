@@ -362,8 +362,17 @@ if isfield(info.trigger_edges, 'BL3')
     if isfield(info, 'label_ref'), info.label_ref.euk_chl_low = info.label_ref.euk_chl_low | low; end %flag 5 (class_labels)
 end
 info.euk_low = struct('ref', NaN, 'n', 0, 'basins', table);
-if isfield(cfg.sig, 'euk_low') && cfg.sig.euk_low.on && isfield(info.trigger_edges, 'BL3')
-    [lw, info.euk_low] = euk_low_cloud(class, info.features, cfg.sig, info.trigger_edges.BL3);
+% runs where BL3 is not a trigger channel (PE runs: SSC and GL2) have no BL3 trigger edge, so
+% the low-chl Euk rule was skipped (AR28B 03Apr2018 PE C003N06: 161 Euks at BL3 -0.7, the
+% run's Euks at 2.0). With euk_low.no_trigger_floor the BL3 detection floor stands in, and
+% the at-the-trigger condition (max_above_edge) is dropped: there is no trigger pile in BL3
+elB = NaN; sigL = cfg.sig;
+if isfield(info.trigger_edges, 'BL3'), elB = info.trigger_edges.BL3;
+elseif isfield(cfg.sig, 'euk_low') && isfield(cfg.sig.euk_low, 'no_trigger_floor') && cfg.sig.euk_low.no_trigger_floor && isfield(info, 'floor') && isfield(info.floor, 'BL3')
+    elB = info.floor.BL3; sigL.euk_low.max_above_edge = Inf;
+end
+if isfield(cfg.sig, 'euk_low') && cfg.sig.euk_low.on && isfinite(elB)
+    [lw, info.euk_low] = euk_low_cloud(class, info.features, sigL, elB);
     class(lw) = 0;
     if isfield(info, 'label_ref'), info.label_ref.euk_chl_low = info.label_ref.euk_chl_low | lw; end
 end
@@ -416,7 +425,16 @@ end
 info.floor_syn = struct('on', false, 'n', 0, 'mask', false(size(class)));
 if sum(class == 2) >= cfg.sig.floor_syn.min_syn
     F = info.features; fs = cfg.sig.floor_syn; sy = class == 2;
-    m = sy & F.chlSSC < median(F.chlSSC(sy)) - fs.dchl & (F.PEchl < median(F.PEchl(sy)) | F.GL2 < median(F.GL2(sy)) - fs.dGL2);
+    rc = median(F.chlSSC(sy)); rp = median(F.PEchl(sy)); rg = median(F.GL2(sy));
+    % reference from the run's Syn reference (floor_syn.ref_syn_ref, Dec 2026): the median of
+    % all Syn sits in the junk where most "Syn" are faint particles (AR29 C10 N11 CHL: 544 of
+    % 964 Syn, GL2 2.4 below the Syn cluster)
+    if isfield(fs, 'ref_syn_ref') && fs.ref_syn_ref && isfield(info, 'syn_ref') && isstruct(info.syn_ref) && ...
+            all(isfield(info.syn_ref, {'BL3' 'size' 'PEchl'})) && isfinite(info.syn_ref.BL3) && isfinite(info.syn_ref.size)
+        rc = info.syn_ref.BL3 - info.syn_ref.size; rp = info.syn_ref.PEchl;
+        if isfield(info, 'rule_ref') && isfield(info.rule_ref, 'syn_GL2') && isfinite(info.rule_ref.syn_GL2), rg = info.rule_ref.syn_GL2; end
+    end
+    m = sy & F.chlSSC < rc - fs.dchl & (F.PEchl < rp | F.GL2 < rg - fs.dGL2);
     apply = fs.on && (~isfield(fs, 'runtypes') || ismember(runtype, fs.runtypes));
     info.floor_syn = struct('on', apply, 'n', sum(m), 'mask', m);
     if apply, class(m) = 0; end
