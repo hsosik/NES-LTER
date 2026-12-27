@@ -258,15 +258,32 @@ if isfield(sig, 'time_burst') && any(strcmp(pn, 'Time'))
     info.time_burst.edges = be; info.time_burst.counts = hc; %bin edges (Time-channel units) and counts, for the review's timing panel (review_frame)
     if mh >= TB.min_median
         bb = find(hc > TB.ratio * mh & hc > mh + TB.z * sqrt(mh));
-        bb = bb(bb > TB.edge_bins & bb <= TB.n_bins - TB.edge_bins); %edge_bins 0: the run's start counts too (AR92 14Aug2025(9) Sample(41): 6,917 junk events in the first 4%)
+        % junk bursts (time_burst.junk_ratio, 27 Dec 2026): a lower ratio when at least
+        % junk_frac of the bin's excess over the median is junk-like: no chl, or chl within
+        % junk_chl_above of the chl trigger (share of burst excess: AR70B 17Nov2022(29) S50 0.84,
+        % AR43 11Mar2020a S112 0.96, EN608 S32 0.99; EN712 S20 Euk pulses 0.01, S22 0.26).
+        % EN608 31Jan2018B Sample(32): a ~3x junk burst carried a GL2 trigger pile into Syn.
+        % Pulses of ordinary Euks (EN712 09Feb2024(1) Sample(20)/(22): 4-6x Euk, Syn flat, same
+        % chl/SSC/PE as the file's other Euks; likely colonies breaking up) keep the ratio test
+        % (user call 27 Dec 2026)
+        info.time_burst.junk_bins = []; bj = []; jd = false(size(hc));
+        if isfield(TB, 'junk_ratio')
+            hj = histcounts(tt(~(has_chl & F.BL3 > chl_min + TB.junk_chl_above)), be); mj = median(hj);
+            jd = (hj - mj) >= TB.junk_frac * (hc - mh); %bins whose excess is mostly junk-like
+            bj = find(hc > TB.junk_ratio * mh & hc > mh + TB.z * sqrt(mh) & jd);
+        end
+        eb_ = @(x) x(x > TB.edge_bins & x <= TB.n_bins - TB.edge_bins); %edge_bins 0: the run's start counts too (AR92 14Aug2025(9) Sample(41): 6,917 junk events in the first 4%)
+        bb = eb_(bb); bj = eb_(bj);
         % washout (time_burst.ext_z): grow each burst into the neighbouring bins while their rate
         % stays above median + ext_z x sqrt(median) (AR92 14Aug2025(9) Sample(41): the start-of-run
-        % burst fades over the next ~10% of the run, carrying 90% of the band left after it)
-        if isfield(TB, 'ext_z') && ~isempty(bb)
-            hi = hc > mh + TB.ext_z * sqrt(mh); kb = false(size(hc)); kb(bb) = true; grow = true;
-            while grow, nb_ = kb | [kb(2:end) false] | [false kb(1:end-1)]; nb_ = nb_ & (kb | hi); grow = any(nb_ ~= kb); kb = nb_; end
-            bb = find(kb);
+        % burst fades over the next ~10% of the run, carrying 90% of the band left after it).
+        % Junk bursts grow only into bins whose excess is also mostly junk (HRS2303 04May2023(7)
+        % Sample(38): a Euk pulse next to a junk burst stays in)
+        if isfield(TB, 'ext_z')
+            hi = hc > mh + TB.ext_z * sqrt(mh);
+            bb = tb_grow(bb, hi); bj = tb_grow(bj, hi & jd);
         end
+        info.time_burst.junk_bins = setdiff(bj, bb); bb = union(bb, bj);
         time_burst = ismember(bi, bb); info.time_burst.n = sum(time_burst); info.time_burst.bins = bb; info.time_burst.frac_time = numel(bb) / TB.n_bins;
     end
     has_chl(time_burst) = false; has_pe(time_burst) = false;
@@ -334,6 +351,37 @@ if isfield(sig, 'slow_flow') && sig.slow_flow.on && isfield(info.time_burst, 'ed
         has_chl(slow_) = false; has_pe(slow_) = false;
     end
 end
+% no-event gap (sig.time_gap, 27 Dec 2026): a stretch inside the run where events nearly stop
+% and then resume, so no sample passed but the run time still counts (preserved TN368
+% 17July2019 PE C128N08/N12/N16: 8-22% of the counted window empty, then a burst as events
+% resume; EN668 C002N17 two_runs: two runs in one file, 37% between). On the time-burst grid,
+% bins with fewer than max_frac x the median and median - z x sqrt(median) events, between
+% the first and the last ordinary bin (empty bins at the start are late_start's, those after
+% the last event at the end of a preserved counted window are not a stoppage), in runs of
+% at least min_run, are gap bins: their events (few) are left out like burst events and
+% their time out of the volume (time_burst.frac_time). Their share of run time also counts
+% as flow fault (slow_flow.frac_time, bins_gap): above slow_flow.exclude_file_above a live
+% file is excluded by default. Scan, 27 Dec 2026: 4 of 3,885 preserved CHL/PE/Pro runs, none
+% of 16,221 underway files (every 10th) had such a stretch mid-run
+info.time_gap = struct('bins', [], 'frac_time', 0);
+if isfield(sig, 'time_gap') && sig.time_gap.on && isfield(info.time_burst, 'counts') && isfinite(info.time_burst.median) && info.time_burst.median >= sig.time_burst.min_median
+    TG = sig.time_gap; hc_ = info.time_burst.counts; mh_ = info.time_burst.median; nb_ = numel(hc_);
+    lo_ = hc_ < TG.max_frac * mh_ & hc_ < mh_ - TG.z * sqrt(mh_);
+    ok_ = find(~lo_); in_ = false(size(lo_)); if numel(ok_) >= 2, in_(ok_(1):ok_(end)) = true; end
+    lo_ = lo_ & in_; x_ = diff([0 lo_ 0]); r0_ = find(x_ == 1); r1_ = find(x_ == -1) - 1; g_ = false(size(lo_));
+    for r = find(r1_ - r0_ + 1 >= TG.min_run), g_(r0_(r):r1_(r)) = true; end
+    gb_ = find(g_);
+    if ~isempty(gb_)
+        [~, ~, bg_] = histcounts(fcsdat(:, find(strcmp(pn, 'Time'), 1)), info.time_burst.edges);
+        tg_ = ismember(bg_, gb_) & bg_ > 0;
+        time_burst = time_burst | tg_; has_chl(tg_) = false; has_pe(tg_) = false;
+        info.time_burst.bins = union(info.time_burst.bins(:)', gb_(:)');
+        info.time_burst.n = sum(time_burst); info.time_burst.frac_time = numel(info.time_burst.bins) / nb_;
+        info.time_gap = struct('bins', gb_, 'frac_time', numel(gb_) / nb_);
+        info.slow_flow.bins_gap = gb_; info.slow_flow.bins = union(info.slow_flow.bins(:)', gb_(:)');
+        info.slow_flow.frac_time = numel(info.slow_flow.bins) / nb_;
+    end
+end
 info.trace.time_burst = time_burst;
 % late start (sig.late_start, Dec 2026): the run begins with particle-free fluid and the
 % sample arrives later, mixing in (AR28B 03Apr2018A, all 200 runs: no cells for 36-56 s of
@@ -386,7 +434,16 @@ info.start_transient = struct('flag', 0, 'frac_time', 0, 'n', 0, 't_end', 0, 'ra
 start_tr = false(n, 1);
 if isfield(sig, 'start_transient') && any(strcmp(pn, 'Time')) && ~(isfield(sig.time_burst, 'gate_frac') && sig.time_burst.gate_frac < 1)
     tt = fcsdat(:, find(strcmp(pn, 'Time'), 1));
-    [mst, sti] = st_detect(tt, [F.BL3 F.GL2], ~time_burst, sig.start_transient);
+    % burst bins that run unbroken from the run start stay in view of st_detect: they are the
+    % transient's own excess (at time_burst.ratio 2.5, EN712 09Feb2024(1) Sample(17) and
+    % 10Feb2024(2) Sample(42) bins 1-4 became bursts and hid the transient, which then cut at
+    % bin 4 instead of 12, Dec 2026)
+    stv_ = ~time_burst;
+    if isfield(info.time_burst, 'edges') && ~isempty(info.time_burst.bins)
+        bb0_ = sort(info.time_burst.bins(:)'); k0_ = find(bb0_ ~= 1:numel(bb0_), 1) - 1; if isempty(k0_), k0_ = numel(bb0_); end
+        if k0_ > 0, stv_ = stv_ | (tt < info.time_burst.edges(k0_ + 1)); end
+    end
+    [mst, sti] = st_detect(tt, [F.BL3 F.GL2], stv_, sig.start_transient);
     info.start_transient.ratio = sti.ratio;
     if sti.capped, info.start_transient.flag = 2; end
     if sti.n > 0 && isfield(info.time_burst, 'edges') && numel(info.time_burst.edges) > 1
@@ -964,12 +1021,21 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
         info.nope.n_sub_pro = 0; info.nope.sub_rows = [];
         if isfield(sig.nope, 'sub_min_above_edge') && isfield(edge, 'BL3') && ~basin_only
             nb0 = height(B);
+            % ... at successive floors (nope.sub_floor_steps, dev Dec 2026): a sparse Pro shoulder on a
+            % noise basin stays under the noise peak at the first floor (AR92 preserved(1) C13N02 pro, deep:
+            % 238 hand Pro at size -1.40, chl -0.34 above noise peaking at -0.79); the first floor whose
+            % search finds Pro is kept. Spread then from the core (nope.sub_core_sd: fast MCD, half the
+            % events), since the catchment still takes in noise, and sub-peaks need nope.sub_min_peak
+            fl_steps = sig.nope.sub_min_above_edge; if isfield(sig.nope, 'sub_floor_steps'), fl_steps = sig.nope.sub_floor_steps; end
+            info.nope.sub_floor = [];
             for k = 1:nb0
                 if B.pro(k), continue, end
                 near_ = isfield(sig.nope, 'noise_max_above_edge') && B.y(k) - edge.BL3 < sig.nope.noise_max_above_edge;
                 if ~(B.pile(k) || near_), continue, end
-                pos = find(ball == k & F.BL3(ip) > edge.BL3 + sig.nope.sub_min_above_edge);
-                if numel(pos) < sig.nope.pro_min_n, continue, end
+              for fl_ = fl_steps(:)'
+                n_rows0 = height(B);
+                pos = find(ball == k & F.BL3(ip) > edge.BL3 + fl_);
+                if numel(pos) < sig.nope.pro_min_n, break, end
                 [sb_, SB, sball] = density_basins(F.size(ip(pos)), F.BL3(ip(pos)), sig.nope);
                 for j = 1:height(SB)
                     m = ip(pos(sb_ == j));
@@ -983,16 +1049,22 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
                         up = F.size(mn); up = up(up >= px);
                         if numel(up) >= 10, ssj = max(ssj, 1.4826 * median(up - px)); end
                     end
-                    ok_ = sbj <= sig.nope.pro_max_sd_chl && ssj <= sig.nope.pro_max_sd_size && SB.f(j) >= pk_min && ...
+                    if isfield(sig.nope, 'sub_core_sd') && sig.nope.sub_core_sd && numel(mn) >= 30
+                        try, Cc_ = robustcov([F.size(mn) F.BL3(mn)], 'Method', 'fmcd', 'OutlierFraction', 0.5); ssj = sqrt(Cc_(1, 1)); sbj = sqrt(Cc_(2, 2)); catch, end
+                    end
+                    pk_sub = pk_min; if isfield(sig.nope, 'sub_min_peak'), pk_sub = sig.nope.sub_min_peak; end
+                    ok_ = sbj <= sig.nope.pro_max_sd_chl && ssj <= sig.nope.pro_max_sd_size && SB.f(j) >= pk_sub && ...
                         px < syns + sig.nope.pro_max_size_rel_syn && px <= sig.pro_max_size_abs && px >= syns - sig.pro_max_size_below_syn && ...
                         py < sig.pro_max_BL3 && pc <= sync + sig.pro_max_chlSSC_above_syn && pc >= sync - chl_lim;
                     if ~ok_, continue, end
                     r = B(k, :); r.x = px; r.y = py; r.f = SB.f(j); r.n = numel(m); r.pro = true; r.pile = false;
                     r.sd_chl = sbj; r.sd_size = ssj; r.f_edge = NaN; r.pile_edge = false; r.tband = false;
-                    B = [B; r]; kn = height(B); info.nope.sub_rows(end + 1) = kn; %#ok<AGROW>
+                    B = [B; r]; kn = height(B); info.nope.sub_rows(end + 1) = kn; info.nope.sub_floor(end + 1) = fl_; %#ok<AGROW>
                     b(pos(sb_ == j)) = kn; ball(pos(sball == j)) = kn; b(pos(sball == j & sb_ ~= j)) = 0;
                     info.nope.n_sub_pro = info.nope.n_sub_pro + sum(sball == j);
                 end
+                if height(B) > n_rows0, break, end
+              end
             end
         end
         % runs where Pro is never assigned (preserved PE runs, set by the discrete wrapper):
@@ -1081,7 +1153,8 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
             for kb_ = find(B.pro)'
                 dk = basin_dist(F.size(cnd), F.BL3(cnd), B, kb_, sig.nope);
                 % a Pro sub-basin found above the trigger pile does not reach back into the pile
-                if ismember(kb_, info.nope.sub_rows), dk(F.BL3(cnd) <= edge.BL3 + sig.nope.sub_min_above_edge) = Inf; end
+                [is_sub_, w_sub_] = ismember(kb_, info.nope.sub_rows);
+                if is_sub_, dk(F.BL3(cnd) <= edge.BL3 + info.nope.sub_floor(w_sub_)) = Inf; end
                 dz = min(dz, dk);
             end
             cnd = cnd(dz <= sig.nope.below_pool_pro_sd); class(cnd) = 7; info.trace.pro_src(cnd) = 3; tp = [tp(:); cnd(:)]; info.nope.n_below_pool_pro = numel(cnd);
@@ -1231,6 +1304,38 @@ info.n_syn_ref_pe = sum(synr & info.syn_ref_fallback == 3);
 info.syn_ref_n_above = sum(syn & ~synr);
 syn_PEchl = median(F.PEchl(synr)); syn_size = median(F.size(synr));
 syn_GL2GL3 = median(F.GL2GL3(synr)); syn_BL3 = median(F.BL3(synr));
+% group spectrum guard (sig.syn_ref_group_spec, 27 Dec 2026): when the reference Syn as a
+% group are off the Syn PE spectrum (median GL2:GL3 below syn_min_GL2GL3 over those with GL3
+% at least 10x above its floor, too dim for the per-event test), a junk cloud was named Syn
+% (AR28B 03Apr2018 PE C003N07: 2,218 junk at GL2:GL3 0.06, reference -0.08, 7 real Syn
+% kept); the reference is then taken from the Syn-named events with a measured Syn-type
+% spectrum (GL3 100x above floor, GL2:GL3 above syn_min_GL2GL3), when there are
+% syn_ref_spec_min_n (fallback 4); with fewer (that run: 1 of 1,023), the real Syn were
+% named something else, so small PE events with a Syn-type spectrum and Syn-like PE:chl are
+% named Syn and set the reference, as fallback 3 (fallback 5); with none of those either,
+% the defaults (fallback 6). The junk keeps its Syn label here; syn_junk_basins takes it out
+info.syn_ref_group_GL2GL3 = NaN; info.syn_ref_group_nspec = NaN; info.syn_ref_group_n = sum(synr);
+if isfield(sig, 'syn_ref_group_spec') && sig.syn_ref_group_spec && any(synr)
+    g10_ = synr & F.GL3 > finfo.floor.GL3 + sig.comp_ratio_min_above_floor;
+    sp_ = synr & F.GL3 > finfo.floor.GL3 + sig.ratio_min_above_floor & F.GL2GL3 > sig.syn_min_GL2GL3;
+    if sum(g10_) >= sig.syn_ref_spec_min_n, info.syn_ref_group_GL2GL3 = median(F.GL2GL3(g10_)); end
+    info.syn_ref_group_nspec = sum(sp_);
+    if info.syn_ref_group_GL2GL3 < sig.syn_min_GL2GL3
+        if sum(sp_) >= sig.syn_ref_spec_min_n
+            synr = sp_; info.syn_ref_fallback = 4;
+        else
+            sp3_ = has_pe & F.size <= sig.syn_ref_max_size & F.GL3 > finfo.floor.GL3 + sig.ratio_min_above_floor & ...
+                F.GL2GL3 > sig.syn_min_GL2GL3 & abs(F.PEchl - sig.syn_PEchl_default) < sig.syn_PEchl_tol;
+            if isfield(sig, 'syn_ref_pe_min_n') && sum(sp3_) >= sig.syn_ref_pe_min_n
+                class(sp3_) = 2; syn = class == 2; synr = sp3_; info.syn_ref_fallback = 5;
+            else
+                synr = false(size(syn)); info.syn_ref_fallback = 6;
+            end
+        end
+        syn_PEchl = median(F.PEchl(synr)); syn_size = median(F.size(synr));
+        syn_GL2GL3 = median(F.GL2GL3(synr)); syn_BL3 = median(F.BL3(synr));
+    end
+end
 if ~any(synr)
     % no Syn: every Syn reference from the defaults (syn_BL3 and syn_GL2GL3 stayed NaN before
     % classifier review step 3, which made the crypto PE scale NaN and every crypto bright)
@@ -2711,7 +2816,7 @@ end
 % Live and preserved (the wrapper calls this classifier). Unassigned, no flag
 info.syn_junk = struct('on', false, 'n', 0, 'main', NaN, 'basins', table);
 if isfield(sig, 'syn_junk') && sig.syn_junk.on
-    [sjm, info.syn_junk] = syn_junk_basins(class, F, sig.syn_junk, syn_BL3, syn_PEchl + syn_BL3);
+    [sjm, info.syn_junk] = syn_junk_basins(class, F, sig.syn_junk, syn_BL3, syn_PEchl + syn_BL3, finfo.floor.GL3 + sig.comp_ratio_min_above_floor);
     class(sjm) = 0;
 end
 % the rest of the Pro cluster in files run without Pro settings (Nov 2026): the mixture
@@ -3674,4 +3779,11 @@ if D.ratio > P.max_ratio, D.why = "shallow"; return, end
 if D.share < P.min_share, D.why = "small mode"; return, end
 if sum(p > g(iv)) < P.min_n, D.why = "few above"; return, end
 lab = inb & F.GL2 > g(iv); D.fired = true; D.why = "fired";
+end
+
+function bb = tb_grow(bb, ok)
+% grow time-burst bins bb into neighbouring bins while ok (time_burst washout)
+kb = false(size(ok)); kb(bb) = true; grow = ~isempty(bb);
+while grow, nb_ = kb | [kb(2:end) false] | [false kb(1:end-1)]; nb_ = nb_ & (kb | ok); grow = any(nb_ ~= kb); kb = nb_; end
+bb = find(kb);
 end
