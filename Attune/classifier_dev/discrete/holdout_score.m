@@ -123,6 +123,11 @@ for i = 1:height(L)
         % BL3 ~ -0.3, GL2 ~ -2.1, mixed into the noise; not Pro (cast 8 N08 and N10 have none,
         % N13/N15/N21 abundant). Pro left out of both labellings (user, 27 Dec 2026)
         if contains(fn, "EN644_Aug2019_preserved_phyto_CHL_SSC_pro_C08N02"), m = h == 7 | a == 7; h(m) = 0; a(m) = 0; end
+        % TN368 pro C16N14 and C13N13: no hand Pro gate; the hand Euk gate takes a compact no-PE
+        % group below Syn (C16N14 size -1.3 to -1.0, chl -0.5 to 0, ~580; C13N13 size ~-1.5,
+        % chl ~-0.5, GL2 ~-2, ~880) that is Pro. Pro and Euk left out of both labellings
+        % (user, 11 and 27 Dec 2026)
+        if contains(fn, ["TN368_Jul2019_preserved(3)_phyto_CHL_SSC_pro_C16N14" "TN368_Jul2019_preserved(2)_phyto_CHL_SSC_pro_C13N13"]), m = h == 7 | h == 1 | a == 7 | a == 1; h(m) = 0; a(m) = 0; end
         % EN668 C014N03 CHL (L9, 96 m, high-salinity offshore water; EN668 has no Pro runs):
         % the hand "Euk" cluster (size -0.93, chl 0.21, chl:size 1.17, PE:chl -1.89, GL2:GL3
         % 0.04) matches hand deep Pro in HB1907 C04N02 and EN720 C07N02 within ~0.1 in every
