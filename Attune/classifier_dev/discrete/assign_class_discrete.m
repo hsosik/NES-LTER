@@ -173,7 +173,17 @@ end
 basin_pro = isfield(info, 'nope') && isfield(info.nope, 'pro_basins') && ~isempty(info.nope.pro_basins) && ...
     isfield(cfg.sig, 'lp_skip_if_basin') && cfg.sig.lp_skip_if_basin;
 if assign_pro && ~info.pro_swap.applied && ~basin_pro %(the swap has already found the file's Pro cluster)
-    [class, info.large_pro] = large_pro(class, info, cfg, pro_run);
+    if isfield(cfg.sig, 'lp_pool_abs_pe') && cfg.sig.lp_pool_abs_pe
+        % the wider no-PE pool (lp_pool_abs_pe) only where the step already finds Pro without it:
+        % in a run with no Pro the extra pool events are trigger-floor noise, and the group fit
+        % then calls them a Pro group (EN644 C08N10 pro: 104 noise events at chl -1.09 joined the
+        % pool; the fit accepted them plus 21 Euks as 127 Pro; cast neighbour N08 has no Pro)
+        c0 = cfg; c0.sig.lp_pool_abs_pe = false;
+        [class0, lp0] = large_pro(class, info, c0, pro_run);
+        if lp0.accepted, [class, info.large_pro] = large_pro(class, info, cfg, pro_run); else, class = class0; info.large_pro = lp0; end
+    else
+        [class, info.large_pro] = large_pro(class, info, cfg, pro_run);
+    end
 end
 % v2 components named Euk that are large Pro by their mean: v2 can find a deep sample's
 % large Pro as one clean component and name it Euk because it is larger than its Pro size
@@ -595,7 +605,13 @@ use_lda = pro_run || (isfield(info, 'comp') && istable(info.comp) && any(strcmp(
 % those are exactly the large-Pro candidates, so they rejoin the Euk pool here
 euk = class == 1;
 if isfield(info, 'trace') && isfield(info.trace, 'after_syncheck')
-    euk = euk | (class == 0 & info.trace.after_syncheck == 1 & F.PEchl < g.pe_min_PEchl); %(any later v2 step that unassigned a no-PE Euk: AR92 C20N07 CHL, 399 of 995 hand Pro)
+    nope_ = F.PEchl < g.pe_min_PEchl;
+    % no PE by v2's own test (lp_pool_abs_pe, Dec 2026): GL2 at or below pe_min, rather than a
+    % PE:chl cut. Pro have no PE: GL2 sits on its floor (~ -2), so PE:chl rises as chl dims and
+    % the fixed cut sliced off the dim side of the Pro cloud (AR92 preserved(2) C20N12 pro: 229
+    % of 336 missed hand Pro had PE:chl above -1.21; 54 carry PE by has_pe)
+    if isfield(g, 'lp_pool_abs_pe') && g.lp_pool_abs_pe && isfield(info.trace, 'has_pe'), nope_ = ~info.trace.has_pe; end
+    euk = euk | (class == 0 & info.trace.after_syncheck == 1 & nope_); %(any later v2 step that unassigned a no-PE Euk: AR92 C20N07 CHL, 399 of 995 hand Pro)
     % (no PE, as the other addition below: classifier review step 3. In EN706 C20N16 CHL pro 6
     % Syn-PE events entering here moved the fit from 1,070 to 490 Pro; across the held-out
     % Pro and CHL runs the test changed 15 of 204, net 137 events toward the hand gates)

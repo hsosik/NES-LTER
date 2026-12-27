@@ -293,6 +293,7 @@ cfg.sig.nope.noise_max_GL2GL3 = 0.1;  %noise basins: non-Pro basins with median 
 cfg.sig.nope.noise_max_above_edge = 0.4; %... peaking less than this above the chl trigger are unassigned
 cfg.sig.prolike_off_pe = true;        %no Pro-like Euk cut in PE runs
 cfg.sig.lp_skip_if_basin = true;      %no large-Pro fit when a Pro basin is found
+cfg.sig.lp_pool_abs_pe = true;        %large-Pro pool: no PE by v2's GL2 test, not the PE:chl cut; only where the step finds Pro without it (AR92 C20N12; EN644 C08N10 noise)
 cfg.sig.catchall_syn_min_above_band = 0.2; %catch-all Syn at least this above the no-chl band ...
 cfg.sig.catchall_syn_band_pe_only = true;  %... in PE runs only (the wrapper drops it elsewhere; EN720 C16N19(1) dim Syn)
 cfg.sig.catchall_skip_det_comp = true;     %detritus-component events out of the catch-all, CHL runs only (the wrapper turns it off elsewhere; EN655 C10N13)
