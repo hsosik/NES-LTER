@@ -145,6 +145,7 @@ cfg.sig.syn_PE_gap_rise = 2;         %... and density rising again below it by a
 cfg.sig.syn_PE_gap_min_pile = 10;    %... with at least this many events below the gap
 cfg.sig.syn_PE_gap_min_n = 200;      %... only when there are at least this many Syn
 cfg.sig.syn_PE_gap_peak_above_edge = 0.2; %... Syn peak taken at least this far above the GL2 trigger edge (Inf = old: highest density anywhere; AR92 14Aug2025(3) S18 trigger pile outnumbered Syn before the Syn check)
+cfg.sig.syn_PE_gap_peak_ref = 0.3; %... and from the reference Syn's PE peak (highest local max within this of its median GL2) when the density peak lies more than this below it (AR29 C68N8 trigger pile; Inf = off; 28 Dec 2026)
 cfg.sig.syn_PEchl_sd = 5;          %... and Syn may have up to this many robust SDs more PE per chl than the file's Syn (dim-chl Syn); detritus cut for Syn uses pro_chlSSC_sd SDs
 cfg.sig.syn_GL2GL3_tol = 0.25;     %... within this of the file's Syn PE spectra (bright Syn spread ~0.04; 0.15 until classifier review step 3, which left ~7,100 reference Syn just outside it in the held-out runs) ...
 cfg.sig.ratio_min_above_floor = 2; %... checked only where GL3 is 100x above its floor (dim summer Syn at 10-30x are too noisy)
@@ -311,6 +312,7 @@ cfg.sig.syn_ref_min_n = 20;         %... when there are at least this many (else
 cfg.sig.syn_ref_min_n_small = 5;    %... but where all Syn-named events have a median size above syn_ref_max_size (a large PE component named Syn), from the small ones when at least this many, else the syn_*_default values (AR29 16Apr2018A Sample(9): reference size +1.2 took the Euks, Dec 2026)
 cfg.sig.syn_ref_pe_min_n = 10;      %... and where that leaves the defaults (no small Syn-named events), small PE events with a Syn-type spectrum (GL2:GL3 above syn_min_GL2GL3, GL3 clear of its floor) and Syn-like PE:chl are named Syn and set the reference when at least this many (AR29 28Apr2018B Sample(38): real Syn in a crypto component, Dec 2026)
 cfg.sig.syn_rel_from_ref = true;   %Syn-relative detritus cut (det_rel, pro_chlSSC_sd) from the Syn reference events, not all mixture Syn: rare-Syn files whose Syn label holds mostly particles (EN644 (1) C17N04, Dec 2026)
+cfg.sig.syn_ref_pe_above_edge = true; %... those small PE events named Syn only above the chl trigger edge (AR29 C56N6 CHL: PE-only junk below the edge named Syn; 28 Dec 2026)
 cfg.sig.syn_ref_above_edge = true;  %... from those clearly above the chl trigger edge (edge_pro_band) when there are that many (PE+chl trigger files)
 cfg.sig.catchall_crypto_spectrum = true; %catch-all cryptos (3, 4) need a crypto-type spectrum, as the main crypto rule (Syn clumps took crypto neighbours in AR77 11Oct2023(12) Sample(43))
 cfg.sig.syn_clump_max_PE_above_syn = 1.5; %Syn clump (11) PE (GL2, BL2-estimated where GL2 saturates) at most this above the file's Syn median GL2 (log10, ~30 Syn; MV418N01 clumps up to 1.29). EN644 23Aug2019f Sample(22): 16 events at 1.78 (~60 Syn) with crypto neighbours were class 11 (Dec 2026)

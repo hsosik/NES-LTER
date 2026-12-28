@@ -1295,8 +1295,16 @@ end
 % in a crypto component, a large PE component named Syn). Small PE events with a
 % Syn-type spectrum (GL3 clear of its floor, GL2:GL3 above syn_min_GL2GL3) and Syn-like
 % PE:chl are then named Syn and set the reference when there are syn_ref_pe_min_n
+% In PE+chl trigger files only events clearly above the chl trigger edge (edge_pro_band, as
+% for the reference above) are named (sig.syn_ref_pe_above_edge, 28 Dec 2026): PE-only junk
+% below and just above the chl edge passes the per-event test (AR29 transect 05 C56N6 CHL:
+% 26,990 named, ~170 real Syn; 2,500 junk within 0.1 of the edge). Not in chl-trigger files
+pe_ab_ = true(size(syn));
+if isfield(sig, 'syn_ref_pe_above_edge') && sig.syn_ref_pe_above_edge && isfield(edge, 'BL3') && isfield(edge, 'GL2')
+    pe_ab_ = F.BL3 > edge.BL3 + sig.edge_pro_band;
+end
 if info.syn_ref_fallback == 2 && isfield(sig, 'syn_ref_pe_min_n')
-    sp = has_pe & F.size <= sig.syn_ref_max_size & F.GL3 > finfo.floor.GL3 + sig.ratio_min_above_floor & ...
+    sp = pe_ab_ & has_pe & F.size <= sig.syn_ref_max_size & F.GL3 > finfo.floor.GL3 + sig.ratio_min_above_floor & ...
         F.GL2GL3 > sig.syn_min_GL2GL3 & abs(F.PEchl - sig.syn_PEchl_default) < sig.syn_PEchl_tol;
     if sum(sp) >= sig.syn_ref_pe_min_n
         class(sp) = 2; syn = class == 2; synr = sp; info.syn_ref_fallback = 3;
@@ -1326,7 +1334,7 @@ if isfield(sig, 'syn_ref_group_spec') && sig.syn_ref_group_spec && any(synr)
         if sum(sp_) >= sig.syn_ref_spec_min_n
             synr = sp_; info.syn_ref_fallback = 4;
         else
-            sp3_ = has_pe & F.size <= sig.syn_ref_max_size & F.GL3 > finfo.floor.GL3 + sig.ratio_min_above_floor & ...
+            sp3_ = pe_ab_ & has_pe & F.size <= sig.syn_ref_max_size & F.GL3 > finfo.floor.GL3 + sig.ratio_min_above_floor & ...
                 F.GL2GL3 > sig.syn_min_GL2GL3 & abs(F.PEchl - sig.syn_PEchl_default) < sig.syn_PEchl_tol;
             if isfield(sig, 'syn_ref_pe_min_n') && sum(sp3_) >= sig.syn_ref_pe_min_n
                 class(sp3_) = 2; syn = class == 2; synr = sp3_; info.syn_ref_fallback = 5;
@@ -1432,6 +1440,18 @@ if any(class == 2)
                     lm = up(2:end - 1); lm = lm(fk(lm) >= fk(lm - 1) & fk(lm) >= fk(lm + 1));
                     if ~isempty(lm), [fm, k] = max(fk(lm)); ip = lm(k); end
                 end
+            end
+        end
+        % ... and from the reference Syn's own PE peak where the density peak lies well below
+        % it (sig.syn_PE_gap_peak_ref, 28 Dec 2026): a GL2 trigger pile reaching more than
+        % syn_PE_gap_peak_above_edge above the edge stayed the peak, with no gap below the real
+        % Syn (AR29 transect 05 C68N8 CHL: ~9,000 pile events at GL2 -1.75, reference Syn
+        % +0.6). The highest local maximum within syn_PE_gap_peak_ref of the reference median
+        if isfield(sig, 'syn_PE_gap_peak_ref') && isfinite(sig.syn_PE_gap_peak_ref) && any(synr)
+            gr_ = median(F.GL2(synr));
+            if gk(ip) < gr_ - sig.syn_PE_gap_peak_ref
+                lm = 2:numel(gk) - 1; lm = lm(fk(lm) >= fk(lm - 1) & fk(lm) >= fk(lm + 1) & abs(gk(lm) - gr_) <= sig.syn_PE_gap_peak_ref);
+                if ~isempty(lm), [fm, k] = max(fk(lm)); ip = lm(k); end
             end
         end
         info.syn_PE_gap_peak = gk(ip);
