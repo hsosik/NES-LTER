@@ -52,6 +52,15 @@ nv = size(R.views, 1); W = R.px; g = R.gap;
 % Syn type views: listed in R.type_views (older configs: the last view only)
 if isfield(R, 'type_views'), tv = ismember(R.type_views(:)', {'diag' 'vbox'}); else, tv = (1:nv) == nv; end
 if isfield(R, 'type_views'), tview = strcmp(R.type_views(:)', 'time'); else, tview = false(1, nv); end % timing panel
+% class 12 panel (R.type_views 'c12'): no-PE events of classes 0, 1 and 12 only, class 0 only
+% with BL3 (merged chl) at least R.c12_chl_above_floor above its floor (the class 12 candidate
+% test; chl-free particles left out). No has_pe trace (older info): all classes 0, 1 and 12
+if isfield(R, 'type_views'), c12v = strcmp(R.type_views(:)', 'c12'); else, c12v = false(1, nv); end
+if any(c12v)
+    nope = true(size(cls)); if isfield(info, 'trace') && isfield(info.trace, 'has_pe') && numel(info.trace.has_pe) == numel(cls), nope = ~info.trace.has_pe(:); end
+    fl12 = -Inf; if isfield(info, 'floor') && isfield(info.floor, 'BL3') && isfield(R, 'c12_chl_above_floor'), fl12 = info.floor.BL3 + R.c12_chl_above_floor; end
+    c12m = nope & (ismember(cls, [1 12]) | (cls == 0 & F.BL3 > fl12));
+end
 if isempty(old) || ~R.compare_rows, rows = {'v2'}; else, rows = {'old' 'v2' 'diff'}; end
 nrow = numel(rows);
 img = ones(nrow * W + (nrow - 1) * g, nv * W + (nv - 1) * g, 3);
@@ -68,6 +77,7 @@ for r = 1:nrow
         end
         if isfield(R, 'view_lim') && ~isempty(R.view_lim{v}), lx = R.view_lim{v}(1, :); ly = R.view_lim{v}(2, :); end
         [ix, ok] = binxy(F.(R.views{v, 1}), F.(R.views{v, 2}), lx, ly, W); ok = ok & keep(:);
+        if c12v(v), ok = ok & c12m; end
         P = ones(W, W, 3);
         switch rows{r}
             case {'old' 'v2'}

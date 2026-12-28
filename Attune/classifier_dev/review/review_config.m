@@ -44,6 +44,16 @@ R.view_lim{end} = [-1.0 1.1; -1.3 1.5];      % BL2-GL2 vs PE:chl: Syn region (pr
 R.views(end + 1, :) = {'runtime' 'rate' 'run time (% of acquisition)' 'events per time bin / median bin (log10)'};
 R.type_views{end + 1} = 'time'; R.view_lim{end + 1} = [];
 R.lim.runtime = [0 100]; R.lim.rate = [-2.5 2];
+% class 12 panel (Dec 2026), second panel: size against FSC for no-PE events of classes 0, 1 and
+% 12 with chl above the Euk floor (review_frame). Class 12 (high-SSC nano-Euk) has the FSC and chl
+% of ~4-6 um Euks but 10-30x their side scatter, so it sits above the Euk FSC-size diagonal at the
+% same FSC. The viewer marks the classifier's candidate FSC window (classifier_config sig.class12.fsc)
+R.views = [R.views(1, :); {'FSC' 'size' 'FSC (FSC-H, log10 rel. 1 um bead)' 'size (SSC + GL1 merged)'}; R.views(2:end, :)];
+R.type_views = [R.type_views(1); {'c12'}; R.type_views(2:end)];
+R.view_lim = [R.view_lim(1); {[0.4 2.0; 0 2.2]}; R.view_lim(2:end)];
+R.lim.FSC = [0.4 2.0];
+cc = classifier_config(); R.c12_fsc = cc.sig.class12.fsc;
+R.c12_chl_above_floor = cc.sig.class12.chl_above_floor; % no-PE class 0 events shown: BL3 this far above its floor (the class 12 candidate test)
 R.burst_col = [.85 0 .65]; % burst bins
 R.slow_col = [.85 .45 0]; % slow-flow bins (assign_class_v2 sig.slow_flow: particles crossing far slower than usual; handled as burst bins)
 R.px = 240;       % panel width and height in pixels

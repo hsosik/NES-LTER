@@ -97,6 +97,7 @@ wins.
 - **Frame.** These are the cytograms for the current file, with fixed axes in
   bead-relative log10 units, so frames are comparable across files and cruises.
   - Size vs chl, and chl vs PE. The first panel is merged chl (BL3, from GL4 where BL3 saturates) against merged size (SSC, from GL1 for large particles); a grey dotted line marks the BL3 ceiling, and the side panel gives the events with chl from GL4. Saturated PE cells (high-PE cryptos, Euks with Syn) get their own GL4 chl after classification (cryptos from GL4 and BL2); a few in files with too few of them to fit stay at the ceiling.
+  - Class 12 panel (second): merged size against FSC (FSC-H, log10 relative to the 1 µm bead), for no-PE events only: Euks, high-SSC nano-Euks (class 12) and unassigned events with chl at least 0.5 log above the BL3 floor (chl-free particles are left out). Class 12 has the FSC and chl of ~4–6 µm Euks but 10–30x their side scatter, so it sits as a group above the Euk FSC–size diagonal at the same FSC. The shaded band is the classifier's class 12 candidate FSC window (0.8–1.75). Pages built before 28 Dec 2026 do not have it.
   - Chl:size vs GL2:GL3, which shows the Pro colour.
   - Chl pulse shape, which shows the Pro wide-pulse cut and trigger-floor debris.
   - The Syn type view, PE (GL2) vs PE (BL2), with Syn coloured by type A/B/C/D (in order of BL2 − GL2; A = lowest PUB:PEB). It shows brightness, which explains untyped events; the type edges are the dashed diagonals.

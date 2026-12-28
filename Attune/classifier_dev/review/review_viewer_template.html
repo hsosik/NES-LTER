@@ -454,6 +454,10 @@ function drawFrame() {
         if (f.late_gate > 0.5) L += `<rect x="${sx(lx[0])}" y="${y0}" width="${Math.max(0, sx(Math.min(f.late_gate, lx[1])) - sx(lx[0]))}" height="${P}" fill="#d29922" fill-opacity=".12"/><line x1="${sx(f.late_gate)}" x2="${sx(f.late_gate)}" y1="${y0}" y2="${y0 + P}" stroke="#d29922" stroke-width="1.4"><title>late start: events before ${fmt(f.late_gate)}% of the run are unassigned and that time is out of the volume</title></line>`;
         if (f.start_flag === 1 && f.start_gate > 0.5) L += `<line x1="${sx(f.start_gate)}" x2="${sx(f.start_gate)}" y1="${y0}" y2="${y0 + P}" stroke="${rgb(R.burst_col || [.85, 0, .65])}" stroke-width="1.4" stroke-dasharray="5 2"><title>start transient: the run up to ${fmt(f.start_gate)}% is cut as time-burst bins (junk at the start; unassigned, time out of the volume)</title></line>`;
       }
+      if (v.type === 'c12' && R.c12_fsc) { // class 12 panel: the classifier's candidate FSC window, shaded
+        const a = Math.max(R.c12_fsc[0], lx[0]), b = Math.min(R.c12_fsc[1], lx[1]);
+        if (b > a) L += `<rect x="${sx(a)}" y="${y0}" width="${sx(b) - sx(a)}" height="${P}" fill="${rgb(colOf(12))}" fill-opacity=".08"><title>class 12 candidate FSC window: ${R.c12_fsc[0]} to ${R.c12_fsc[1]} (log10 rel. 1 um bead)</title></rect>`;
+      }
       const tr = f.trig || {};
       if (tr[v.x] !== undefined) vl(tr[v.x], '#000', '4 3');
       if (tr[v.y] !== undefined) hl(tr[v.y], '#000', '4 3');
@@ -541,6 +545,7 @@ function legend() {
   }
   let h = sw(R.col0, 'unassigned') + R.codes.map((k, i) => sw(R.cols[i], R.names[i] + (R.rare.includes(k) ? (R.rare_pts_max ? ` (points; density above ${R.rare_pts_max})` : ' (points)') : ''))).join('');
   h += '<span style="color:#333">Syn type panel (Syn, Euk with Syn, Syn on particle):</span>' + ['A', 'B', 'C', 'D'].map((t, i) => R.syn_type_cols[i] ? sw(R.syn_type_cols[i], 'type ' + t) : '').join('') + sw(R.syn_untyped_col, 'untyped or ambiguous') + sw([.6, .6, .6], 'other');
+  if (R.views.some(v => v.type === 'c12')) h += '<span>class 12 panel (size vs FSC): no-PE events only, Euk and ' + sw(colOf(12), 'high-SSC nano-Euk') + 'plus unassigned events with chl above the class 12 floor (chl-free particles left out); class 12 sits above the Euk FSC-size diagonal at the same FSC; shaded: class 12 candidate FSC window</span>';
   if (R.views.some(v => v.type === 'time')) h += '<span>timing panel: ' + sw([.86, .86, .86], 'events per time bin') + sw(R.burst_col || [.85, 0, .65], 'time burst (events unassigned, time out of the volume)') + sw(R.slow_col || [.85, .45, 0], 'slow flow (as time burst)') + 'lines: Euk, Syn, Pro, unassigned in their colours; - - median bin; <span style="color:#1f6feb">— time gate (preserved runs)</span>; <span style="color:#d29922">▌ late-start cut (sample arrived late; time out of the volume)</span>; <span style="color:' + rgb(R.burst_col || [.85, 0, .65]) + '">- - end of the start-transient cut (junk at the start, cut as time-burst bins)</span></span>';
   if (R.show_flags) h += R.flag_names.map((t, i) => sw(R.flag_cols[i], 'flag: ' + t)).join(''); // frames built with flag colours only
   if (F.some(f => f.nrow === 3)) h += sw(R.diff_cols[0], 'v2 adds') + sw(R.diff_cols[1], 'v2 drops') + sw(R.diff_cols[2], 'relabelled');
