@@ -1738,6 +1738,25 @@ if sum(eub) >= sig.peeuk_spill_min_n
     pe_big = F.GL2 > pe_min & F.PEchl > bs(1) + bs(2) * F.BL3 + spill_off;
     info.peeuk_spill = [bs' spill_sd spill_cut];
 end
+% crypto spectrum as PE (crypto_spec_pe, classifier step 36, Dec 2026): a clear crypto-type spectrum
+% (BL2:GL3 below dB_cut, BL2/GL3 on scale and well above their floors) is itself evidence of PE, which
+% chl spillover (Syn/Euk spectrum) cannot give. Where a second large-cell group (class-6 Euks) widens
+% the spillover SD the trend floor sat above the low-PE cryptos (EN608 01Feb2018(2) C030N05/N01 PE
+% runs: 0 low-PE crypto, ~80 hand-gated cryptos as Euk; the CHL runs got them back only through the
+% preserved crypto keep, which PE runs skip: no BL3 trigger edge). Guards: PE:chl at least
+% crypto_spec_pe_dPEchl above the clear large Euks' median (their spillover can itself read
+% crypto-like: EN720 C08N09, SG2105 C03N21, 1000+ Euks), and BL2:GL3 also below the Syn
+% crypto_spec_pe_syn_prc percentile by dB_cut (two Syn types: events with the lower type's spectrum
+% read crypto-like against the median; EN706, EN720, EN617). The same events count as PE detected
+% (has_pe) in the class rules. Preserved hold-out (249 runs): hand LowP/HighP agreement 5377 -> 5428,
+% 11 runs better, none worse; live hold-out (300 files): 34 events, 23 of 31 new cryptos old-class crypto
+info.n_crypto_spec_pe = 0; csp_all = false(n, 1);
+if isfield(sig, 'crypto_spec_pe') && sig.crypto_spec_pe
+    gPE = -Inf; if sum(eub) >= sig.min_ref_n, gPE = median(F.PEchl(eub)) + sig.crypto_spec_pe_dPEchl; end
+    dBlo = -Inf(n, 1); if sum(syB) >= sig.min_ref_n, dBlo = (F.BL2 - F.GL3) - prctile(F.BL2(syB) - F.GL3(syB), sig.crypto_spec_pe_syn_prc); end
+    csp_all = okB & dB < dB_cut & dBlo < dB_cut & F.GL2 > pe_min & F.PEchl > gPE;
+    csp = csp_all & ~pe_big; info.crypto_spec_pe_PEchl = gPE; info.n_crypto_spec_pe = sum(csp); pe_big = pe_big | csp;
+end
 % (pigmented, not the trigger pile, and not Pro: the PE-euk call used to overwrite any class)
 pe_euk = pe_big & has_chl & ~pile_ev & class ~= 7 & F.size > syn_size + sig.peeuk_size_above_syn & ...
     F.chlSSC > sig.detritus_max_chlSSC & ...
@@ -2340,7 +2359,7 @@ end
 if sref_ok, syn_PEchl = sref.PEchl; syn_GL2GL3 = sref.GL2GL3; syn_BL3 = sref.BL3; syn_size = sref.size; end
 G = struct();
 G.valid = ~noblue & ~nogreen & ~mergedg;
-G.has_chl = has_chl; G.has_pe = has_pe; G.pe_min = pe_min; G.pile_ev = pile_ev;
+G.has_chl = has_chl; G.has_pe = has_pe | csp_all; G.pe_min = pe_min; G.pile_ev = pile_ev; %(crypto spectrum = PE detected: crypto_spec_pe, step 36)
 G.at_edge = false(n, 1); if isfield(edge, 'BL3'), G.at_edge = F.BL3 >= edge.BL3; end
 G.syn_size = syn_size; G.syn_PEchl = syn_PEchl;
 % PE per event for the Syn-clump test on Euk with Syn (after the catch-all): GL2, or BL2
@@ -3028,7 +3047,16 @@ if isfield(sig.peeuk_cluster, 'claim_unassigned') && sig.peeuk_cluster.claim_una
     cl = sig.peeuk_cluster; c6 = class == cl.class; sr = class == 2 & ~satG2 & isfinite(F.GL2GL3);
     if sum(c6) >= cl.min_n && sum(sr) >= sig.min_ref_n
         g99 = max(prctile(F.GL2GL3(sr), 99), median(F.GL2GL3(sr)) + sig.euksyn_pe_shift_min_dG);
-        cw = class == 0 & ~satG2 & F.GL2GL3 > g99 & F.PEchl > info.peeuk_cluster.PEchl - cl.claim_dPEchl & ...
+        % ... or inside the accepted cluster's own GL2:GL3 window (claim_window, step 36, Dec 2026): the Syn
+        % 99th percentile can sit above the cluster (EN608 01Feb2018(2) C030N05 PE: none claimed; 26 events
+        % of the cluster's upper PE:chl edge reached class 6 only through catch-all Euk neighbours that
+        % were misnamed cryptos, and were lost when those became crypto)
+        gok = F.GL2GL3 > g99;
+        if isfield(cl, 'claim_window') && cl.claim_window
+            pc = info.peeuk_cluster;
+            gok = gok | (abs(F.GL2GL3 - pc.GL2GL3) < cl.win_sd * pc.sd_GL2GL3 & F.GL2GL3 >= median(F.GL2GL3(sr)) + cl.min_dGL2GL3_syn);
+        end
+        cw = class == 0 & ~satG2 & gok & F.PEchl > info.peeuk_cluster.PEchl - cl.claim_dPEchl & ...
             F.size >= prctile(F.size(c6), 1) - cl.claim_dsize & F.BL3 >= prctile(F.BL3(c6), 1) - cl.claim_dchl;
         class(cw) = cl.class; info.n_class6_claim = sum(cw);
     end
