@@ -895,8 +895,10 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
     s2 = class == 2 & F.size <= sig.syn_ref_max_size;
     if sum(s2) >= sig.syn_ref_min_n
         syns = median(F.size(s2)); sync = median(F.chlSSC(s2));
+        syn_ref_ok = true; syngl = median(F.GL2GL3(s2), 'omitnan'); %(Syn-relative large-Pro score, nope.lp_rel)
     else
         syns = sig.syn_size_default; sync = sig.syn_BL3_default - sig.syn_size_default;
+        syn_ref_ok = false; syngl = NaN;
     end
     if split_on && isfield(sig.split, 'mid_pe_detritus_size_above_syn')
         % PE:chl above the Euk autofluorescence cut (GL2 may be under pe_min) but below the PE fit, at Syn size or smaller:
@@ -912,7 +914,7 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
         [b, B, ball] = density_basins(F.size(ip), F.BL3(ip), sig.nope);
         info.trace.basin = zeros(n, 1); info.trace.basin(ip) = b; %(trace only)
         B.pro = false(height(B), 1); B.sd_chl = NaN(height(B), 1); B.sd_size = NaN(height(B), 1); B.pile = false(height(B), 1);
-        B.f_edge = NaN(height(B), 1); B.pile_edge = false(height(B), 1); B.lp_score = NaN(height(B), 1); B.e_dAH = NaN(height(B), 1); B.e_sd = NaN(height(B), 1); B.e_rho = NaN(height(B), 1); B.share = NaN(height(B), 1); B.c11 = NaN(height(B), 1); B.c12 = NaN(height(B), 1); B.c22 = NaN(height(B), 1); B.tband = false(height(B), 1);
+        B.f_edge = NaN(height(B), 1); B.pile_edge = false(height(B), 1); B.lp_score = NaN(height(B), 1); B.lp_rel = NaN(height(B), 1); B.e_dAH = NaN(height(B), 1); B.e_sd = NaN(height(B), 1); B.e_rho = NaN(height(B), 1); B.share = NaN(height(B), 1); B.c11 = NaN(height(B), 1); B.c12 = NaN(height(B), 1); B.c22 = NaN(height(B), 1); B.tband = false(height(B), 1);
         lo = finfo.floor.SSC + 0.1; if isfield(edge, 'SSC'), lo = max(lo, edge.SSC); end
         pk_min = sig.nope.pro_min_peak; if ~pro_measured && isfield(sig.nope, 'pro_min_peak_chl_runs'), pk_min = max(pk_min, sig.nope.pro_min_peak_chl_runs); end
         for k = 1:height(B)
@@ -1008,6 +1010,22 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
                 sc = sig.lp_lda(1) * F.chlSSC(m) + sig.lp_lda(2) * F.GL2GL3(m) + sig.lp_lda(3);
                 B.lp_score(k) = mean(sc, 'omitnan'); %(the score of the mean, as for component means)
                 B.pro(k) = B.lp_score(k) >= sig.nope.lp_min_score && mean(F.chlSSC(m)) >= sig.lp_comp_min_chlSSC;
+                % Syn-relative score (nope.lp_rel, dev Dec 2026): the absolute score swings across its
+                % minimum on calibration-sized offsets between instrument settings (TN368 C59N12, same
+                % cluster: CHL run BL3 and GL2 0.03 higher than the Pro run, score 0.07 vs 0.46; the Syn
+                % do not shift). Where the run's Syn reference is trusted (measured, at least min_syn_n
+                % Syn, Syn chl:size at least min_syn_chlSSC), the basin is judged by its chl:size and
+                % GL2:GL3 relative to Syn (LDA fitted on hand-labelled candidate basins, leave-one-cruise-
+                % out), and must be clearly dimmer per size than Syn (max_dchlSSC; EN608 2018 CHL runs:
+                % chl:size as Syn's, low GL2:GL3). Preserved only, as the route itself (weights from
+                % preserved cells; live Pro rules already judge Pro against Syn; user call 27 Dec 2026)
+                % The basin peak may lie at most min_dsize below Syn size (TN368 C72N11 Pro run: a small
+                % dim group 1.1 below Syn; every hand-Pro basin is within 0.83).
+                if isfield(sig.nope, 'lp_rel') && isstruct(sig.nope.lp_rel) && syn_ref_ok && isfinite(syngl) && sum(s2) >= sig.nope.lp_rel.min_syn_n && sync >= sig.nope.lp_rel.min_syn_chlSSC
+                    dl = [mean(F.chlSSC(m), 'omitnan') - sync, mean(F.GL2GL3(m), 'omitnan') - syngl];
+                    B.lp_rel(k) = sig.nope.lp_rel.w(:)' * dl(:) + sig.nope.lp_rel.b;
+                    B.pro(k) = B.lp_rel(k) >= 0 && dl(1) <= sig.nope.lp_rel.max_dchlSSC && mean(F.chlSSC(m)) >= sig.lp_comp_min_chlSSC && (~isfield(sig.nope.lp_rel, 'min_dsize') || B.x(k) - syns >= sig.nope.lp_rel.min_dsize);
+                end
             end
         end
         % sub-basin search (nope.sub_min_above_edge, dev Dec 2026): a small Pro cluster just
