@@ -244,7 +244,7 @@ function drawUnderway() {
     }
   }
   const lay = baseLayout({ yaxis: { type: $('logy').checked ? 'log' : 'linear', title: { text: measureLabel() } },
-    xaxis: { title: { text: { time: 'time (UTC)', lat: 'latitude', lon: 'longitude' }[xs] } },
+    xaxis: { autorange: xs === 'lat' ? 'reversed' : true, title: { text: { time: 'time (UTC)', lat: 'latitude', lon: 'longitude' }[xs] } },
     title: { text: `${S.cruise} underway` + (ovInfo && !y2 ? ` (no ${ov} for this cruise)` : ''), font: { size: 13 } } })
   if (y2) { lay.yaxis2 = y2; lay.margin = { ...(lay.margin || {}), r: 70 } }
   Plotly.react(el, traces, lay, cfg)
@@ -362,7 +362,8 @@ function drawUnderwayMap() {
   const all = rows
   if (S.uwRange) {
     const xs = $('uwX').value
-    const lo = xs === 'time' ? fromUtc(S.uwRange[0]) : +S.uwRange[0], hi = xs === 'time' ? fromUtc(S.uwRange[1]) : +S.uwRange[1]
+    const a = xs === 'time' ? fromUtc(S.uwRange[0]) : +S.uwRange[0], b = xs === 'time' ? fromUtc(S.uwRange[1]) : +S.uwRange[1]
+    const lo = Math.min(a, b), hi = Math.max(a, b) // a reversed (latitude) axis zooms high to low
     const xv = r => xs === 'time' ? r.t_mid : xs === 'lat' ? r.lat : r.lon
     rows = rows.filter(r => xv(r) >= lo && xv(r) <= hi)
   }
