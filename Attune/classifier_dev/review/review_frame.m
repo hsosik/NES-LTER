@@ -77,7 +77,11 @@ for r = 1:nrow
         end
         if isfield(R, 'view_lim') && ~isempty(R.view_lim{v}), lx = R.view_lim{v}(1, :); ly = R.view_lim{v}(2, :); end
         [ix, ok] = binxy(F.(R.views{v, 1}), F.(R.views{v, 2}), lx, ly, W); ok = ok & keep(:);
-        if c12v(v), ok = ok & c12m; end
+        am = 0.3; % density opacity of a single event (dens default)
+        if c12v(v) % class 12 panel: few events, so no edge piles (they set the density scale) and a strong single-event opacity
+            xv = F.(R.views{v, 1}); yv = F.(R.views{v, 2});
+            ok = ok & c12m & xv >= lx(1) & xv <= lx(2) & yv >= ly(1) & yv <= ly(2); am = 0.8;
+        end
         P = ones(W, W, 3);
         switch rows{r}
             case {'old' 'v2'}
@@ -99,12 +103,16 @@ for r = 1:nrow
                     P = dens(P, ix, ok & c == 0 & fl == 0, R.col0, .55);
                     for t = 1:size(R.flag_cols, 1), P = dens(P, ix, ok & c == 0 & fl == t, R.flag_cols(t, :), .8); end
                 else
-                    P = dens(P, ix, ok & c == 0, R.col0, .55);
+                    if c12v(v), P = pts(P, ix, ok & c == 0, R.col0, 1, false); else, P = dens(P, ix, ok & c == 0, R.col0, .55, am); end
                 end
                 ab = setdiff(R.codes, R.rare, 'stable');
                 [~, o] = sort(arrayfun(@(k) sum(c == k), ab), 'descend');
                 for k = ab(o)
-                    P = dens(P, ix, ok & c == k, R.cols(R.codes == k, :), .9);
+                    if c12v(v) % class 12 panel: sparse, diffuse Euks as 3x3 points so they show in the FSC band
+                        P = pts(P, ix, ok & c == k, R.cols(R.codes == k, :), 1, false);
+                    else
+                        P = dens(P, ix, ok & c == k, R.cols(R.codes == k, :), .9, am);
+                    end
                 end
                 % rare classes on top, most numerous first so the rarest stay visible. A rare
                 % class with more than R.rare_pts_max events in the file is drawn as a strong

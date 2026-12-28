@@ -54,6 +54,12 @@ R.view_lim = [R.view_lim(1); {[0.4 2.0; 0 2.2]}; R.view_lim(2:end)];
 R.lim.FSC = [0.4 2.0];
 cc = classifier_config(); R.c12_fsc = cc.sig.class12.fsc;
 R.c12_chl_above_floor = cc.sig.class12.chl_above_floor; % no-PE class 0 events shown: BL3 this far above its floor (the class 12 candidate test)
+% panel order (user, 28 Dec 2026): the crypto panel (BL2:GL3 vs PE) moves from 11th to 8th
+o = 1:size(R.views, 1); k = find(strcmp(R.views(:, 1), 'BL2GL3') & strcmp(R.views(:, 2), 'PEest'));
+o(k) = []; o = [o(1:7) k o(8:end)];
+% and the timing panel to 12th, so the two Syn type views sit side by side in the page's 4-column grid
+t = o(strcmp(R.type_views(o), 'time')); o(o == t) = []; o = [o(1:11) t o(12:end)];
+R.views = R.views(o, :); R.type_views = R.type_views(o); R.view_lim = R.view_lim(o);
 R.burst_col = [.85 0 .65]; % burst bins
 R.slow_col = [.85 .45 0]; % slow-flow bins (assign_class_v2 sig.slow_flow: particles crossing far slower than usual; handled as burst bins)
 R.px = 240;       % panel width and height in pixels
