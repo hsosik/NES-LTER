@@ -678,6 +678,18 @@ if ~ok || numel(pro) < max(g.lp_min_group_n, g.lp_min_gmm_n)
     if use_lda, [class, s] = large_pro_lda(class, F, syn_size, g, s, euk); end
     return
 end
+% trigger pile (lp_pile_test, dev Dec 2026): the group must pass the trigger-noise pile test the
+% basin route applies (v2 edge_pop_is_pile, same settings): chl pulses more than pile_AH_below_ref
+% shorter than the run's pulse reference, or thin (chl SD below pile_max_sd_chl), mostly within 0.1
+% of the BL3 trigger and flat (|rho| below pile_max_rho). AR29 preserved C11N13 and C56N6 CHL: 459
+% and 683 "Pro" on the BL3 trigger edge (median 0.05-0.09 above it), chl SD 0.036, pulses 0.17 short
+if isfield(g, 'lp_pile_test') && g.lp_pile_test && isfield(info.trigger_edges, 'BL3') && isfield(info, 'pulse_ref_AH')
+    x = F.BL3(pro); e = info.trigger_edges.BL3; s.pile_dAH = median(F.BL3_AH(pro), 'omitnan') - info.pulse_ref_AH;
+    s.pile_sd = 1.4826 * mad(x, 1); rho = corr(F.size(pro), x, 'Type', 'Spearman');
+    if (isfinite(s.pile_dAH) && s.pile_dAH < -g.pile_AH_below_ref) || (s.pile_sd < g.pile_max_sd_chl && mean(x - e < 0.1) > g.pile_min_frac_edge && abs(rho) < g.pile_max_rho)
+        s.rejected_pile = true; return
+    end
+end
 class(pro) = 7;
 s.accepted = true; s.n = numel(pro); s.method = 'gmm';
 end

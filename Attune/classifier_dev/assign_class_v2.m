@@ -1056,6 +1056,11 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
                 for j = 1:height(SB)
                     m = ip(pos(sb_ == j));
                     if numel(m) < sig.nope.pro_min_n, continue, end
+                    % sub-basin share (nope.sub_min_share, preserved, dev Dec 2026): a sub-peak must hold at least this
+                    % fraction of the no-PE pool; small local maxima on the flank of a huge noise cloud are not a
+                    % population (AR29 preserved CHL runs: 99-619 "Pro" out of 167,000-183,000 pool events, 0.05-0.34%,
+                    % on top of the noise; the EN720 C06N18 Pro sub-basin it was built for 23%, AR38 C03N10 16%)
+                    if isfield(sig.nope, 'sub_min_share') && numel(m) < sig.nope.sub_min_share * numel(ip), continue, end
                     px = SB.x(j); py = SB.y(j); pc = py - px;
                     chl_lim = min(sig.pro_max_chlSSC_below_syn_far, sig.pro_max_chlSSC_below_syn + ...
                         sig.pro_chlSSC_edge_slope * max(0, py - edge.BL3 - sig.pro_chlSSC_edge_start));
