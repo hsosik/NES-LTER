@@ -224,6 +224,7 @@ if ~o.Review, s = s + ", Review=false"; end
 if ~isempty(o.Parallel), s = s + ", Parallel=" + string(logical(o.Parallel)); end
 if ~isempty(o.Files), s = s + ", Files=" + string(o.Files); end
 if ~isempty(o.OutPath), s = s + ", OutPath=""" + string(o.OutPath) + """"; end
+if isfield(o, 'Workers') && ~isempty(o.Workers), s = s + ", Workers=" + string(o.Workers); end
 s = s + "; runs as: " + string(J.command);
 end
 

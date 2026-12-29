@@ -26,6 +26,8 @@ if ~isempty(o.Parallel), args = [args {'Parallel', logical(o.Parallel)}]; end
 if ~isempty(o.Files), args = [args {'Files', o.Files}]; end
 if ~isempty(o.OutPath), args = [args {'OutPath', string(o.OutPath)}]; end
 if ~isempty(o.Root), args = [args {'Root', string(o.Root)}]; end
+w = 6; if isfield(o, 'Workers') && ~isempty(o.Workers), w = o.Workers; end % older job files have no Workers
+args = [args {'Workers', w}];
 try
     process_cruise(J.cruise, args{:});
     state = 'done'; msg = '';

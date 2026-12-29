@@ -45,7 +45,8 @@ if nargin < 2 || root == "", root = default_root(); end
 if nargin < 3, write = true; end
 here = fileparts(mfilename('fullpath'));
 addpath(fileparts(here))
-o = struct('NewOnly', false, 'Force', false, 'Review', true, 'Parallel', [], 'Files', [], 'OutPath', '', 'Root', '');
+o = struct('NewOnly', false, 'Force', false, 'Review', true, 'Parallel', [], 'Files', [], 'OutPath', '', 'Root', '', ...
+    'Workers', 6); % 6 workers leave room for another session's job or an open MATLAB (29 Dec 2026)
 if isfield(spec, 'options') && isstruct(spec.options)
     for f = fieldnames(spec.options)', o.(f{1}) = spec.options.(f{1}); end
 end
