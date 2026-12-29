@@ -245,6 +245,12 @@ See `classifier_dev/README.md`.
     - Smaller than AR98A: 100–1,306 blue-only Syn per file, up to 24% of Syn; about 25,000 in all. Without step 27 most went to Euk.
     - A scan of every 16th live file of every cruise (`classifier_dev/output/pro_scatter/greenloss_scan.m`) found no other episode. Other files with many blue-only events are not Syn: AR29 (2018), the EN644 filter set-up runs, EN688 OTZ Euk/Syn runs, and AR104 24 Oct 00:00–15:40 (blue-only events ~2 log smaller than Syn).
 - **Particle-associated signals:** EN661 has a laser-delay split of Syn into blue- and green-only events (LASER2DELAY 305).
+  - Split Syn also turn up in single files elsewhere in the current layout (found by a scan of every 32nd live file, Dec 2026; `classifier_dev/SPLIT_SYN.md`). `assign_class_v2` already merges all of them:
+    - EN657 15Oct2020(4) Sample(47) (~24,000 pairs) and 16Oct2020(3) Sample(27) (~9,000)
+    - HRS2303 04May2023(4) Sample(19) (~3,000 pairs, 91% of blue parts paired)
+    - AR66B 28Apr2022(3) Sample(1) and Sample(33) (29 and 67 pairs)
+    - HRS2609 altForPro 15Aug2026(14) Euk(12) (51 pairs)
+  - EN644 19Aug2019a/b is not a split. Its ~1,100 PE-only events per file are the PE trigger band, which a GL2 trigger of 900 at 420 V lifted above raw 10^3.
 - **Fluidics and underway supply:**
   - air in the underway line: AR29, AR34B, AE2426
   - sheath ran out: TN368, EN668, AR61B, HRS2303, EN720
@@ -301,20 +307,20 @@ See `classifier_dev/README.md`.
 | EN649 | 2020-02-01 – 02-06 | D | 280/220/220 · 340 · 360 | BL3 300 OR GL2 300 | 0 | FCB, 40 | Oily underway water at start; gap 4 Feb |
 | AR43 | 2020-03-11 – 03-16 | D | 280/220/220 · 340 · 360 | BL3 300 OR GL2 300 | 0 | FCB, 9 | Macro ran only once on 14 Mar; sheath nearly empty 15 Mar |
 | EN655 | 2020-07-25 – 07-28 | D | 280/220/220 · 340 · 360→380 | BL3 300 OR GL2 300 | 0 | FCB, 19 | Beta pulse-width software; BL2 and GL2 360→380 on 26 Jul; ended early 28 Jul (sample pump, COVID) |
-| EN657 | 2020-10-15 – 10-18 | D | 280/220/220 · 340 · 380 | BL3 300 OR GL2 300 | 0 | FCB, 19 | Only 43 sample files in `FCSfileinfo` (rest in `all_FCS`); no lab log |
+| EN657 | 2020-10-15 – 10-18 | D | 280/220/220 · 340 · 380 | BL3 300 OR GL2 300 | 0 | FCB, 19 | Only 43 sample files in `FCSfileinfo` (rest in `all_FCS`); no lab log; split Syn in 15–16 Oct files |
 | EN661 | 2021-02-03 – 02-08 | D | 280/220/220 · 340 · 380 | BL3 300 OR GL2 300 | 0 | FCB, 13 | No lab log; laser-delay split of Syn (LASER2DELAY 305); flow-cell contamination found 22 Feb |
 | EN668 | 2021-07-16 – 07-21 | D | 280/220/220 · 340 · 380 | BL3 300 OR GL2 300 | 0 | FCB, 16 | First after new PC and beta FPGA; rinse-required stops; sheath ran out 20 Jul |
 | AR61B | 2021-11-08 – 11-15 | D | 280/220/220 · 340 · 380 | BL3 300 OR GL2 300 | 0 | FCB, 28 | Software crashes; sheath ran out 15 Nov |
 | AR62 | 2021-11-20 – 11-23 | D | 280/220/220 · 340 · 380 | BL3 300 OR GL2 300 | 0 | FCB, 5 | |
 | AR63 | 2021-11-26 – 11-28 | D | 280/220/220 · 340 · 380 | BL3 300 OR GL2 300 | 0 | FCB, 2 | Student cruise |
 | AT46 | 2022-02-16 – 02-21 | D | 280/220/220 · 340 · 380 | **BL3 500 OR GL2 2000** | 0 | FCB, 10 | Raised thresholds start; 92 test files at BL3 1000 OR GL2 300 (BL1 480, FSC 300); air pocket 17 Feb |
-| AR66B | 2022-04-20 – 04-28 | D | 280/220/220 · 340 · 380 | BL3 500 OR GL2 2000 | 37 | FCB, 22 (18 good) | Small trigger tests; Euks/Pro below BL3 threshold offshore; dirty instrument |
+| AR66B | 2022-04-20 – 04-28 | D | 280/220/220 · 340 · 380 | BL3 500 OR GL2 2000 | 37 | FCB, 22 (18 good) | Small trigger tests; Euks/Pro below BL3 threshold offshore; dirty instrument; split Syn in 28 Apr files |
 | EN685 | 2022-07-11 – 07-18 | D | 280/220/220 · 340 · 380 | BL3 200 OR GL2 300 | 0 | FCB, 3 | Run by URI; settings sheet says no bead files, but 3 runs exist |
 | EN687 | 2022-07-29 – 08-03 | D | 280/220/220 · 340 · 380 | BL3 300 OR GL2 300 | 0 | FCB, 9 | |
 | EN688 | 2022-08-05 – 08-19 | D | 280/220/220 · 340 · 400 | Alternating SSC 300 AND GL2 500 / SSC 300 AND BL3 300 | 26 | FCB, 39 | First alternating cruise; overwrite errors and garbled files (→ `QC_dataintegrity`); 10Aug(3) wrong settings; `FCSfileinfo` also holds later lab runs |
 | AR70B | 2022-11-17 – 11-22 | D | 280/220/220 · 340 · 380 | BL3 500 OR GL2 2000 | 0 | FCB, 5 | **Blue laser misaligned** (realigned 29 Nov); **clock 1 h 27 min and 5 days behind** |
 | EN695 | 2023-01-10 – 01-16 | D | 280/220/220 · 340 · 380 | BL3 500 OR GL2 2000 | 0 | FCB, 11 | Samples 2–17 of 16 Jan not recorded; underway off in gale 13 Jan |
-| HRS2303 | 2023-04-27 – 05-05 | D | 280/220/220 · 340 · 380 | BL3 500 OR GL2 1000 / 2000 | 0 | FCB, 11 | GL2 threshold lowered for offshore Syn; sheath ran out 5 May |
+| HRS2303 | 2023-04-27 – 05-05 | D | 280/220/220 · 340 · 380 | BL3 500 OR GL2 1000 / 2000 | 0 | FCB, 11 | GL2 threshold lowered for offshore Syn; sheath ran out 5 May; split Syn in 04May2023(4) Sample(19) |
 | EN706 | 2023-08-07 – 08-12 | D | 280/220/220 · 340 · 400 | Alternating SSC AND GL2 500 / SSC AND BL3 300 | 0 | FCB, 9 | All of 08Aug ran BL3 500 OR GL2 2000 (520 files, no alternation) |
 | AR77 | 2023-10-11 – 10-15 | D | 280/220/220 · 340 · 380 | BL3 200 OR GL2 1000 | 0 | FCB, 14 | Only 59 sample files in `FCSfileinfo` (rest in `all_FCS`); software 5.3 installed just before |
 | AR78 | 2023-10-23 – 11-04 | D | 280/220/220 · 340 (Pro 370/390) · 380/400 | BL3 500 OR GL2 2000; alternating until 24 Oct; Pro SSC 100 AND BL3 300 on 1–2 Nov | 482 | FCB, 37 | Alternation dropped because of crashes; syringe leaked much of the cruise |
@@ -334,7 +340,7 @@ See `classifier_dev/README.md`.
 | AR98A | 2025-10-30 – 11-09 | D | 280/220/220 · 340 (Pro 400) · 380 | BL3 500 OR GL2 2000; Pro SSC 500/400 AND BL3 400/300 | 3,306 | FCB, 13 | Three sensitivity levels; 31Oct(3) no alternation, 6Nov(13) all Pro; memory corruption 4 Nov; pulse-width threshold 5.1 by mistake on Pro runs and 276 Sample runs; green-laser signal loss 7 Nov 00:35–02:43 UTC (blue-only Syn; counted as Syn by classifier step 27) |
 | AR99 | 2026-01-12 – 01-18 | D | 280/220/220 · 340 · 380 | BL3 500 OR GL2 2000 | 0 | FCB, 17 | No lab log after Nov 2025 |
 | HRS2601 | 2026-04-22 – 04-27 | D | 280/220/220 · 340 · 380 | BL3 500 OR GL2 2000 | 0 | FCB, 10 | After Feb 2026 preventive maintenance |
-| HRS2609 | 2026-08-14 – 08-19 | D | 280/220/220 · 340 (Pro 370–420) · 380 | BL3 500 OR GL2 500; Pro SSC 300 AND BL3 200 | 1,988 | FCB, 6 | After sheath pump replacement (Jul 2026); FCS names lack leading NESLTER |
+| HRS2609 | 2026-08-14 – 08-19 | D | 280/220/220 · 340 (Pro 370–420) · 380 | BL3 500 OR GL2 500; Pro SSC 300 AND BL3 200 | 1,988 | FCB, 6 | After sheath pump replacement (Jul 2026); FCS names lack leading NESLTER; split Syn in 15Aug2026(14) Euk(12) |
 | AR104 | 2026-10-19 – 10-24 | E | 250/240/180 · 410 · 380 | SSC 900 AND BL3 1000/1200; Pro SSC 500 AND BL3 300 | 1,280 | FCB, 7 | New voltage settings; trigger on SSC AND chl (all but 5 test files); green-laser signal loss 23 Oct 20:57–23:51 UTC and 24 Oct 15:45– (blue-only Syn; counted as Syn by classifier step 27) |
 
 **Cruise folders without an underway series.** These hold preserved or discrete samples only, or runs that were not
