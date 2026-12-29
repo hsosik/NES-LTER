@@ -1581,6 +1581,8 @@ if isfield(edge, 'BL3')
     cand = ismember(class, [0 1]) & ~has_pe & F.size < syn_size + sig.euk_gap_size_above & F.BL3 > edge.BL3 - 0.05 & ...
         F.SSC > finfo.floor.SSC + 0.1;
     x = F.BL3(cand);
+    % mid-cluster test density: candidates plus Pro (leaving Pro out leaves a hole that reads as a bump)
+    xa = F.BL3(cand | (class == 7 & ~has_pe & F.size < syn_size + sig.euk_gap_size_above & F.BL3 > edge.BL3 - 0.05 & F.SSC > finfo.floor.SSC + 0.1));
     if numel(x) >= sig.euk_gap_min_n
         [fk, gk] = ksdensity(x, 'NumPoints', 400, 'Bandwidth', sig.euk_gap_bw);
         % Euk peak: the highest density at least euk_gap_min_above_edge above the edge
@@ -1604,7 +1606,7 @@ if isfield(edge, 'BL3')
                         max(fk(1:j - 1)) > sig.euk_gap_rise * fk(j) && sum(x < gk(j)) >= sig.euk_gap_min_pile && fk(j) < best && ...
                         pile_near_edge(fk(1:j - 1), gk(1:j - 1), edge.BL3, sig.euk_gap_pile_max_above_edge) && ...
                         ~(isfield(sig, 'euk_gap_mid_cluster') && sig.euk_gap_mid_cluster && ~pro_measured && ...
-                        mid_cluster_below(fk(1:j - 1), gk(1:j - 1), fk(j), edge.BL3 + sig.euk_gap_pile_max_above_edge, sig.euk_gap_rise))
+                        mid_cluster_sig(xa, gk(j), edge.BL3 + sig.euk_gap_pile_max_above_edge, edge.BL3, sig))
                     best = fk(j); info.euk_chl_gap = gk(j);
                 end
             end
@@ -3509,14 +3511,27 @@ function ok = pile_near_edge(f, g, e, max_above)
 ok = g(i) <= e + max_above;
 end
 
-function tf = mid_cluster_below(f, g, fj, lo, rise)
-% a separate population between the trigger pile and a chl gap: a local density maximum
-% (density f on grid g, below the gap) higher than lo (pile region top) that rises above
-% the gap density fj by the factor rise. The gap then lies above a small-Euk cluster, not
-% above the pile (live EN617 21Jul2018B Sample(45): small Euks at chl ~0 cut at 0.65)
-k = find(g(2:end - 1) > lo) + 1;
-k = k(f(k) >= f(k - 1) & f(k) >= f(k + 1));
-tf = any(f(k) > rise * fj);
+function tf = mid_cluster_sig(xa, gj, lo, e, sig)
+% a separate population between the trigger pile and a chl gap gj: event counts within
+% +-euk_gap_mid_w of each chl level (xa: gap candidates plus Pro) have a local maximum above
+% lo (pile region top) and below the gap that exceeds both the count at the gap and the
+% lowest count between the pile's peak and it by the factor euk_gap_rise and by more than
+% euk_gap_mid_z counting SDs. A cluster has a dip on both sides; a tail falling from the
+% pile has none on its low side, and Poisson wiggles in a sparse tail fail the z test.
+% The gap then lies above a small-Euk cluster, not the pile (live EN617 21Jul2018B
+% Sample(45): small Euks at chl ~0 cut at 0.65). Counting from the events, not a KDE of
+% candidates only, keeps EN608 noise-tail wiggles and the hole Pro leaves (EN617 22Jul)
+% from vetoing the gap (Dec 2026)
+w = sig.euk_gap_mid_w; tf = false;
+g = e:0.01:gj; if numel(g) < 5, return, end
+cnt = arrayfun(@(c) sum(abs(xa - c) <= w), g); nt = sum(abs(xa - gj) <= w);
+[~, ip] = max(cnt .* (g <= lo));
+k = find(cnt(2:end - 1) >= cnt(1:end - 2) & cnt(2:end - 1) >= cnt(3:end)) + 1;
+k = k(g(k) > lo & g(k) <= gj - w);
+for kk = reshape(k, 1, [])
+    np = cnt(kk); ref = max(nt, min(cnt(ip:kk)));
+    if np > sig.euk_gap_rise * ref && (np - ref) / sqrt(max(1, np + ref)) > sig.euk_gap_mid_z, tf = true; return, end
+end
 end
 
 function [isp, st] = edge_pop_is_pile(F, m, e, ref, sig)
