@@ -93,7 +93,8 @@ wins.
   - Click the strip to jump to a file. The tick boxes show or hide classes, and the
     x axis can be sample order or time; preserved pages open in cast / niskin order (cast 1 niskin 1, cast 1 niskin 2, ...; runs of one bottle by time, underway discretes last), which the arrows, slider and n / p then follow. Unusual files are still found among neighbours in time.
 - **QC metric strip.** It shows one metric through the cruise, with the band its
-  neighbours allow (see below). Pick the metric from the menu.
+  neighbours allow (see below). Pick the metric from the menu; it opens on Syn cluster
+  size (HNA fraction of bacteria on SYBR pages).
 - **Frame.** These are the cytograms for the current file, with fixed axes in
   bead-relative log10 units, so frames are comparable across files and cruises.
   - Size vs chl, and chl vs PE. The first panel is merged chl (BL3, from GL4 where BL3 saturates) against merged size (SSC, from GL1 for large particles); a grey dotted line marks the BL3 ceiling, and the side panel gives the events with chl from GL4. Saturated PE cells (high-PE cryptos, Euks with Syn) get their own GL4 chl after classification (cryptos from GL4 and BL2); a few in files with too few of them to fit stay at the ceiling.
@@ -163,7 +164,9 @@ the page on the NAS.
   **none** buttons.
   - A file flagged only by unticked metrics is no longer unusual. The reason is still
     shown, greyed, as a note.
-  - The choice is remembered per cruise in this browser.
+  - None is ticked by default, so no file is unusual until you tick metrics.
+  - The choice is remembered per cruise in this browser until the page is rebuilt.
+    A rebuilt page starts again with none ticked.
 
 To find the main cause on a cruise, open a few unusual files and read their side-panel
 reasons. Then decide whether that metric is telling you something or just tracking

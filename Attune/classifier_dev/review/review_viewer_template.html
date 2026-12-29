@@ -331,7 +331,7 @@ function visible(i) {
   setView(lsGet(LSP, 'all'));
 }
 METRICS.forEach((m, i) => { if (m.key === 'agree' && !hasOld) return; const o = document.createElement('option'); o.value = i; o.textContent = m.label; $('metric').appendChild(o); });
-$('metric').value = METRICS.findIndex(m => m.key === (HB ? 'hnaf' : 'catch'));
+$('metric').value = METRICS.findIndex(m => m.key === (HB ? 'hnaf' : 'synSize'));
 $('cls_toggles').innerHTML = CK.map(k =>
   `<label><input type="checkbox" data-k="${k}" ${SHOW[k] ? 'checked' : ''}><span class="sw" style="background:${k ? rgb(colOf(k)) : rgb(R.col0)}"></span>${nameOf(k)}</label>`).join(' ');
 $('cls_toggles').addEventListener('change', e => { SHOW[e.target.dataset.k] = e.target.checked; drawStrips(); });
@@ -909,16 +909,20 @@ $('metric').onchange = drawStrips; $('xmode').onchange = () => { setView($('pros
 $('gapflag').onchange = () => { stats(); list(); go(cur); };
 $('zthr').onchange = e => { zthr = +e.target.value || 4; stats(); list(); go(cur); };
 // metrics that count: one checkbox per metric on this page (a metric's gap-change notes
-// follow its box); the unticked set is kept per cruise in localStorage
+// follow its box); the unticked set is kept per cruise in localStorage with the page's build
+// time. Default, and after each rebuild of the page: none ticked (user, 29 Dec 2026)
 const LSM = 'attune-review:metrics-off:' + D.cruise;
 const MSHOWN = METRICS.filter(m => m.key !== 'agree' || hasOld);
-try { JSON.parse(lsGet(LSM, '[]')).forEach(k => OFF.add(k)); } catch (e) { }
+MSHOWN.forEach(m => OFF.add(m.key));
+try { const sv = JSON.parse(lsGet(LSM, 'null')); if (sv && sv.made === D.made && Array.isArray(sv.off)) { OFF.clear(); sv.off.forEach(k => OFF.add(k)); } } catch (e) { }
 function mcSync() {
   $('mclist').innerHTML = MSHOWN.map(m => `<label><input type="checkbox" data-k="${m.key}" ${OFF.has(m.key) ? '' : 'checked'}> ${m.label}${m.minor || m.gap ? ' *' : ''}</label>`).join('');
   const off = MSHOWN.filter(m => OFF.has(m.key));
-  $('mcsum').textContent = `metrics that count as unusual: ${off.length ? (MSHOWN.length - off.length) + ' of ' + MSHOWN.length + ' (off: ' + off.map(m => m.label.replace(/ \(.*\)$/, '')).join(', ') + ')' : 'all ' + MSHOWN.length}`;
+  const on = MSHOWN.filter(m => !OFF.has(m.key)), nm = L => L.map(m => m.label.replace(/ \(.*\)$/, '')).join(', ');
+  $('mcsum').textContent = 'metrics that count as unusual: ' + (!on.length ? 'none of ' + MSHOWN.length + ' (tick them here)' : !off.length ? 'all ' + MSHOWN.length
+    : on.length <= off.length ? on.length + ' of ' + MSHOWN.length + ' (' + nm(on) + ')' : on.length + ' of ' + MSHOWN.length + ' (off: ' + nm(off) + ')');
 }
-function mcApply() { lsSet(LSM, JSON.stringify([...OFF])); mcSync(); stats(); list(); go(cur); }
+function mcApply() { lsSet(LSM, JSON.stringify({ made: D.made, off: [...OFF] })); mcSync(); stats(); list(); go(cur); }
 $('mclist').onchange = e => { const k = e.target.dataset.k; if (!k) return; e.target.checked ? OFF.delete(k) : OFF.add(k); mcApply(); };
 $('mcall').onclick = () => { OFF.clear(); mcApply(); };
 $('mcnone').onclick = () => { MSHOWN.forEach(m => OFF.add(m.key)); mcApply(); };
