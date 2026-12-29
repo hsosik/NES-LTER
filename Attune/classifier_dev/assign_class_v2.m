@@ -1598,6 +1598,16 @@ if isfield(edge, 'BL3')
                 lm = up(2:end - 1); lm = lm(fk(lm) >= fk(lm - 1) & fk(lm) >= fk(lm + 1));
                 if ~isempty(lm), [fm, k] = max(fk(lm)); ip = lm(k); end
             end
+            % no gap below the chosen peak (e.g. the peak sits in the low-chl tail, EN608 05Feb2018A S108/S110):
+            % try higher local maxima at least euk_gap_alt_peak_frac of its density, densest first (v2 2026-12-29a)
+            pks = ip;
+            if isfield(sig, 'euk_gap_alt_peak_frac') && isfinite(sig.euk_gap_alt_peak_frac)
+                lm2 = find(gk(2:end - 1) > gk(ip)) + 1; lm2 = lm2(fk(lm2) >= fk(lm2 - 1) & fk(lm2) >= fk(lm2 + 1) & fk(lm2) >= sig.euk_gap_alt_peak_frac * fm);
+                [~, o] = sort(fk(lm2), 'descend'); pks = [ip, reshape(lm2(o), 1, [])];
+            end
+            for ipk = pks
+            if isfinite(info.euk_chl_gap), break, end
+            ip = ipk; fm = fk(ip); best = Inf;
             info.euk_gap_peak = gk(ip);
             for j = ip - 1:-1:2
                 if gk(j) <= edge.BL3, break, end
@@ -1609,6 +1619,7 @@ if isfield(edge, 'BL3')
                         mid_cluster_sig(xa, gk(j), edge.BL3 + sig.euk_gap_pile_max_above_edge, edge.BL3, sig))
                     best = fk(j); info.euk_chl_gap = gk(j);
                 end
+            end
             end
         end
     end
