@@ -383,6 +383,13 @@ if isfield(sig, 'time_gap') && sig.time_gap.on && isfield(info.time_burst, 'coun
     end
 end
 info.trace.time_burst = time_burst;
+% bead events (sig.bead_ev, Dec 2026): calibration beads carried over into a sample sit at the
+% bead runs' own positions in every channel, far tighter than any cell group (EN608 01Feb2018(1)
+% C015N03 PE: 26 events of the 0.5 um bead, GL2 SD 0.035, made Syn by the catch-all; 38 in the
+% paired CHL run). Events within bead_ev.tol of a bead population on every tested channel stay
+% unassigned, whatever a later rule makes them
+info.trace.bead_ev = bead_events(F, ref, sig);
+info.n_bead_ev = sum(info.trace.bead_ev);
 % late start (sig.late_start, Dec 2026): the run begins with particle-free fluid and the
 % sample arrives later, mixing in (AR28B 03Apr2018A, all 200 runs: no cells for 36-56 s of
 % 120, then a front reaching ~0.6 of full rate within seconds and a slow rise; 04Apr2018A
@@ -2453,7 +2460,7 @@ if ~isfield(info.trace, 'euksyn_lowchl'), info.trace.euksyn_lowchl = false(n, 1)
 left = class == 0 & (cell_pe | cell_chl) & ~euk_below_gap & ~pile_ev & ~nope_tail & ~(info.trace.euksyn_lowchl & sig.euksyn_low_chl_class == 0);
 if isfield(info.trace, 'det_basin_ev'), left = left & ~info.trace.det_basin_ev; end
 if isfield(info.trace, 'mid_pe_det'), left = left & ~info.trace.mid_pe_det; end %split mid-PE detritus band stays unassigned (AR92 14Aug2025(9) Sample(41): 97 catch-all Euk)
-left = left & ~info.trace.time_burst & ~info.trace.late_start & ~info.trace.start_transient;
+left = left & ~info.trace.time_burst & ~info.trace.late_start & ~info.trace.start_transient & ~info.trace.bead_ev;
 % events well inside a mixture component named detritus stay unassigned (catchall_skip_det_comp,
 % dev Dec 2026): the catch-all gave them their Syn or Euk neighbours' class along the edge of a
 % detritus streak (EN655 C10N13 CHL: component at chl:size 0.50, PE:chl -0.78, 610 of 746
@@ -3123,6 +3130,7 @@ if isfield(sig, 'long_pulse') && sig.long_pulse.on && ~info.greenloss && isfield
     L.lp_ok = fcsdat(:, finfo.col.GL4) > sig.long_pulse.min_chl_H & ~sat_col(fcsdat, finfo.col.GL4, sig.sat_frac) & ~pdrop;
 end
 info.label_ref = L;
+class(info.trace.bead_ev) = 0; %bead events: unassigned (sig.bead_ev)
 [class, info] = class_labels(class, info, sig);
 info.flag_names = {'Syn-pigment particle, low chl (degraded Syn/Euk, grazer, detritus)' 'below Euk chl gap' ...
     'trigger-noise pile at the chl edge (capped files)' 'Pro-like (no PE, no larger than Syn) in a file without Pro settings: Pro lower bound' ...
@@ -3862,4 +3870,39 @@ function bb = tb_grow(bb, ok)
 kb = false(size(ok)); kb(bb) = true; grow = ~isempty(bb);
 while grow, nb_ = kb | [kb(2:end) false] | [false kb(1:end-1)]; nb_ = nb_ & (kb | ok); grow = any(nb_ ~= kb); kb = nb_; end
 bb = find(kb);
+end
+
+
+function b = bead_events(F, ref, sig)
+% carried-over calibration beads: for each bead population in sig.bead_ev.pops (0.5, 1 and 6 um),
+% events within sig.bead_ev.tol (log10) of its position (ref.bead_pos, from the bead runs) on
+% every channel in sig.bead_ev.chans, when they form a spike: at least sig.bead_ev.min_n of
+% them and at least sig.bead_ev.min_ratio times as many as in the shell around the box (out to
+% sig.bead_ev.shell). Single cells of a smooth cloud that happen to fall in the box stay
+% (all preserved runs and every 10th underway file: ~1,400 such Syn in underway files kept).
+% Where the bead itself is at the channel's ceiling (the 6 um bead on BL3 and GL4, pinned there
+% in the bead runs), the event must be saturated on that channel too (raw >= sig.sat_frac of
+% the file's maximum), not just near the ceiling (user, Dec 2026)
+n = height(F); b = false(n, 1);
+if ~isfield(sig, 'bead_ev') || ~sig.bead_ev.on || ~isfield(ref, 'bead_pos'), return, end
+ch = sig.bead_ev.chans; ch = ch(ismember(ch, F.Properties.VariableNames) & isfield(ref.bead_pos, ch));
+if numel(ch) < sig.bead_ev.min_chans, return, end
+for p = sig.bead_ev.pops
+    D = zeros(n, 1); k = 0;
+    for c = 1:numel(ch)
+        pos = ref.bead_pos.(ch{c})(p);
+        if ~isfinite(pos), continue, end
+        x = F.(ch{c}); if ismember([ch{c} '_raw'], F.Properties.VariableNames), x = F.([ch{c} '_raw']); end %before the chl fill of saturated BL3
+        d = abs(x - pos);
+        top = max(x);
+        if pos >= top - sig.bead_ev.ceiling_within
+            sat = x >= top + log10(sig.sat_frac);
+            d(sat) = 0; d(~sat) = max(d(~sat), sig.bead_ev.tol + eps);
+        end
+        D = max(D, d); k = k + 1;
+    end
+    if k < sig.bead_ev.min_chans, continue, end
+    in = D <= sig.bead_ev.tol; sh = D > sig.bead_ev.tol & D <= sig.bead_ev.shell;
+    if sum(in) >= sig.bead_ev.min_n && sum(in) >= sig.bead_ev.min_ratio * sum(sh), b = b | in; end
+end
 end

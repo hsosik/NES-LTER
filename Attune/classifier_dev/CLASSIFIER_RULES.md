@@ -80,6 +80,23 @@ References are per file: the Syn reference (centre of the checked Syn), the Euks
 
 Events with no class. Some carry a flag (below).
 
+- **Carried-over calibration beads** (`sig.bead_ev`, v2/discrete 2026-12-29b) stay unassigned,
+  whatever a later rule makes them (also after the preserved wrapper's rules). The bead runs give
+  each bead population's position on every channel (`ref.bead_pos`; on its own channel the
+  reference bead is at 0, GL3 at -0.138). An event is a bead when it lies within 0.15 log10 of
+  the 0.5, 1 or 6 um bead on SSC, BL2, BL3, GL2, GL3 and GL4, and those events form a spike: at
+  least 3, and no fewer than in the shell around the box (out to 0.45). Where the bead itself is
+  at the channel's ceiling (the 6 um bead on BL3 and GL4, SD ~0.0005 in samples), the event must
+  be saturated there too (raw >= `sat_frac` of the file maximum; BL3 before the chl fill). Single
+  cells of a smooth cloud that happen to fall in the box stay (scan of all preserved runs and
+  every 10th underway file: ~1,400 underway and ~5,500 preserved Syn of this kind kept, e.g. 63
+  in EN706 C20N22 PE amid 99,000 Syn). Flagged in that scan: 132 preserved and 25 underway sample
+  files, 2,600 events; saved classes called the 0.5 um beads Syn (~740) or unassigned, the 6 um
+  beads Euk (112 in 18 files; they match the bead within ~0.05 on FSC, SSC, BL1, BL2, GL2, GL3,
+  where real Euks sit 0.7-2.5 away). Examples: EN608 01Feb2018(1) C015N03 PE, 29 events of the
+  0.5 um bead (GL2 SD 0.035), 23 of them catch-all Syn before; AR39B C10N07 CHL 97 (76 Syn);
+  EN712 C02N02 CHL 14 6 um beads (Euk before).
+
 ### 1 Euk (no PE)
 
 - **Routes:** Euk components; Syn-check rejects without Syn-like PE; the catch-all; large cells (`large_euk`, live).

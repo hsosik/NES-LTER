@@ -41,7 +41,7 @@ for c = cfg.chans
     [d, j] = min(abs(datenum(lab.time(good)) - t));
     r = bead_reference(lab(good(j), :), t, cfg);
     ref.bead_log.(ch) = r.bead_log.(ch); ref.bead_hv.(ch) = r.bead_hv.(ch);
-    ref.k.(ch) = r.k.(ch); ref.ntimes.(ch) = r.ntimes.(ch); ref.runs.(ch) = r.runs.(ch);
+    ref.k.(ch) = r.k.(ch); ref.ntimes.(ch) = r.ntimes.(ch); ref.runs.(ch) = r.runs.(ch); ref.bead_pos.(ch) = r.bead_pos.(ch);
     ref.fallback.(ch) = max(d, dday);
     ref.any_fallback = true;
 end

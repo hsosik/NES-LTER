@@ -533,6 +533,7 @@ if isfield(cfg.sig, 'synpart_b2g') && cfg.sig.synpart_b2g.on && sum(class == 2) 
 end
 % Syn types and flags from the final classes (class_labels, classifier review step 2): v2's
 % were set before the steps above changed classes
+if isfield(info.trace, 'bead_ev'), class(info.trace.bead_ev) = 0; end %bead events: unassigned after the wrapper's rules too (sig.bead_ev)
 if isfield(info, 'label_ref'), [class, info] = class_labels(class, info, cfg.sig); end
 % SYBR carryover drift (sybr_comp, classifier step 31, Dec 2026): stain left in the fluidics by
 % SYBR (hbac) runs raises large cells' BL1 (530 nm) through a phyto run while Syn stays flat.

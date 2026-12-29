@@ -54,7 +54,7 @@ for c = cfg.chans
         % e.g. GL1 before Aug 2019 (no green scatter channel), or green
         % channels on AR31A (PT conversion without green signal)
         warning('bead_reference:noQC', 'no QC''d bead runs for %s', ch)
-        ref.bead_log.(ch) = NaN; ref.bead_hv.(ch) = NaN; ref.k.(ch) = cfg.k.(ch); ref.ntimes.(ch) = 0; ref.runs.(ch) = strings(0, 1);
+        ref.bead_log.(ch) = NaN; ref.bead_hv.(ch) = NaN; ref.k.(ch) = cfg.k.(ch); ref.ntimes.(ch) = 0; ref.runs.(ch) = strings(0, 1); ref.bead_pos.(ch) = NaN(1, numel(P));
         continue
     end
     ref.runs.(ch) = string(beadstat.filename(use));
@@ -64,6 +64,22 @@ for c = cfg.chans
     ref.bead_hv.(ch) = hv0;
     ref.k.(ch) = cfg.k.(ch);
     ref.ntimes.(ch) = sum(use);
+    ref.bead_pos.(ch) = bead_positions(beadstat(use, :), ch, b, P, cfg);
+end
+end
+
+function pos = bead_positions(bs, ch, b, P, cfg)
+% where each bead population sits on this channel's feature scale (log10, 0 = the
+% channel's reference bead; GL3 -0.138 for its own bead): median over the runs used of
+% log10(peak of population p / peak of the reference population), same run, both QC'd.
+% NaN where a population has no QC'd peak on this channel. For the bead-event rule
+% (sig.bead_ev: beads carried over into samples, EN608 C015N03 PE, Dec 2026)
+pos = NaN(1, numel(P));
+r = bs.(['peak' b]).([ch '_H']);
+for i = 1:numel(P)
+    v = bs.(['peak' P{i}]).([ch '_H']);
+    ok = bs.(['QC' P{i}]) & bs.(['QC' b]) & v > 0 & r > 0;
+    if any(ok), pos(i) = median(log10(v(ok)) - log10(r(ok))) - offset_of(cfg, ch); end
 end
 end
 

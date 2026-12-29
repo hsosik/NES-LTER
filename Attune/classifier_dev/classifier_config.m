@@ -377,6 +377,7 @@ cfg.gmm_cache_dir = '';       %development runs only: folder for cached main mix
 cfg.outlier_p = 0.999;
 % catch-all: unassigned events with cell-like PE or chl take the majority class of
 % this many nearest assigned neighbours (standardized size, chl, PE, BL2, GL3)
+cfg.sig.bead_ev = struct('on', true, 'pops', [1 2 3], 'tol', 0.15, 'shell', 0.45, 'min_n', 3, 'min_ratio', 1, 'min_chans', 5, 'ceiling_within', 0.05, 'chans', {{'SSC' 'BL2' 'BL3' 'GL2' 'GL3' 'GL4'}}); %carried-over 0.5, 1 and 6 um calibration beads stay unassigned: events at the bead position on every channel (saturated where the bead is at the ceiling), when they form a spike (EN608 C015N03 PE, Dec 2026)
 cfg.sig.catchall_k = 10;
 cfg.sig.catchall_euk_chl_prc = 1;        %catch-all Euks need chl above this percentile of main-rule Euk residuals about their chl-size line
 cfg.sig.cell_PE_below_syn = 0.5;   %PE like a cell: GL2 no more than this below the file's median Syn GL2 (~1/3 of a Syn)
