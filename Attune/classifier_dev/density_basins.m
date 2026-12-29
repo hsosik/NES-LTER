@@ -1,11 +1,13 @@
-function [b, B, ball] = density_basins(x, y, p)
+function [b, B, ball, Sp] = density_basins(x, y, p)
+% function [b, B, ball, Sp] = density_basins(x, y, p)
 % density basins of the points (x, y) (Dec 2026, no-PE rules prototype): a 2D histogram
 % on a p.grid lattice smoothed with a Gaussian of SD p.bw; each cell climbs to its
 % highest neighbour until it reaches a peak, so every cell belongs to one peak's basin.
 % Basins whose saddle with a neighbour is at least p.merge x the lower peak are merged
 % into the higher (shallow valleys are not separate clusters). b: basin of each point
 % (0 where the density is below p.floor x its basin's peak; ball: basin of every point);
-% B: peak x, y, density, n
+% B: peak x, y, density, n; Sp: highest saddle between each pair of final basins (0 where they
+% do not touch). Moved out of assign_class_v2 (Dec 2026) so the preserved wrapper can use it too
 g = p.grid; bw = p.bw; pad = 3 * bw + g;
 xe = floor((min(x) - pad) / g) * g:g:ceil((max(x) + pad) / g) * g;
 ye = floor((min(y) - pad) / g) * g:g:ceil((max(y) + pad) / g) * g;
@@ -70,6 +72,17 @@ b(below) = 0;
 [pki, pkj] = ind2sub([nx ny], pk);
 xc = (xe(1:end - 1) + xe(2:end)) / 2; yc = (ye(1:end - 1) + ye(2:end)) / 2;
 B = table(xc(pki(:))', yc(pkj(:))', f(pk(:)), accumarray(b(b > 0), 1, [numel(pk) 1]), 'VariableNames', {'x' 'y' 'f' 'n'});
+% sad: each final basin's highest saddle with any other final basin (0 if none), so
+% sad / f says how clearly the basin stands apart (nope.pro_max_saddle_chl_runs)
+B.sad = zeros(height(B), 1); Sp = zeros(height(B));
+if ~isempty(pairs)
+    [~, pa] = ismember(fin(pairs(:, 1)), pk); [~, pc_] = ismember(fin(pairs(:, 2)), pk);
+    dd = pa ~= pc_ & pa > 0 & pc_ > 0;
+    if any(dd)
+        B.sad = max(accumarray(pa(dd), pairs(dd, 3), [numel(pk) 1], @max), accumarray(pc_(dd), pairs(dd, 3), [numel(pk) 1], @max));
+        Sp = accumarray([pa(dd) pc_(dd); pc_(dd) pa(dd)], [pairs(dd, 3); pairs(dd, 3)], [numel(pk) numel(pk)], @max);
+    end
+end
 end
 
 function r = findroot(m, k)

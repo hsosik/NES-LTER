@@ -134,6 +134,12 @@ cfg.sig.pe_catchall_group = struct('on', true, 'min_n', 30, 'max_main', 4000, 's
     'max_r', -0.6, 'min_dG', 0.12, 'min_fca', 0.8, 'min_ahlo', 0.4, ...
     'second', struct('max_r', -0.3, 'min_dG', 0.15, 'min_fca', 0.8, 'min_ahlo', 0.4)); %... and a group between it and the main Syn meeting 'second' (EN720 C16N19, EN617 C17N17: the cloud split in two). 96 PE hold-out runs: cut in 24, 3,546 hand Syn (0.17%)
 cfg.sig.pe_trigger_band = struct('on', true, 'w', 0.05, 'ratio', 8, 'pe_tol', 0.5, 'size_win', [-0.8 0.6], 'min_band', 30); %PE runs: Syn within w of the GL2 trigger unassigned where non-Syn events on the Syn line there outnumber them by more than ratio (assign_class_discrete pe_trigger_band; EN617 C17N17, EN668 C002N17). 387 PE runs: 1,512 non-hand Syn removed, 25 hand Syn lost (hand-labelled scoring, Dec 2026)
+% PE runs: Syn in the no-chl noise hill (pe_noise_basin.m, Dec 2026). 411 hand-labelled preserved
+% PE runs: 9 runs, 4,574 non-hand Syn removed, 2,511 hand Syn (hand gates into the dip or hill,
+% not Syn by user call 29 Dec 2026)
+cfg.sig.pe_noise_basin = struct('on', true, 'grid', 0.02, 'bw', 0.07, 'merge', 0.95, 'floor', 0.05, ...
+    'top', 2.2, 'band_tol', 0.25, 'min_below', 0.3, 'max_sad', 0.9, 'min_events', 200, 'min_n', 10, ...
+    'pe_bin', 0.05, 'bin_min', 10, 'min_sep', 0.05, 'min_cover', 0.3, 'min_pos', 0.5, 'noise_dchl', 0.25);
 cfg.sig.pe_catchall_syn_min_chlSSC = 0; %PE runs: v2 catch-all Syn with chl:size below this are unassigned (low-chl particle cloud near chl:size 0). A fixed cut beat cuts relative to the run's Syn core (core chl:size varies 0.73-2.27; the cloud does not): pe_catchall_cut_test, 94 PE runs; 0.1 removed ~45% more hand Syn for the same gain
 % Pro in CHL runs (assign_class_discrete): assigned, with a lower-bound flag where
 % the chl trigger cuts the Pro cluster (thresholds calibrated in calibrate_pro_chl)

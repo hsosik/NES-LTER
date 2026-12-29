@@ -147,6 +147,19 @@ info.pe_trigger_band = struct('applied', false, 'n', 0, 'n_syn', 0, 'n_other', 0
 if strcmp(runtype, 'PE') && isfield(cfg.sig, 'pe_trigger_band') && cfg.sig.pe_trigger_band.on && isfield(info.trigger_edges, 'GL2')
     [class, info.pe_trigger_band] = pe_trigger_band(class, info, cfg.sig);
 end
+% PE runs: Syn in the no-chl noise hill under the Syn (pe_noise_basin, Dec 2026). Density basins in
+% chl vs PE over the time gate; Syn in a noise basin at the no-chl band are unassigned when the basin
+% is split from the Syn basin and its Syn match the noise, not the Syn, in GL2:GL3 at matched PE
+% (EN617 C12N20, C35N08, C35N04; TN368 C80N23). See pe_noise_basin.m
+info.pe_noise_basin = struct('applied', false, 'n', 0, 'n_group', 0, 'rat', NaN, 'pos', NaN);
+if strcmp(runtype, 'PE') && isfield(cfg.sig, 'pe_noise_basin') && cfg.sig.pe_noise_basin.on && isfield(info, 'chl_band')
+    pn_ = {fcshdr.par.name}; it_ = find(strcmp(pn_, 'Time'), 1); gate_ = true(numel(class), 1);
+    if ~isempty(it_) && isfield(info, 'time_burst') && isfield(info.time_burst, 'edges') && ~isempty(info.time_burst.edges)
+        gate_ = fcsdat(:, it_) >= info.time_burst.edges(1);
+    end
+    if isfield(info, 'trace') && isfield(info.trace, 'time_burst'), gate_ = gate_ & ~info.trace.time_burst(:); end
+    [class, info.pe_noise_basin] = pe_noise_basin(class, info.features, info.chl_band, gate_, cfg.sig.pe_noise_basin);
+end
 % Syn on particle where the file has few Syn (synpart_cap, dev Dec 2026): class 8 is judged against
 % the file's Syn; with few Syn the upper-PE edge of a large particle cloud passes (EN688 (1) C03N01
 % CHL, deep: 536 class 8, 22 Syn, all hand none). Held-out runs: class 8 / Syn 0.03 median, 1.7 at
