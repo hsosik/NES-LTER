@@ -103,12 +103,14 @@ for r = 1:nrow
                     P = dens(P, ix, ok & c == 0 & fl == 0, R.col0, .55);
                     for t = 1:size(R.flag_cols, 1), P = dens(P, ix, ok & c == 0 & fl == t, R.flag_cols(t, :), .8); end
                 else
-                    if c12v(v), P = pts(P, ix, ok & c == 0, R.col0, 1, false); else, P = dens(P, ix, ok & c == 0, R.col0, .55, am); end
+                    if c12v(v) && sum(ok & c == 0) <= R.c12_pts_max, P = pts(P, ix, ok & c == 0, R.col0, 1, false)
+                    elseif c12v(v), P = dens(P, ix, ok & c == 0, R.col0, .55); % many unassigned: a light density layer
+                    else, P = dens(P, ix, ok & c == 0, R.col0, .55, am); end
                 end
                 ab = setdiff(R.codes, R.rare, 'stable');
                 [~, o] = sort(arrayfun(@(k) sum(c == k), ab), 'descend');
                 for k = ab(o)
-                    if c12v(v) % class 12 panel: sparse, diffuse Euks as 3x3 points so they show in the FSC band
+                    if c12v(v) && sum(ok & c == k) <= R.c12_pts_max % class 12 panel: sparse, diffuse Euks as 3x3 points so they show in the FSC band
                         P = pts(P, ix, ok & c == k, R.cols(R.codes == k, :), 1, false);
                     else
                         P = dens(P, ix, ok & c == k, R.cols(R.codes == k, :), .9, am);
