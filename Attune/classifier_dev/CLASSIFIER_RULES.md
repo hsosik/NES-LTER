@@ -435,3 +435,15 @@ Noise and particles pile up just above each trigger (`trigger_edges`, per file),
   - AR28B 03Apr2018 PE C003N06: 56 events at size −1.63 (0.4 below Syn), BL3 −0.38, chl:size about 1.2, tight (SD 0.1) with size and chl rising together. About 0.7% of the run's Euks. User's estimate, uncertain: detritus (spring, cold water; not Pro). The sparser no-PE band at BL3 about 0.9, size −1 to 0, is probably small Euks and is right as Euk.
   - TN368 C108N14 PE(1): a similar group was Pro (user, from the cast). The low-chl Euk rule now drops it; PE runs are not expected to count Pro.
   - If the pattern turns up in more PE runs, any rule for it must keep the EN668 C002N17 PE hand Euks (not yet compared with the AR28B streak).
+- **Single-population pulses in underway runs (EN608, found 28 Dec 2026; not handled).** A second Syn type (BL2−GL2 about 0, against the usual −0.37; slightly dimmer PE) arrives partway through a run as a pulse and washes out over about 10–30% of the run. The usual Syn stay flat.
+  - 31Jan2018B Sample(96): 612 Syn against 260–290 nearby; pulse at 84% of the run.
+  - 04Feb2018F Sample(7): 1,331 Syn against 230–370 in Samples 3–11; 972 are the second type, starting at 14% of the run. Sample(8) has a smaller pulse (about 50 events at 82%).
+  - No other run comes between these and the previous samples, and flow and slow-flow QC are clean. The time-burst rule counts all events, so a few hundred Syn against about 1,500 events per bin don't trip it.
+  - Possible cause: sloughed biofilm or cells held back in the sample line (the second type is about 40% of Syn in the 03 Feb water). Not confirmed.
+  - Idea: a burst test on each population separately (each Syn type first): flag bins where its rate jumps far above its Poisson expectation, follow the washout tail, take those bins out of the volume as for other bursts. Scan all of EN608 first to see how often this happens and whether other populations do it.
+
+## Open processing items (not classifier rules)
+
+- **AR28 and AR39 preserved never bead-calibrated.** Their FCS/ATX files are all duplicated in the AR28B and AR39B folders; the plain AR28/AR39 folders have no refresh input. Deleting them waits on the user.
+- **AL preserved fails at the metadata step** (NES-LTER API response).
+- **AR29 23 Apr mid-pulse split halves** are documented in `SPLIT_SYN.md` only; left as is (24 Dec 2026).
