@@ -1972,6 +1972,29 @@ if any(pe3)
         pfl = pe3 & crypto & ~satG2 & ~g3cr & wk & F.GL2 - syn_GL2 < sig.crypto_min_PE_rel_syn;
         crypto(pfl) = false; pe3(pfl) = false; class(pfl) = 0; info.n_crypto_pe_rel_syn = sum(pfl); info.trace.crypto_pe_rel_syn = pfl;
     end
+    % Crypto spectrum relative to the Euks (crypto_euk_dB, step 37, Dec 2026): the crypto spectral cut
+    % is set from Syn, so events with an Euk-like spectrum can pass it when the Euks sit well below Syn.
+    % EN644 C17N10 (preserved CHL): Syn BL2:GL3 0.99, Euks 0.57-0.68, the hand HighP cryptos -0.21, and
+    % ~40 scattered large, low-chl-for-size events between Syn and the Euks at +0.27 called crypto
+    % (not Pro coincidences: Euk-sized FSC, normal pulse shapes). Crypto-type events must also sit at least
+    % crypto_euk_dB below the clear large Euks' median BL2:GL3; the rest are unassigned (Euk-like ones
+    % rejoin the Euks through the catch-all). Events with a usable BL2:GL3 (not GL2-saturated, not GL3-
+    % clipped) are tested; with BL2 clipped and GL3 usable the measured ratio is a lower bound, so those are
+    % tested too (GL2 saturation allowed). Applied after the low/high split below, so the split sees the
+    % same events (removing them first moved 94 high-PE cryptos to low-PE, EN720 C08N09 13 hand HighP).
+    % Preserved only (0.3): live cryptos sit only ~0.65 (median) below the Euks, and 0.3-0.5 removed
+    % 550-5,500 old-class live cryptos. Preserved held-out (207 runs with cryptos): 345 crypto events
+    % removed, 12 in hand LowP/HighP gates; agreement 5,428 -> 5,420
+    ef_euk = false(n, 1);
+    if isfield(sig, 'crypto_euk_dB') && isfinite(sig.crypto_euk_dB)
+        ek = class == 1 & big & okB & ~satG2 & F.BL3 > chl_min;
+        if sum(ek) >= sig.min_ref_n
+            info.crypto_euk_ref = median(F.BL2(ek) - F.GL3(ek)); dBe = (F.BL2 - F.GL3) - info.crypto_euk_ref;
+            b2c = pe3 & crypto & satch('BL2') & ~satch('GL3') & F.GL3 > finfo.floor.GL3 + 1 & ~g3cr; %clipped BL2: lower bound
+            k = (pe3 & crypto & okB & ~satG2 & ~g3cr) | b2c;
+            ef_euk = k & dBe > -sig.crypto_euk_dB; info.n_crypto_euk_dB = sum(ef_euk); info.trace.crypto_euk_dB = ef_euk;
+        end
+    end
     cr = pe3 & crypto;
     crypto_spec = crypto;
     class(pe3 & ~crypto) = 5;
@@ -2283,6 +2306,7 @@ if any(pe3)
         class(pe3 & satcr) = 4;
     end
     dB = dB_raw;
+    class(ef_euk) = 0; crypto_spec(ef_euk) = false; %crypto_euk_dB (step 37): after the low/high split
 end
 % (the two checks below ran only in files with PE euks before classifier review step 3:
 % class 5 from the Syn-reject route was never checked in files without them)
