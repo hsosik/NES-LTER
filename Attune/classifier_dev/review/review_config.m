@@ -54,7 +54,6 @@ R.view_lim = [R.view_lim(1); {[0.4 2.0; 0 2.2]}; R.view_lim(2:end)];
 R.lim.FSC = [0.4 2.0];
 cc = classifier_config(); R.c12_fsc = cc.sig.class12.fsc;
 R.c12_chl_above_floor = cc.sig.class12.chl_above_floor; % no-PE class 0 events shown: BL3 this far above its floor (the class 12 candidate test)
-R.c12_pts_max = 400; % class 12 panel: a class with more events than this is drawn as density, not 3x3 points (EN608 unassigned swamped it)
 % panel order (user, 28 Dec 2026): the crypto panel (BL2:GL3 vs PE) moves from 11th to 8th
 o = 1:size(R.views, 1); k = find(strcmp(R.views(:, 1), 'BL2GL3') & strcmp(R.views(:, 2), 'PEest'));
 o(k) = []; o = [o(1:7) k o(8:end)];
