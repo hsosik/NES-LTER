@@ -44,6 +44,10 @@ R.view_lim{end} = [-1.0 1.1; -1.3 1.5];      % BL2-GL2 vs PE:chl: Syn region (pr
 R.views(end + 1, :) = {'runtime' 'rate' 'run time (% of acquisition)' 'events per time bin / median bin (log10)'};
 R.type_views{end + 1} = 'time'; R.view_lim{end + 1} = [];
 R.lim.runtime = [0 100]; R.lim.rate = [-2.5 2];
+% PE-triggered runs (preserved phyto_PE): no chl trigger, so chl runs down to about -2.2 (the
+% no-chl particle pile and dim Syn); the chl axis starts lower there than in chl-triggered runs,
+% where -1.3 is at the trigger. review_sample applies it per file; the viewer reads the file's lim
+R.lim_pe = struct('BL3', [-2.3 3.2]);
 % class 12 panel (Dec 2026), second panel: size against FSC for no-PE events of classes 0, 1 and
 % 12 with chl above the Euk floor (review_frame). Class 12 (high-SSC nano-Euk) has the FSC and chl
 % of ~4-6 um Euks but 10-30x their side scatter, so it sits above the Euk FSC-size diagonal at the

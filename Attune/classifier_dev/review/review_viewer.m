@@ -33,7 +33,7 @@ for v = 1:size(R.views, 1)
     lx = R.lim.(R.views{v, 1}); ly = R.lim.(R.views{v, 2});
     if ~isempty(R.view_lim{v}), lx = R.view_lim{v}(1, :); ly = R.view_lim{v}(2, :); end
     tp = ''; if isfield(R, 'type_views'), tp = R.type_views{v}; end % Syn type view overlay: '', 'diag' or 'vbox'
-    V.views{v} = struct('x', R.views{v, 1}, 'y', R.views{v, 2}, 'xlab', R.views{v, 3}, 'ylab', R.views{v, 4}, 'xlim', lx, 'ylim', ly, 'type', tp);
+    V.views{v} = struct('x', R.views{v, 1}, 'y', R.views{v, 2}, 'xlab', R.views{v, 3}, 'ylab', R.views{v, 4}, 'xlim', lx, 'ylim', ly, 'type', tp, 'own', ~isempty(R.view_lim{v})); % own: view-specific limits, not changed by a file's lim
 end
 D = struct('cruise', cruise, 'made', char(datetime('now', 'Format', 'yyyy-MM-dd HH:mm')), 'R', V);
 D.build = build;

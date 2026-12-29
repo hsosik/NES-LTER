@@ -8,10 +8,17 @@ function q = review_sample(fcsdat, fcshdr, cls, info, old, outdir, fcsname, t, p
 % Nov 2026, classification review
 
 if nargin < 10 || isempty(R), R = review_config(); end
+% PE-triggered run (GL2 trigger edge, no BL3 edge; else 'phyto_PE' in the name): lower chl axis
+te = struct(); if isfield(info, 'trigger_edges') && isstruct(info.trigger_edges), te = info.trigger_edges; end
+if isempty(fieldnames(te)), pe_run = contains(fcsname, 'phyto_PE'); else, pe_run = isfield(te, 'GL2') && ~isfield(te, 'BL3'); end
+if pe_run && isfield(R, 'lim_pe')
+    for k = fieldnames(R.lim_pe)', R.lim.(k{1}) = R.lim_pe.(k{1}); end
+end
 frame = ['frames/' regexprep(fcsname, '\.fcs$', ['.' R.format])];
 nrow = review_frame(fcsdat, fcshdr, cls, info, old, fullfile(outdir, frame), R);
 q = review_qc(cls, info, old);
 q.file = fcsname; q.time = t; q.frame = frame; q.nrow = nrow;
+if pe_run && isfield(R, 'lim_pe'), q.lim = R.lim_pe; end % per-file axis limits for the viewer
 % time-burst file: a second frame without the burst events (the page's "hide burst
 % events" toggle); the classes are the same, burst events are unassigned in both
 if isfield(info, 'trace') && isfield(info.trace, 'time_burst') && any(info.trace.time_burst)

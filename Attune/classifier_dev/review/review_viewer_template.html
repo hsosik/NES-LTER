@@ -436,7 +436,8 @@ function drawFrame() {
   rows.forEach((rn, r) => {
     R.views.forEach((v, c) => {
       const dc = grid ? c % GRIDC : c, dr = grid ? Math.floor(c / GRIDC) : r;
-      const x0 = dc * PW + ML, y0 = dr * PH + MT, lx = v.xlim, ly = v.ylim;
+      const fl = v.own ? {} : (f.lim || {}); // per-file axis limits (PE-triggered runs: lower chl axis)
+      const x0 = dc * PW + ML, y0 = dr * PH + MT, lx = fl[v.x] || v.xlim, ly = fl[v.y] || v.ylim;
       const sx = a => x0 + (a - lx[0]) / (lx[1] - lx[0]) * P, sy = a => y0 + P - (a - ly[0]) / (ly[1] - ly[0]) * P;
       s += `<svg x="${x0}" y="${y0}" width="${P}" height="${P}" viewBox="${c * (P + G)} ${r * (P + G)} ${P} ${P}"><image href="${src}" width="${iw}" height="${ih}" style="image-rendering:pixelated"/></svg>`;
       s += `<rect x="${x0}" y="${y0}" width="${P}" height="${P}" fill="none" stroke="#aaa" stroke-width=".6"/>`;
