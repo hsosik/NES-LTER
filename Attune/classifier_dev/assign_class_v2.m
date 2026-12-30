@@ -1998,6 +1998,28 @@ if any(pe3)
             ef_euk = k & dBe > -sig.crypto_euk_dB; info.n_crypto_euk_dB = sum(ef_euk); info.trace.crypto_euk_dB = ef_euk;
         end
     end
+    % Small-size crypto outliers (crypto_size_outlier, step 39, Dec 2026): crypto-type events far below
+    % the file's crypto size distribution are not cryptos (cryptophytes are nano-sized, well above Syn).
+    % Live EN617 20Jul2018A Samples 97-140: 9-14 events per file at 0.6-0.95 above Syn (just above the
+    % Syn + peeuk_size_above_syn floor), PE near Syn and chl 0.3-1.5 above Syn, against a crypto group at
+    % 1.5-2.5 above Syn; they fed the per-file low/high 2D split, which came and went from file to file.
+    % A fixed or absolute size cut does not work: crypto size differs between cruises (old-class median
+    % +0.12 to +0.75 in bead units, Syn -1.1 to -1.4) and a file can hold smaller and larger cryptos. So
+    % the test is per file and robust: only with at least min_n unsaturated crypto-type events (rare
+    % cryptos keep the Syn floor alone); reference median and robust SD (at least min_sd) of the
+    % unsaturated ones (GL2-saturated events can be a separate large group: EN644 21Aug2019c Sample(47)
+    % at 3.2 above Syn); events more than k SDs below the median are unassigned (GL2-saturated exempt).
+    % Live hold-out (300 files): 59 events in 23 files, 39 of them old-class cryptos; EN617 section 170
+    % in 24 of 41 files. Off for preserved runs (discrete_config; not tested there)
+    info.n_crypto_size_outlier = 0; info.crypto_size_med = NaN; info.crypto_size_rsd = NaN;
+    if isfield(sig, 'crypto_size_outlier') && sig.crypto_size_outlier.on
+        Q = sig.crypto_size_outlier; kc = pe3 & crypto & isfinite(F.size) & ~satG2;
+        if sum(kc) >= Q.min_n
+            ms = median(F.size(kc)); rs = max(1.4826 * mad(F.size(kc), 1), Q.min_sd); info.crypto_size_med = ms; info.crypto_size_rsd = rs;
+            so = pe3 & crypto & F.size < ms - Q.k * rs & ~satG2;
+            crypto(so) = false; pe3(so) = false; class(so) = 0; info.n_crypto_size_outlier = sum(so); info.trace.crypto_size_outlier = so;
+        end
+    end
     cr = pe3 & crypto;
     crypto_spec = crypto;
     class(pe3 & ~crypto) = 5;
@@ -2064,7 +2086,27 @@ if any(pe3)
         % 300 files change, 13 closer to the old classes, none further; EN608 every 4th file:
         % low-PE 11,481 -> 15,630, Syn clump 12,486 -> 8,044, Syn -0.06%
         info.crypto_abs = false; info.crypto_abs_cut = NaN;
-        if isfield(sig, 'crypto_abs') && sig.crypto_abs.on_split && (~isfield(sig.crypto_abs, 'split_590_only') || ~sig.crypto_abs.split_590_only || crypto_bl2_590(fcshdr, sig.crypto_abs))
+        use_abs = isfield(sig, 'crypto_abs') && sig.crypto_abs.on_split && (~isfield(sig.crypto_abs, 'split_590_only') || ~sig.crypto_abs.split_590_only || crypto_bl2_590(fcshdr, sig.crypto_abs));
+        % spectral default after the 590/40 period (crypto_abs.post_default, step 40, Dec 2026): the fixed
+        % split (crypto_abs.split, -0.60 absolute) is used on later cruises too, unless the cut falls in a
+        % dense part of the crypto spectrum: the lowest kernel density within valley_hw of the cut, over the
+        % spectrum's peak density, above post_dense_max means a group straddles the cut, and the PE steps
+        % decide as before (AR82A 02Apr2024 Sample(34): one broad low-PE cloud -0.85 to -0.45, density 0.37;
+        % AR82A 08Apr2024 Pro(24) at 0.25, ambiguous, keeps the PE steps). The PE-based 2D split came and went
+        % from file to file where the crypto spectrum is one type (EN617 20Jul2018A Samples 101-140: low-PE
+        % 2-45 per file, 2D gap 0.16-0.93 around its 0.5 limit; with the fixed cut 1-7). EN706 (every 6th
+        % file): the PE steps called the low end of the single main group low-PE (low-PE 2,741 -> 1,685); the
+        % small red group at -0.8 to -0.6 stays low-PE. Across the live hold-out low-PE sits at -0.69 to -0.79
+        % (median) and high-PE at -0.32 to -0.44. Live hold-out (299 files): used in 198, 320 events change,
+        % mostly low -> high (the main group's low-PE tail, high-PE by the user's call of 15 Dec 2026)
+        info.crypto_abs_dens = NaN;
+        if ~use_abs && isfield(sig, 'crypto_abs') && sig.crypto_abs.on_split && isfield(sig.crypto_abs, 'post_default') && sig.crypto_abs.post_default && sum(us) >= sig.crypto_abs.post_min_n
+            A0 = sig.crypto_abs; xs = dBr(us) + median(F.BL2c(sy) - F.GL3(sy)) + info.crypto_ref_offset; xs = xs(isfinite(xs));
+            gd = linspace(-1.6, 0.4, 801); fd0 = ksdensity(xs, gd, 'Bandwidth', sig.crypto_red_valley.bw);
+            cw = abs(gd - A0.split) <= A0.valley_hw; info.crypto_abs_dens = min(fd0(cw)) / max(fd0);
+            use_abs = info.crypto_abs_dens <= A0.post_dense_max;
+        end
+        if use_abs
             A = sig.crypto_abs; ca = A.split; if crypto_bl2_590(fcshdr, A), ca = A.split_590; end
             sh = median(F.BL2c(sy) - F.GL3(sy)) + info.crypto_ref_offset; %absolute = dBr + sh
             if A.valley_hw > 0  %valley search in a narrow window around the fixed cut, absolute scale
@@ -2075,7 +2117,7 @@ if any(pe3)
             else
                 info.crypto_red_valley = NaN; info.crypto_red_valley_gap = NaN;
             end
-            if isfield(A, 'self_ref') && A.self_ref, ca = crypto_self_cut(dBr(us) + sh, ca, A, PEs(us), sig.crypto_min_PE_above_syn); end %crypto-referenced cut (step 33)
+            if isfield(A, 'self_ref') && A.self_ref && crypto_bl2_590(fcshdr, A), ca = crypto_self_cut(dBr(us) + sh, ca, A, PEs(us), sig.crypto_min_PE_above_syn); end %crypto-referenced cut (step 33)
             rcut = ca - sh; info.crypto_abs = true; info.crypto_abs_cut = ca;
         end
         info.crypto_red_cut = rcut;
