@@ -572,6 +572,31 @@ if isfield(cfg.sig, 'sybr_comp')
         info.sybr_drift.flag = info.sybr_drift.value > cfg.sig.sybr_comp.flag_min;
     end
 end
+% Euk events with Syn-like BL2 in a narrow upper PE:chl band that carries on below the detritus
+% cut (euk_pe_band, Dec 2026): a PE junk line between Syn and the Euks that runs up out of the
+% unassigned low-chl cloud, which the 3-group fit above misses when it is a small share (EN655
+% CHL C07N13), when two real Euk groups merge (EN655 PE C10N13) or when the junk outnumbers the
+% Euks (EN668 CHL C007N04). Candidate groups: Euk PE:chl split at density valleys; a group that
+% is not the lowest, is narrow (SD <= max_sd), is not of cells larger than the Euks by more than
+% max_size_above (AR99 C02N16), and has at least min_cont x its size in unassigned events within
+% dchl below the detritus cut at its PE:chl (10-90%) and size (5-95%). Within a candidate group,
+% events whose BL2 lies at least min_bl2 of the way from the run's other Euks' BL2-vs-BL3 line to
+% the Syn line are unassigned. Real higher-PE Euk lines (EN727 C19N07, EN644 C08N08, TN368
+% C14N13, EN655 C07N03; user calls 30 Dec 2026) follow the Euk chl-size trend and sit at
+% 0.08-0.37 of that distance, junk at 0.77-0.84 (EN668 C007N04, EN715 C10N02, EN655 C15N22).
+% Ambiguous EN661 C12N06 (0.41) is left. Hold-out (296 CHL/PE runs, bbc5215): 322 unassigned,
+% 10 hand Euk, 240 hand-none, 72 hand Syn; whole EN655+EN668: 2,252, 41 hand Euk. Run last, on
+% the final classes it was scored on (earlier, unfinished classes widened EN668 C007N04's group
+% past max_sd), and over the time gate only (events counted; process_cruise time_gate).
+info.euk_pe_band = struct('n', 0, 'cont', [], 'modes', []);
+if isfield(cfg.sig, 'euk_pe_band') && cfg.sig.euk_pe_band.on && ismember(runtype, cfg.sig.euk_pe_band.runtypes)
+    ing = true(size(class(:))); it_ = find(strcmpi({fcshdr.par.name}, 'Time'), 1);
+    if ~isempty(it_) && isfield(cfg.sig, 'time_burst') && isfield(cfg.sig.time_burst, 'gate_frac') && cfg.sig.time_burst.gate_frac < 1
+        full_ = 1000 * etime(datevec([fcshdr.date ' ' fcshdr.stoptime]), datevec([fcshdr.date ' ' fcshdr.starttime]));
+        ing = fcsdat(:, it_) <= full_ & fcsdat(:, it_) > full_ * (1 - cfg.sig.time_burst.gate_frac); %process_cruise time_gate
+    end
+    [class, info.euk_pe_band] = euk_pe_band(class, info.features, cfg.sig.euk_pe_band, cfg.sig.detritus_max_chlSSC, ing);
+end
 info.pro = pro_completeness(info, class, cfg);
 info.discrete_cfg = cfg.sig;
 end
@@ -1006,4 +1031,41 @@ if ok(C(j, :), G)
     s.applied = true; s.n = numel(rm); s.cut_groups = cut;
 end
 rng(st);
+end
+
+
+function [class, s] = euk_pe_band(class, F, eb, dc, ing)
+% Euk PE:chl groups between density valleys; in narrow upper groups that continue below the
+% detritus cut, events with Syn-like BL2 for their BL3 are unassigned (see the call)
+s = struct('n', 0, 'cont', [], 'modes', []);
+ing = ing(:); E = ing & class(:) == 1 & isfinite(F.PEchl) & isfinite(F.chlSSC) & isfinite(F.size);
+if sum(E) < eb.min_n, return, end
+g = -3.5:0.02:1.5; f = ksdensity(double(F.PEchl(E)), g, 'Bandwidth', eb.bw);
+pk = find(f(2:end-1) >= f(1:end-2) & f(2:end-1) > f(3:end)) + 1; pk = pk(f(pk) > eb.min_peak * max(f));
+if numel(pk) < 2, return, end
+keep = pk(1);
+for j = 2:numel(pk)
+    a = keep(end); fv = min(f(a:pk(j)));
+    if fv < eb.valley * min(f(a), f(pk(j))), keep(end + 1) = pk(j); elseif f(pk(j)) > f(a), keep(end) = pk(j); end %#ok<AGROW>
+end
+s.modes = g(keep);
+if numel(keep) < 2, return, end
+bnd = zeros(1, numel(keep) - 1);
+for j = 1:numel(keep) - 1, [~, iv] = min(f(keep(j):keep(j + 1))); bnd(j) = g(keep(j) + iv - 1); end
+ed = [-Inf bnd Inf]; un = ing & class(:) == 0 & isfinite(F.PEchl) & F.chlSSC < dc & F.chlSSC >= dc - eb.dchl;
+cut = false(size(class)); s.cont = NaN(1, numel(keep));
+for j = 2:numel(keep)
+    G = E & F.PEchl >= ed(j) & F.PEchl < ed(j + 1);
+    if sum(G) < eb.min_group || 1.4826 * mad(double(F.PEchl(G)), 1) > eb.max_sd, continue, end
+    if median(F.size(G)) - median(F.size(E)) > eb.max_size_above, continue, end
+    pr = quantile(F.PEchl(G), [.1 .9]); sr = quantile(F.size(G), [.05 .95]);
+    s.cont(j) = sum(un & F.PEchl >= pr(1) & F.PEchl <= pr(2) & F.size >= sr(1) & F.size <= sr(2)) / sum(G);
+    if s.cont(j) < eb.min_cont, continue, end
+    K = E & ~G & isfinite(F.BL2); S = ing & class(:) == 2 & isfinite(F.BL2) & isfinite(F.BL3);
+    if sum(K) < eb.min_group || sum(S) < eb.min_group, continue, end
+    pk = polyfit(F.BL3(K), F.BL2(K), 1); ps = polyfit(F.BL3(S), F.BL2(S), 1);
+    be = polyval(pk, F.BL3); fr = (F.BL2 - be) ./ (polyval(ps, F.BL3) - be);
+    cut = cut | (G & fr >= eb.min_bl2);
+end
+class(cut) = 0; s.n = sum(cut);
 end
