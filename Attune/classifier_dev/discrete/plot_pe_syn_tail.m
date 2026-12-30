@@ -35,8 +35,7 @@ for k = 1:size(runs, 1)
     % size as in assign_class_v2: SSC, merged with GL1 (OD2 scatter) for large particles
     F.size = F.SSC;
     if any(isfinite(F.GL1))
-        hi = F.GL1 > log10(cfg.gl1_merge_bead(2)); mid = F.GL1 > log10(cfg.gl1_merge_bead(1)) & ~hi;
-        F.size(hi) = F.GL1(hi); F.size(mid) = log10((10.^F.SSC(mid) + 10.^F.GL1(mid)) / 2);
+        F.size = merge_scatter_size(F.SSC, F.GL1, cfg.gl1_merge_bead);
     end
     hc = double(G.class{gi}(:)); late = d(:, 1) >= min(d(hc ~= 0, 1));
     F = F(late, :); hc = hc(late);

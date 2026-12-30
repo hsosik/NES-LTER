@@ -149,9 +149,10 @@ class = zeros(n, 1);
 % SSC-H does not clip; it rolls off gradually from ~10x the 1 um bead while GL1
 % stays linear. As in batch_mergedSSC2volume, SSC and GL1 each relative to their
 % own 1 um bead peak are taken as equivalent (no fitted offset): GL1 above
-% cfg.gl1_merge_bead(2) x the 1 um bead, the mean of the two between
-% cfg.gl1_merge_bead(1) and (2) (bead units, so the window does not move with
-% the GL1 voltage; was raw GL1-H 500-1000 counts)
+% cfg.gl1_merge_bead(2) x the 1 um bead, a continuous blend from SSC to GL1 between
+% cfg.gl1_merge_bead(1) and (2) (merge_scatter_size; bead units, so the window does
+% not move with the GL1 voltage; was raw GL1-H 500-1000 counts; linear mean of the
+% two until Dec 2026, which left a gap in Euk sizes at 2x the bead)
 % Only where GL1 is OD2 green scatter: cfg.gl1_is_od2_scatter (set per cruise from
 % attune_config(cruise).OD2 == "GL1"), ref.OD2 when bead_reference knew the cruise,
 % and GL1 actually measured (no green scatter channel before Aug 2019, when OD2 sat
@@ -160,10 +161,7 @@ F.size = F.SSC;
 use_gl1 = cfg.gl1_is_od2_scatter && any(isfinite(F.GL1)) && (~isfield(ref, 'OD2') || strcmpi(ref.OD2, 'GL1'));
 info.size_from_gl1 = use_gl1;
 if use_gl1
-    hi = F.GL1 > log10(cfg.gl1_merge_bead(2));
-    mid = F.GL1 > log10(cfg.gl1_merge_bead(1)) & ~hi;
-    F.size(hi) = F.GL1(hi);
-    F.size(mid) = log10((10.^F.SSC(mid) + 10.^F.GL1(mid)) / 2);
+    F.size = merge_scatter_size(F.SSC, F.GL1, cfg.gl1_merge_bead);
 end
 sig = cfg.sig;
 % trigger edges in bead-relative units; events pile up just above them

@@ -141,11 +141,7 @@ exportgraphics(f, fullfile(od, 'field_pigment_map.png'), 'Resolution', 110)
 end
 
 function sz = merged_size(F, cfg)
-sz = F.SSC;
-hi = F.GL1 > log10(cfg.gl1_merge_bead(2));
-mid = F.GL1 > log10(cfg.gl1_merge_bead(1)) & ~hi;
-sz(hi) = F.GL1(hi);
-sz(mid) = log10((10.^F.SSC(mid) + 10.^F.GL1(mid)) / 2);
+sz = merge_scatter_size(F.SSC, F.GL1, cfg.gl1_merge_bead);
 end
 
 function ref = day_ref(gd, day, cfg)

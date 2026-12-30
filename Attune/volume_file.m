@@ -57,7 +57,7 @@ end
 function [c, row] = merge_volume(c, fcsdat, fcshdr, V)
 % underway, Aug 2019 on: SSC merged with GL1 in 1 um bead units, Attune_SC2vol
 SSCAmin = 500; %use SSC-H below this value
-GL1_merge_bead = V.GL1_merge_bead; % SSC below, GL1 above, mean of the two between (classifier_config cfg.gl1_merge_bead)
+GL1_merge_bead = V.GL1_merge_bead; % SSC below, GL1 above, continuous blend between (classifier_config cfg.gl1_merge_bead)
 sscstr = strcat("SSC-", V.SSCDIM);
 gl1str = strcat("GL1-", V.SSCDIM);
 beadSSCmean = V.beadSSCmean; beadGL1mean = V.beadGL1mean;
@@ -81,11 +81,8 @@ else
     ssc_bdnorm = fcsdat.(sscstr) ./ bSSCH;
     gl1_bdnorm = fcsdat.(gl1str) ./ bGL1H;
 end
-sscmerge_bdnorm = ssc_bdnorm;
-itemp = gl1_bdnorm > GL1_merge_bead(2);
-sscmerge_bdnorm(itemp) = gl1_bdnorm(itemp);
+sscmerge_bdnorm = merge_linear(ssc_bdnorm, gl1_bdnorm, GL1_merge_bead);
 itemp = gl1_bdnorm > GL1_merge_bead(1) & gl1_bdnorm <= GL1_merge_bead(2);
-sscmerge_bdnorm(itemp) = mean([ssc_bdnorm(itemp) gl1_bdnorm(itemp)], 2);
 itemp = itemp & fcsdat.("SSC-H") ./ fcsdat.("BL3-H") < 100; %stats without non-chl triggers with odd SSC-GL1 relationship
 row.mean_SSCA2GL1A_overlap = mean(fcsdat.("SSC-A")(itemp) ./ fcsdat.("GL1-A")(itemp));
 row.median_SSCA2GL1A_overlap = median(fcsdat.("SSC-A")(itemp) ./ fcsdat.("GL1-A")(itemp));
@@ -190,10 +187,7 @@ bS = 10.^(ref.bead_log.SSC + ref.k.SSC * log10(hvS / ref.bead_hv.SSC)); % 1 um b
 bG = 10.^(ref.bead_log.GL1 + ref.k.GL1 * log10(hvG / ref.bead_hv.GL1));
 ssc = fcsdat(:, is); ssc(ssc == 0) = 1;
 s = ssc / bS; g = fcsdat(:, ig) / bG;
-m = s;
-hi = g > W(2); mid = g > W(1) & ~hi;
-m(hi) = g(hi);
-m(mid) = (s(mid) + g(mid)) / 2;
+m = merge_linear(s, g, W);
 v = NaN(size(m)); ii = m > 0;
 [v(ii), vf] = Attune_SC2vol(m(ii), 'SSC-H', 0);
 c.volume_cubic_microns = v;
@@ -204,4 +198,12 @@ c.vol_notes = {"calibrated: " + string(datetime('now')); "using SSC-H merged wit
     sprintf('1 um bead from class_meta.ref (lab beads): log10 SSC-H %.3f at %g V, GL1-H %.3f at %g V', ...
     ref.bead_log.SSC, ref.bead_hv.SSC, ref.bead_log.GL1, ref.bead_hv.GL1); ...
     "preserved sample: live size calibration applied as is (no preservation correction)"};
+end
+
+function m = merge_linear(s, g, W)
+% SSC and GL1 relative to their 1 um bead (linear units) merged as in assign_class_v2
+% (merge_scatter_size: SSC below W, GL1 above, continuous blend between, Dec 2026)
+m = s;
+k = g > W(1);
+m(k) = 10.^merge_scatter_size(log10(max(s(k), eps)), log10(g(k)), W);
 end
