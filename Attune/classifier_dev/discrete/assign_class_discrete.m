@@ -118,7 +118,7 @@ if strcmp(runtype, 'CHL') && isfield(cfg.sig, 'claim_keep_syn') && cfg.sig.claim
 end
 info.euk_autofluor = info_pe;
 G = []; if isfield(info, 'rule_ref'), G = info.rule_ref; end %class_rules references; this wrapper's routes are marked in it
-info.pe_syn_trim = struct('applied', false, 'n', 0, 'gap', -Inf);
+info.pe_syn_trim = struct('applied', false, 'n', 0, 'gap', -Inf, 'low_peak', NaN);
 if strcmp(runtype, 'PE')
     [class, info.pe_syn_trim] = pe_syn_trim(class, info, cfg);
 end
@@ -858,9 +858,12 @@ function [class, s] = pe_syn_trim(class, info, cfg)
 % under pesyn_gap_depth of that lower peak, Syn below the valley and within
 % pesyn_near_edge of the PE trigger are unassigned. Runs without such a valley are
 % left alone (tuning PE runs: no valley found; TN368: the faint group merges with
-% the Syn, not caught)
+% the Syn, not caught). The lower peak must sit within pesyn_low_peak_max_above_band of the
+% no-chl band (info.chl_band): a lower peak further up is a second, dimmer Syn population on
+% the Syn line, which the trim would cut across at pesyn_near_edge (AR43 C05N24: 1,017 hand Syn;
+% EN608 C014N09, user call 30 Dec 2026). Lower peaks where the trim removes noise: 0.21-0.42
 g = cfg.sig; F = info.features;
-s = struct('applied', false, 'n', 0, 'gap', -Inf);
+s = struct('applied', false, 'n', 0, 'gap', -Inf, 'low_peak', NaN);
 if ~isfield(info.trigger_edges, 'GL2') || ~isfinite(g.pesyn_gap_depth), return, end
 e = info.trigger_edges.GL2;
 syn = class == 2 & isfinite(F.BL3);
@@ -883,12 +886,13 @@ if numel(x) < 200, return, end
 lm = find(fk(2:end-1) > fk(1:end-2) & fk(2:end-1) >= fk(3:end)) + 1;
 lm = lm(gk(lm) < gk(ip) - g.pesyn_gap_min_below);
 if isempty(lm), return, end
-[pl, jl] = max(fk(lm)); jl = lm(jl);
+[pl, jl] = max(fk(lm)); jl = lm(jl); s.low_peak = gk(jl);
+if isfield(g, 'pesyn_low_peak_max_above_band') && isfield(info, 'chl_band') && isfinite(info.chl_band) && gk(jl) > info.chl_band + g.pesyn_low_peak_max_above_band, return, end
 [vm, jv] = min(fk(jl:ip)); jv = jl - 1 + jv;
 if vm >= g.pesyn_gap_depth * pl || sum(x < gk(jv)) < g.pesyn_gap_min_n, return, end
 low = syn & F.BL3 < gk(jv) & F.GL2 <= e + g.pesyn_near_edge;
 class(low) = 0;
-s = struct('applied', true, 'n', sum(low), 'gap', gk(jv));
+s = struct('applied', true, 'n', sum(low), 'gap', gk(jv), 'low_peak', gk(jl));
 end
 
 function [class, s] = pe_trigger_band(class, info, g)
