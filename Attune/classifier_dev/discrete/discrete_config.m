@@ -290,6 +290,7 @@ cfg.sig.euk_low.no_trigger_floor = true; %runs without a BL3 trigger edge (PE ru
 cfg.sig.split.min_GL2 = -1.3;         %PE fit: GL2 above this where Pro are assigned (dim Pro cross the PE:chl cut; TN368 C38N24)
 cfg.sig.split.detritus_basin_unas = true; %a non-Pro basin of 50+ events peaking below the detritus cut is the particle cloud: unassigned (EN727 C06N01)
 cfg.sig.split.claim_fallback_euk = true;  %claimed events the Syn check rejects go back to Euk, not PE runs (EN706 C20N22)
+cfg.sig.split.syn_claim_cut_chl = true; %near-cut Syn claim also in CHL runs (which assign Pro), not pro runs (HB1907 C04N06: 870 hand-Syn 'Pro'; discrete 2026-12-30a)
 cfg.sig.split.syn_claim_cut_near = 0.4; cfg.sig.split.syn_claim_cut_band = 0.3; cfg.sig.split.syn_claim_cut_k = 2.5; cfg.sig.split.syn_claim_cut_gl2_above = 0.15; %PE cut within 0.4 below the Syn median: events up to 0.3 below the cut within 2.5 robust SD of the Syn size and chl join Syn, except within 0.15 of the GL2 trigger and in Pro runs (AR92 C21N19 PE; assign_class_v2 split)
 cfg.sig.synpart_cap = struct('on', true, 'max_ratio', 2, 'min_syn', 20); %class 8 unassigned where it outnumbers Syn by more than max_ratio or Syn < min_syn (EN688 C03N01 CHL; assign_class_discrete)
 cfg.sig.claim_keep_syn = true; %CHL runs: claimed Syn that v2 gives Pro but keeps as Syn without the Pro claim stay Syn (EN688 C07N17; assign_class_discrete)

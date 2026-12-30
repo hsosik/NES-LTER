@@ -63,6 +63,7 @@ if isfield(cfg.sig, 'time_break') && cfg.sig.time_break.on && ~(isfield(cfg.sig,
 end
 pro_run = strcmp(runtype, 'pro');
 assign_pro = pro_run || (strcmp(runtype, 'CHL') && cfg.sig.pro_in_chl_runs);
+if isfield(cfg.sig.split, 'syn_claim_cut_chl') && ~strcmp(runtype, 'CHL'), cfg.sig.split.syn_claim_cut_chl = false; end %near-cut Syn claim with Pro assigned: CHL runs only, not pro runs
 [cfg.sig.pe_min_PEchl, info_pe] = euk_af_cut(attune_features(fcsdat, fcshdr, ref), cfg.sig, runtype); %shared with live (euk_af_cut.m)
 if isfield(cfg.sig, 'nope') && strcmp(runtype, 'PE'), cfg.sig.nope.no_pro = true; end %no density-basin Pro in PE runs
 if ~pro_run && isfield(cfg.sig, 'nope') && isfield(cfg.sig.nope, 'lp_min_peak'), cfg.sig.nope.lp_min_peak = NaN; end %sparse large-Pro route in Pro-setting runs only (TN368 (7) pro C108N14)

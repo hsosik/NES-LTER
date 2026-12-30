@@ -8,8 +8,8 @@ function T = preserved_fileinfo(T, cruise)
 %                 or other discretes, matched to the event log by preserved_metadata)
 %   repeat        n from a '(n)' right after the sample label (a rerun of the same
 %                 sample and run type), 0 when none
-%   runtype       'CHL' (phyto_CHL_SSC), 'PE' (phyto_PE_SSC), 'pro'
-%                 (phyto_CHL_SSC_pro), 'hbac' (hbac_SYBR_SSC), or 'other'
+%   runtype       'CHL' (phyto_CHL_SSC, and phyto runs triggered on chl OR PE), 'PE' (phyto_PE_SSC),
+%                 'pro' (phyto_CHL_SSC_pro), 'hbac' (hbac_SYBR_SSC), or 'other'
 %   sizefrac      'total', 'less5', 'less20' when in the name (DY131), else ''
 %   pro_measured  1 for pro and hbac runs (SYBR-stained Pro are class 7), else 0.
 %                 Replaces the voltage rule (attune_pro_measured), which gives 0
@@ -66,6 +66,13 @@ rt = repmat("other", n, 1);
 rt(contains(name, "phyto_CHL", 'IgnoreCase', true)) = "CHL";
 rt(contains(name, "phyto_PE", 'IgnoreCase', true)) = "PE";
 rt(contains(name, "phyto_CHL_SSC_pro", 'IgnoreCase', true)) = "pro";
+% phyto runs triggered on chl OR PE (EN655, TN368 C128 'phyto_PE_CHL', trigger OR_BL3 + OR_GL2) hold
+% every chl-triggered event of a CHL run: classified and tabled as CHL runs (Pro assigned; as PE
+% runs no Pro, and their Pro became Euk; user review 30 Dec 2026)
+if all(ismember({'trigger1_parameter' 'trigger2_parameter'}, T.Properties.VariableNames))
+    orchl = startsWith(string(T.trigger1_parameter), "OR") & any([string(T.trigger1_parameter) string(T.trigger2_parameter)] == "OR_BL3", 2);
+    rt(orchl & contains(name, "phyto", 'IgnoreCase', true) & rt == "PE") = "CHL";
+end
 rt(contains(name, "hbac", 'IgnoreCase', true)) = "hbac";
 % names without a run type: the cruise's preserved_runtype (attune_cruise_settings; AR29 CHL)
 if nargin > 1 && ~isempty(cruise) && any(rt == "other")

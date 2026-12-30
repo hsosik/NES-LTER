@@ -811,7 +811,11 @@ if split_on
     % median: 40 / 32 hand Syn as Euk; EN687 (2) C10N18 PE: 189). Runs with the cut further below
     % the Syn (EN655, EN668: 0.8) are left: there the band is small Euks the hand gates leave out. Not in Pro runs
     info.split.n_syn_claim_cut = 0;
-    if ~pro_measured && isfield(sig.split, 'syn_claim_cut_near') && isfinite(sig.split.syn_claim_cut_near)
+    % (split.syn_claim_cut_chl, preserved CHL runs, dev 30 Dec 2026: also in CHL runs that assign Pro. There
+    % the trigger-cut bottom of a dim Syn cloud falls under the cut and became a Pro basin (HB1907 C04N06
+    % CHL: 870 hand-Syn "Pro", PE:chl -0.9, Syn -0.46, cut -0.65); real Pro lies 1.5 log below the Syn PE line)
+    cut_ok_ = ~pro_measured || (isfield(sig.split, 'syn_claim_cut_chl') && sig.split.syn_claim_cut_chl);
+    if cut_ok_ && isfield(sig.split, 'syn_claim_cut_near') && isfinite(sig.split.syn_claim_cut_near)
         hc = find(has_chl); s2 = k & mu.label(comp) == 2;
         if sum(s2) >= sig.syn_ref_min_n
             sP = median(F.PEchl(hc(s2)));
