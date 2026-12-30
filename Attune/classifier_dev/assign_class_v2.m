@@ -1628,7 +1628,9 @@ if isfield(edge, 'BL3')
                         max(fk(1:j - 1)) > sig.euk_gap_rise * fk(j) && sum(x < gk(j)) >= sig.euk_gap_min_pile && fk(j) < best && ...
                         pile_near_edge(fk(1:j - 1), gk(1:j - 1), edge.BL3, sig.euk_gap_pile_max_above_edge) && ...
                         ~(isfield(sig, 'euk_gap_mid_cluster') && sig.euk_gap_mid_cluster && ~pro_measured && ...
-                        mid_cluster_sig(xa, gk(j), edge.BL3 + sig.euk_gap_pile_max_above_edge, edge.BL3, sig))
+                        mid_cluster_sig(xa, gk(j), edge.BL3 + sig.euk_gap_pile_max_above_edge, edge.BL3, sig)) && ...
+                        ~(isfield(sig, 'euk_gap_cell_max_fedge') && sig.euk_gap_cell_max_fedge > 0 && ...
+                        gap_below_cells(gap_below_shape(F, cand, gk(j), edge.BL3), sig))
                     best = fk(j); info.euk_chl_gap = gk(j);
                 end
             end
@@ -1636,6 +1638,7 @@ if isfield(edge, 'BL3')
         end
     end
     euk_below_gap = F.BL3 < info.euk_chl_gap & F.size < syn_size + sig.euk_gap_size_above & ~has_pe;
+    if isfinite(info.euk_chl_gap), info.euk_gap_shape = gap_below_shape(F, cand, info.euk_chl_gap, edge.BL3); end
     class(class == 1 & euk_below_gap) = 0;
 end
 info.n_euk_below_gap = sum(euk_below_gap & info.trace.after_gmm == 1);
@@ -3550,6 +3553,26 @@ function ok = gap_euks_smaller(F, euk, g, sig)
 lo = euk & F.BL3 < g; hi = euk & F.BL3 >= g & F.BL3 < g + sig.euk_gap_shallow_window;
 ok = sum(lo) >= sig.euk_gap_min_pile && sum(hi) >= sig.euk_gap_min_pile && ...
     median(F.size(hi)) - median(F.size(lo)) > sig.euk_gap_shallow_size_below;
+end
+
+function S = gap_below_shape(F, cand, g, e)
+% shape of the population below a chl gap (v2 2026-12-29c, info.euk_gap_shape): trigger
+% noise piles on the chl edge; a small-Euk cloud is lifted off it (EN617 preserved
+% C09N11, C12N20, C13N18, C17N17: 5-9% of the events within 0.15 of the edge; every
+% accepted gap in the preserved and live hold-out sets: 16% or more)
+b = cand & F.BL3 < g; a = cand & F.BL3 >= g;
+S = struct('n', sum(b), 'rho', NaN, 'med_above_edge', NaN, 'sd_size', NaN, 'dchlSSC', NaN, 'frac_edge', NaN);
+if S.n < 10, return, end
+S.rho = corr(F.size(b), F.BL3(b), 'Type', 'Spearman');
+S.med_above_edge = median(F.BL3(b)) - e; S.sd_size = 1.4826 * mad(F.size(b), 1);
+S.frac_edge = mean(F.BL3(b) - e < 0.15);
+if sum(a) >= 10, S.dchlSSC = median(F.chlSSC(b)) - median(F.chlSSC(a)); end
+end
+
+function tf = gap_below_cells(S, sig)
+% the population below the gap is a cell cloud lifted off the chl trigger, not the
+% trigger-noise pile: few of its events lie within 0.15 of the chl edge
+tf = S.n >= 10 && S.frac_edge < sig.euk_gap_cell_max_fedge;
 end
 
 function ok = pile_near_edge(f, g, e, max_above)

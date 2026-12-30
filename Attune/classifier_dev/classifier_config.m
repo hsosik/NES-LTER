@@ -185,6 +185,7 @@ cfg.sig.euk_gap_shallow_size_below = 0.5; %... by this much in median size (log1
 cfg.sig.euk_gap_shallow_window = 0.5; %... comparing with Euks up to this far above the gap
 cfg.sig.euk_gap_rise = 1.5;        %... and density rising again below it (pile at the trigger) by at least this factor ...
 cfg.sig.euk_gap_min_pile = 20;      %... with at least this many events below the gap
+cfg.sig.euk_gap_cell_max_fedge = 0.12; %... and not above a cell cloud: under this share of the events below the gap within 0.15 of the chl edge, the dip is skipped (v2 2026-12-29c; EN617 preserved small-Euk clouds 0.05-0.09, all hold-out gaps preserved and live >= 0.156)
 cfg.sig.euk_gap_min_n = 200;        %... only with at least this many candidate particles
 cfg.sig.euk_chl_in_v2 = true;       %per-file Euk chl:size cut (euk_chl_cut) inside assign_class_v2 (live files). discrete_config keeps it off: preserved runs get the same cut in assign_class_discrete after their Pro steps
 cfg.sig.euk_chl.on = false;         %... (live and preserved; discrete_config changes only pile_gate) ...
