@@ -1937,6 +1937,16 @@ if any(pe3)
                 info.crypto_join_cut = struct('n', acc * sum(jj), 'seed', sum(sd0), 'centre', [cB cG], 'sd', [sB sG], 'accepted', acc);
             end
         end
+        % crypto_join_pechl (step 41, preserved): PE euks just above dB_cut whose size and PE:chl sit in the file's crypto group join it
+        info.n_crypto_join_pechl = 0; jpe = false(n, 1);
+        if isfield(sig, 'crypto_join_pechl') && sig.crypto_join_pechl.on
+            JP = sig.crypto_join_pechl; gq = pe3 & crypto & okB & ~satG2 & isfinite(F.size) & isfinite(F.PEchl);
+            if sum(gq) >= JP.min_n
+                ms = median(F.size(gq)); ss = max(1.4826 * mad(F.size(gq), 1), JP.min_sd); mp = median(F.PEchl(gq)); sp = max(1.4826 * mad(F.PEchl(gq), 1), JP.min_sd);
+                jq = pe3 & ~crypto & okB & ~satG2 & isfinite(dB) & dB < dB_cut + JP.above & hypot((F.size - ms) / ss, (F.PEchl - mp) / sp) <= JP.k;
+                crypto = crypto | jq; joined = joined | jq; jpe = jq; info.n_crypto_join_pechl = sum(jq); info.trace.crypto_join_pechl = jq;
+            end
+        end
         % crypto PE floor (crypto_min_PE_syn_prc, Dec 2026): a crypto has at least the PE
         % of the file's dimmest Syn (this percentile of Syn PE)
         info.crypto_PE_floor = NaN; info.n_crypto_below_floor = 0;
@@ -2022,6 +2032,19 @@ if any(pe3)
             crypto(so) = false; pe3(so) = false; class(so) = 0; info.n_crypto_size_outlier = sum(so); info.trace.crypto_size_outlier = so;
         end
     end
+    % crypto_min_chl_above_syn (step 41, preserved): a crypto carries far more chl than a Syn
+    info.n_crypto_low_chl = 0;
+    if isfield(sig, 'crypto_min_chl_above_syn') && isfinite(sig.crypto_min_chl_above_syn) && sum(syB) >= sig.min_ref_n
+        lc = pe3 & crypto & F.BL3 < median(F.BL3(syB)) + sig.crypto_min_chl_above_syn;
+        crypto(lc) = false; pe3(lc) = false; class(lc) = 0; info.n_crypto_low_chl = sum(lc); info.trace.crypto_low_chl = lc;
+    end
+    % crypto_syn_clump (step 41, preserved): unsaturated cryptos with Syn-level PE:chl and only a few Syns' chl are Syn clumps
+    info.n_crypto_syn_clump = 0;
+    if isfield(sig, 'crypto_syn_clump') && sig.crypto_syn_clump.on && sum(syB) >= sig.min_ref_n
+        Q = sig.crypto_syn_clump;
+        sc = pe3 & crypto & ~satG2 & F.PEchl > median(F.PEchl(syB)) - Q.PEchl_within & F.BL3 < median(F.BL3(syB)) + Q.max_chl_above;
+        crypto(sc) = false; pe3(sc) = false; class(sc) = 11; info.n_crypto_syn_clump = sum(sc); info.trace.crypto_syn_clump = sc;
+    end
     cr = pe3 & crypto;
     crypto_spec = crypto;
     class(pe3 & ~crypto) = 5;
@@ -2050,6 +2073,7 @@ if any(pe3)
         % low as they brighten (AR95: the saturated main-group events spilled below the
         % cut while the unsaturated main peak sat at -0.65, clear of it)
         us = cr & okB & isfinite(dB) & ~satG2;
+        if exist('jpe', 'var'), us = us & ~jpe; end % A-joined events stay out of the spectral split
         rcut = sig.crypto_red_dB;
         % red/main split against one Syn type (crypto_syn_ref_window, Nov 2026): Syn in a
         % fixed BL2-GL2 window, not all Syn. The all-Syn median BL2:GL3 moves with the
@@ -3732,10 +3756,11 @@ V = sig.crypto_red_valley; x = x(isfinite(x));
 if numel(x) < 2 * V.min_n, return, end
 g = linspace(-1.3, 0.1, 561); fd = ksdensity(x, g, 'Bandwidth', V.bw);
 lm = find([false, fd(2:end-1) < fd(1:end-2) & fd(2:end-1) <= fd(3:end), false] & g >= V.window(1) & g <= V.window(2));
-best = Inf; vcut = NaN;
+best = Inf; vcut = NaN; bestv = Inf;
 for q = lm
     r = fd(q) / min(max(fd(1:q)), max(fd(q:end)));
     if r < best, best = r; vcut = g(q); end
+    if sum(x < g(q)) >= V.min_n && sum(x >= g(q)) >= V.min_n, bestv = min(bestv, r); end % nodip_valid
 end
 if isfinite(vcut) && sum(x < vcut) >= V.min_n && sum(x >= vcut) >= V.min_n
     gap = best;
@@ -3751,7 +3776,8 @@ if isfield(V, 'far_guard') && V.far_guard
         if fd(q) / min(max(fd(1:q)), max(fd(q:end))) <= V.max_gap && sum(x < g(q)) >= V.min_n, return, end
     end
 end
-if best > V.nodip && 1.4826 * mad(x, 1) <= V.max_sd && abs(median(x) - rcut) <= V.near
+bnd = best; if isfield(V, 'nodip_valid') && V.nodip_valid, bnd = bestv; end % nodip_valid: dips with < min_n events on a side are not group boundaries
+if bnd > V.nodip && 1.4826 * mad(x, 1) <= V.max_sd && abs(median(x) - rcut) <= V.near
     if median(x) < rcut, rcut = Inf; else, rcut = -Inf; end
     valley = rcut;
 end

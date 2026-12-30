@@ -457,6 +457,13 @@ Noise and particles pile up just above each trigger (`trigger_edges`, per file),
 - **SYBR carryover correction (`sybr_comp`, step 31):** phyto runs made after SYBR-stained hbac runs pick up stain in large cells during the run; its emission reaches BL2 at 5.6 × BL1-H (bacteria in hbac runs, same voltages). The crypto low/high split (BL2:GL3, the 2D split's BL2:BL3) and the BL2-based PE estimates where GL2 saturates use BL2 − 5.6 × BL1-H (linear, at least 10% of BL2). Euk and Syn rules keep raw BL2. 249 preserved hold-out runs: +67 events agreeing with the hand LowP/HighP gates, 20 runs better, 2 worse (−3, −1).
 - **SYBR drift flag:** `class_meta.sybr_drift` holds the rise in large-cell log(BL1-H/GL4-H) from 20–40% to 80–100% of the run (large Euks and cryptos), its maximum (`value`), `flag` (above `sybr_comp.flag_min` 0.25) and `corrected`. See README, "Preserved runs: SYBR carryover".
 - **Fixed crypto cuts (`crypto_abs`, step 32) off:** preserved crypto spectra are shifted by preservation and SYBR carryover.
+- **Preserved crypto fixes (step 41, discrete 2026-12-30f; off in live runs):**
+  - `crypto_join_pechl`: PE euks up to 0.15 above the crypto spectrum cut whose size and PE:chl lie within 3 robust SDs of the file's unsaturated crypto group (at least 15) join it, and stay out of the low/high spectral split. They had been Euk with Syn (class 5): EN649 C02N03, EN655 C11N11, EN661 C13N01.
+  - `crypto_red_valley.nodip_valid`: in the one-group test, a dip with fewer than `min_n` events on one side is not a group boundary (EN649 (2) C21N05 had one group split by a shallow edge dip).
+  - `crypto_min_chl_above_syn` 0.5: cryptos need chl at least 0.5 log above the Syn median; dim, small "cryptos" below that are unassigned (AR92 C02N06). Hand cryptos sit 0.62 above Syn at their 0.1st percentile.
+  - `crypto_syn_clump`: unsaturated cryptos with PE:chl above Syn's median − 0.2 and chl less than 0.8 above Syn are Syn clumps (class 11; EN644 C29N02).
+  - 104-run check on bbc5215 (runs most changed in a 913-run subset, plus the Syn-clump runs): hand LowP/HighP agreement 7,234 → 7,473, 33 runs better, 7 worse (≤ 3 events); hand cryptos called class 5 592 → 300. The 913-run subset on 1d9a065 (A, B, D): +248, 43 better, 12 worse.
+  - Live fixes 39–40 stay off here: post hoc on the preserved hold-out, every fixed spectral cut lost (preserved low/high cryptos separate by PE, not spectrum).
 
 ## Known open problems
 
