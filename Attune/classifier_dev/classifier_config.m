@@ -347,6 +347,7 @@ cfg.sig.greenloss = struct('on', true, 'min_n', 100, 'min_frac', 0.005, 'max_fra
     'syn_min_GL2BL2', 0.2, 'max_med_diff', 0.3, 'syn_sd', 3, 'min_sd', 0.1); %... (raw GL2-A > split_min_GL2 and GL2-A - BL2-A > syn_min_GL2BL2), split pairs < max_pair_frac of its blue parts and blue-part median raw SSC-A and BL3-A within max_med_diff of those Syn: at the end, blue parts within syn_sd robust SDs (at least min_sd) of the file's other Syn in size, chl and BL2:BL3 are Syn (class 2, type 9); no other event changes
 cfg.sig.syn_ref_spec_min_n = 20;    %Syn reference PE:chl from those with a measured Syn-type spectrum (GL3 clear of floor, GL2:GL3 > syn_min_GL2GL3) when at least this many
 cfg.sig.syn_ref_group_spec = true; %Syn reference from the spectrum-tested Syn when the reference group as a whole (GL3 10x above floor) has GL2:GL3 below syn_min_GL2GL3 (AR28B 03Apr2018 C003N07 preserved, 27 Dec 2026)
+cfg.sig.syn_ref_group_max_GL2GL3 = Inf; %... or above this (off live; preserved: discrete_config)
 cfg.sig.syn_PEchl_default = -0.2;  %used when a file has no Syn
 cfg.sig.syn_size_default = -1.24;
 cfg.sig.syn_BL3_default = 0.23;    %... Syn chl and spectrum (median of 39 held-out live runs, Nov 2026)

@@ -1384,18 +1384,21 @@ syn_GL2GL3 = median(F.GL2GL3(synr)); syn_BL3 = median(F.BL3(synr));
 % named something else, so small PE events with a Syn-type spectrum and Syn-like PE:chl are
 % named Syn and set the reference, as fallback 3 (fallback 5); with none of those either,
 % the defaults (fallback 6). The junk keeps its Syn label here; syn_junk_basins takes it out
-info.syn_ref_group_GL2GL3 = NaN; info.syn_ref_group_nspec = NaN; info.syn_ref_group_n = sum(synr);
+info.syn_ref_hi = false; info.syn_ref_group_GL2GL3 = NaN; info.syn_ref_group_nspec = NaN; info.syn_ref_group_n = sum(synr);
 if isfield(sig, 'syn_ref_group_spec') && sig.syn_ref_group_spec && any(synr)
     g10_ = synr & F.GL3 > finfo.floor.GL3 + sig.comp_ratio_min_above_floor;
     sp_ = synr & F.GL3 > finfo.floor.GL3 + sig.ratio_min_above_floor & F.GL2GL3 > sig.syn_min_GL2GL3;
     if sum(g10_) >= sig.syn_ref_spec_min_n, info.syn_ref_group_GL2GL3 = median(F.GL2GL3(g10_)); end
     info.syn_ref_group_nspec = sum(sp_);
-    if info.syn_ref_group_GL2GL3 < sig.syn_min_GL2GL3
-        if sum(sp_) >= sig.syn_ref_spec_min_n
+    gmax_ = Inf; if isfield(sig, 'syn_ref_group_max_GL2GL3'), gmax_ = sig.syn_ref_group_max_GL2GL3; end
+    if info.syn_ref_group_GL2GL3 < sig.syn_min_GL2GL3 || info.syn_ref_group_GL2GL3 > gmax_
+        sp_ = sp_ & F.GL2GL3 < gmax_;
+        hi_ = info.syn_ref_group_GL2GL3 > gmax_; info.syn_ref_hi = hi_; % junk above the Syn spectrum: its few clean events are no reference, go to the PE-event fallback (AR29 C56N6 CHL, Dec 2026)
+        if ~hi_ && sum(sp_) >= sig.syn_ref_spec_min_n
             synr = sp_; info.syn_ref_fallback = 4;
         else
             sp3_ = pe_ab_ & has_pe & F.size <= sig.syn_ref_max_size & F.GL3 > finfo.floor.GL3 + sig.ratio_min_above_floor & ...
-                F.GL2GL3 > sig.syn_min_GL2GL3 & abs(F.PEchl - sig.syn_PEchl_default) < sig.syn_PEchl_tol;
+                F.GL2GL3 > sig.syn_min_GL2GL3 & F.GL2GL3 < gmax_ & abs(F.PEchl - sig.syn_PEchl_default) < sig.syn_PEchl_tol;
             if isfield(sig, 'syn_ref_pe_min_n') && sum(sp3_) >= sig.syn_ref_pe_min_n
                 class(sp3_) = 2; syn = class == 2; synr = sp3_; info.syn_ref_fallback = 5;
             else
@@ -1448,6 +1451,7 @@ end
 % types at ~0.26 and ~0.4 in AR92), so accept the range spanned by this file's Syn
 % components (those with a Syn-type spectrum measured clear of the GL3 floor), not one centre
 syn_range = syn_ratio_range(mu, syn_GL2GL3, sig);
+if info.syn_ref_hi && isfinite(syn_GL2GL3), syn_range = [syn_GL2GL3 syn_GL2GL3]; end % the Syn components are the junk: window on the rebuilt reference
 % PE:chl below Syn (PE euks) uses the fixed tolerance; size uses it widened to the
 % file's Syn spread; more PE per chl than Syn is allowed further (dim-chl Syn near the
 % chl trigger edge or detected by PE alone), up to syn_PEchl_sd robust SDs
