@@ -1163,6 +1163,16 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
                 if isfinite(gp) && isfinite(gs), near = near & v(ic) < (gp + gs) / 2; end
                 info.split.claim_spec_mid = (gp + gs) / 2;
             end
+            % ... and not below the Pro basins' own chl range (split.claim_pro_floor_p, percentile of
+            % the basin Pro BL3): below it the claim reaches the trigger pile under the Pro cluster,
+            % neither Syn nor Pro, so those events are unassigned (AR38 C18N03 pro: 421 of 751
+            % claimed below the basin Pro 2nd percentile, 1 hand Pro; the rest 229 hand Pro)
+            info.split.n_claim_below_pro = 0;
+            if isfield(sig.split, 'claim_pro_floor_p') && ~isempty(sig.split.claim_pro_floor_p) && numel(tp) >= 20
+                fl_ = prctile(F.BL3(tp), sig.split.claim_pro_floor_p);
+                lo_ = near & F.BL3(ic) < fl_;
+                class(ic(lo_)) = 0; near = near & ~lo_; info.split.n_claim_below_pro = sum(lo_); info.split.claim_pro_floor = fl_;
+            end
             class(ic(near)) = 7; info.trace.pro_src(ic(near)) = 6; info.split.n_claim_to_pro = sum(near); info.split.claim_to_pro = ic(near);
         end
         % a Pro basin's sparse edge (below nope.floor x its peak) is not Euk: unassigned
