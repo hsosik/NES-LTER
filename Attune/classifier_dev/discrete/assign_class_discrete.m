@@ -148,7 +148,7 @@ if strcmp(runtype, 'CHL') && isfield(cfg.sig, 'claim_keep_syn') && cfg.sig.claim
 end
 info.euk_autofluor = info_pe;
 G = []; if isfield(info, 'rule_ref'), G = info.rule_ref; end %class_rules references; this wrapper's routes are marked in it
-info.pe_syn_trim = struct('applied', false, 'n', 0, 'gap', -Inf, 'low_peak', NaN);
+info.pe_syn_trim = struct('applied', false, 'n', 0, 'gap', -Inf, 'low_peak', NaN, 'offline_resid', NaN, 'offline', false);
 if strcmp(runtype, 'PE')
     [class, info.pe_syn_trim] = pe_syn_trim(class, info, cfg);
 end
@@ -924,7 +924,7 @@ function [class, s] = pe_syn_trim(class, info, cfg)
 % the Syn line, which the trim would cut across at pesyn_near_edge (AR43 C05N24: 1,017 hand Syn;
 % EN608 C014N09, user call 30 Dec 2026). Lower peaks where the trim removes noise: 0.21-0.42
 g = cfg.sig; F = info.features;
-s = struct('applied', false, 'n', 0, 'gap', -Inf, 'low_peak', NaN);
+s = struct('applied', false, 'n', 0, 'gap', -Inf, 'low_peak', NaN, 'offline_resid', NaN, 'offline', false);
 if ~isfield(info.trigger_edges, 'GL2') || ~isfinite(g.pesyn_gap_depth), return, end
 e = info.trigger_edges.GL2;
 syn = class == 2 & isfinite(F.BL3);
@@ -948,12 +948,25 @@ lm = find(fk(2:end-1) > fk(1:end-2) & fk(2:end-1) >= fk(3:end)) + 1;
 lm = lm(gk(lm) < gk(ip) - g.pesyn_gap_min_below);
 if isempty(lm), return, end
 [pl, jl] = max(fk(lm)); jl = lm(jl); s.low_peak = gk(jl);
-if isfield(g, 'pesyn_low_peak_max_above_band') && isfield(info, 'chl_band') && isfinite(info.chl_band) && gk(jl) > info.chl_band + g.pesyn_low_peak_max_above_band, return, end
 [vm, jv] = min(fk(jl:ip)); jv = jl - 1 + jv;
+if isfield(g, 'pesyn_low_peak_max_above_band') && isfield(info, 'chl_band') && isfinite(info.chl_band) && gk(jl) > info.chl_band + g.pesyn_low_peak_max_above_band
+    % second, dimmer group well above the no-chl band: kept as Syn when it continues the Syn
+    % PE-chl line (AR43 C05N24, hand Syn), unassigned whole when it sits off that line
+    % (EN608 C014N09: 0.42 above, not hand Syn; user call 31 Dec 2026)
+    if ~isfield(g, 'pesyn_offline_resid') || ~isfinite(g.pesyn_offline_resid) || vm >= g.pesyn_gap_depth * pl, return, end
+    lo2 = syn & F.BL3 < gk(jv); up2 = syn & F.BL3 >= gk(jv);
+    if sum(lo2) < g.pesyn_gap_min_n || sum(up2) < g.pesyn_gap_min_n, return, end
+    b_ = robustfit(F.BL3(up2), F.GL2(up2)); r_ = F.GL2 - (b_(1) + b_(2) * F.BL3);
+    s.offline_resid = median(r_(lo2));
+    if s.offline_resid < g.pesyn_offline_resid, return, end
+    class(lo2) = 0;
+    s.applied = true; s.n = sum(lo2); s.gap = gk(jv); s.low_peak = gk(jl); s.offline = true;
+    return
+end
 if vm >= g.pesyn_gap_depth * pl || sum(x < gk(jv)) < g.pesyn_gap_min_n, return, end
 low = syn & F.BL3 < gk(jv) & F.GL2 <= e + g.pesyn_near_edge;
 class(low) = 0;
-s = struct('applied', true, 'n', sum(low), 'gap', gk(jv), 'low_peak', gk(jl));
+s.applied = true; s.n = sum(low); s.gap = gk(jv); s.low_peak = gk(jl);
 end
 
 function [class, s] = pe_trigger_band(class, info, g)
