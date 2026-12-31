@@ -24,6 +24,7 @@ cfg.sig.euk_gap_mid_cluster = false; %Euk chl-gap mid-cluster test (assign_class
 cfg.sig.sybr_comp.on = true; %SYBR carryover correction for the crypto split and BL2-based PE (step 31; README "Preserved runs: SYBR carryover")
 cfg.sig.crypto_abs.on_split = false; cfg.sig.crypto_abs.on_spec = false; %step 32 is live-only: preserved crypto spectra are shifted (preservation, SYBR carryover; step 31 handles them)
 cfg.sig.crypto_join_pechl.on = true; cfg.sig.crypto_red_valley.nodip_valid = true; cfg.sig.crypto_min_chl_above_syn = 0.5; cfg.sig.crypto_syn_clump.on = true; %step 41 (Dec 2026): preserved crypto fixes; 104-run check on bbc5215: hand LowP/HighP agreement 7,234 -> 7,473, 33 runs better, 7 worse (<= 3 events)
+cfg.sig.crypto_euk5_spec.on = true; cfg.sig.crypto_euk5_spec.fallback = true; %step 42: Euk with Syn below the crypto median BL2:GL3 + 0.35 (else the Syn median - 0.35) -> crypto
 cfg.sig.crypto_size_outlier.on = false; %step 39 is live-only (not tested on preserved runs; step 40 is off with crypto_abs.on_split)
 % PE detected: above the preserved Euks' autofluorescence (Euk 95th percentile -1.42,
 % PE euk 5th -1.15); live -2.2

@@ -2859,6 +2859,40 @@ if sig.euksyn_pe_shift
         end
     end
 end
+% crypto_euk5_spec (step 42, preserved): Euk with Syn (class 5) whose PE spectrum
+% is the cryptos', not Syn's: BL2:GL3 (SYBR-corrected BL2 where applied) below the run's
+% crypto median + margin, GL3 usable. Without a crypto group (fewer than min_n unsaturated
+% cryptos with usable GL3) the cut is the Syn median - fallback_below_syn, if fallback is on.
+% Moved events: GL2-saturated -> high-PE crypto (4); else the nearer of the run's class-3 and
+% class-4 medians in BL2:GL3, or, with neither, red (3) below Syn + crypto_red_dB.
+info.n_crypto_euk5_spec = 0;
+if isfield(sig, 'crypto_euk5_spec') && sig.crypto_euk5_spec.on && any(class == 5)
+    Q = sig.crypto_euk5_spec; b2 = F.BL2; if isfield(F, 'BL2c'), b2 = F.BL2c; end
+    xd = b2 - F.GL3; okd = gl3ok & isfinite(xd);
+    c3 = class == 3 & okd & ~satG2; c4 = class == 4 & okd & ~satG2; sy5 = class == 2 & okd & ~satG2;
+    cut = NaN;
+    if sum(c3 | c4) >= Q.min_n
+        cut = median(xd(c3 | c4)) + Q.margin;
+    elseif Q.fallback && sum(sy5) >= sig.min_ref_n
+        cut = median(xd(sy5)) - Q.fallback_below_syn;
+    end
+    info.crypto_euk5_cut = cut;
+    if isfinite(cut)
+        mv = class == 5 & okd & xd < cut;
+        if any(mv)
+            lab = 4 * ones(n, 1);
+            if sum(c3) >= 3 && sum(c4) >= 3
+                m3 = median(xd(c3)); m4 = median(xd(c4)); lab(abs(xd - m3) < abs(xd - m4)) = 3;
+            elseif sum(c3) >= 3 && sum(c4) < 3
+                lab(:) = 3;
+            elseif sum(c3) < 3 && sum(c4) < 3 && sum(sy5) >= sig.min_ref_n
+                lab(xd < median(xd(sy5)) + sig.crypto_red_dB) = 3;
+            end
+            lab(satG2) = 4;
+            class(mv) = lab(mv); info.n_crypto_euk5_spec = sum(mv); info.trace.crypto_euk5_spec = mv; info.rule_ref.crypto_spec(mv) = true; %crypto-type spectrum for the final class_rules check
+        end
+    end
+end
 % Pro in runs without Pro settings (Nov 2026): their chl trigger cuts the Pro cluster,
 % and the part above it was left unassigned, by the Euk chl gap (flag 2: AE2426
 % 08Nov alternating Euk runs, ~30% of the neighbouring Pro runs' Pro lie above the Euk
