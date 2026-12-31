@@ -214,7 +214,7 @@ Called dim and bright crypto (`Crypto_dim`, `Crypto_bright`) before 2 Dec 2026. 
 
 ### 5 Euk with Syn
 
-Possible grazers with ingested Syn, or Syn attached: Syn-like PE spectrum, about one Syn's PE, Euk-level chl.
+Pigmented nano-Euks carrying Syn-type PE: Syn-like PE spectrum (BL2:GL3 at Syn's, not the cryptos'), Euk-level chl of their own, size at the large end of the Euks (often crypto-sized). PE is mostly about one Syn's worth (median 0.9 Syn equivalents, half of events 0.5–1.5, about 16% above 2.5) and rises with chl within a run (slope about 0.86 after removing chl spillover into GL2, PE:chl spread about 0.15 log, with no steps at whole Syns). Not chance coincidences with one Syn (PE would not track chl) and not heterotrophic grazers (chl stays Euk-level after removing a Syn's chl, and PE:chl is about 1 log below Syn's). Mixotrophs with ingested, partly digested Syn and cells with their own Syn-type PE both fit; cytometry cannot tell which (118 preserved runs, 31 Dec 2026). Hand LowP/HighP gates often include them because those gates follow PE:chl, not spectrum; that does not make them cryptos (user call 31 Dec 2026).
 - **Routes:** PE euks with a non-crypto spectrum; Syn-check rejects with a Syn-like spectrum and PE:chl between the Euks' and Syn − `peeuk_PEchl_below_syn`; the catch-all; large cells (`large_euk`, live; see 1 Euk), including large cells with Syn-type PE far beyond clump size.
 - **Rules:**
   - Pigment present.
