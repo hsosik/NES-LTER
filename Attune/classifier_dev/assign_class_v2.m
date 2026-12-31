@@ -808,8 +808,32 @@ lab(d2own > chi2inv(cfg.outlier_p, size(X, 2))) = 0;
 sp_keep = true(n, 1); sp_claim = false(n, 1);
 if split_on
     k = sp_pe(has_chl);
+    % PE:chl valley under the Syn (syn_claim_valley, preserved): where the events at the Syn's size
+    % and chl have a second, lower PE:chl mode, neither Syn claim below takes events under the valley
+    % between them: those are the top of that population (small Euks), not dim-PE Syn (EN617
+    % preserved C12N20 CHL: valley -0.62, Euk mode -1.28; 213 near-cut and ~100 component claims)
+    info.split.claim_valley = NaN;
+    v_below = false(sum(has_chl), 1); %events under the valley not smaller or dimmer than the Syn: the population under it (small Euks) is larger and brighter
+    if isfield(sig, 'syn_claim_valley') && isfinite(sig.syn_claim_valley)
+        hcv = find(has_chl); s2v = k & mu.label(comp) == 2;
+        if sum(s2v) >= sig.syn_ref_min_n
+            sPv = median(F.PEchl(hcv(s2v))); sSv = median(F.size(hcv(s2v))); dSv = 1.4826 * mad(F.size(hcv(s2v)), 1);
+            sBv = median(F.BL3(hcv(s2v))); dBv = 1.4826 * mad(F.BL3(hcv(s2v)), 1); kv = sig.split.syn_claim_cut_k;
+            w_ = abs(F.size(hcv) - sSv) < kv * dSv & abs(F.BL3(hcv) - sBv) < kv * dBv;
+            if sum(w_) >= sig.syn_ref_min_n
+                [fv, gv] = ksdensity(F.PEchl(hcv(w_)), linspace(sPv - 1.8, sPv, 80), 'Bandwidth', 0.05);
+                for jv = numel(gv) - 1:-1:2
+                    if gv(jv) > sPv - 0.1, continue, end
+                    if fv(jv) <= fv(jv - 1) && fv(jv) <= fv(jv + 1) && fv(jv) < sig.syn_claim_valley * max(fv(1:jv - 1)) && fv(jv) < sig.syn_claim_valley * max(fv(jv + 1:end))
+                        info.split.claim_valley = gv(jv); v_below = F.size(hcv) > sSv - kv * dSv & F.BL3(hcv) > sBv - kv * dBv & F.PEchl(hcv) <= gv(jv); break
+                    end
+                end
+            end
+        end
+    end
     if isfield(sig.split, 'syn_claim_p')
         cl = ~k & mu.label(comp) == 2 & d2own <= chi2inv(sig.split.syn_claim_p, size(X, 2));
+        cl = cl & ~v_below; %(not events smaller or dimmer than the Syn: AR43 C04N22 CHL trigger-edge noise in a wide Syn component stays claimed)
         k = k | cl; info.split.n_syn_claim = sum(cl); sp_claim(has_chl) = cl;
     end
     % ... and, where the file's PE cut sits close below the Syn (split.syn_claim_cut_near; preserved),
@@ -835,6 +859,8 @@ if split_on
                 % ... not at the PE trigger, where the Syn line meets the particle pile (EN668 dup C002N17 PE:
                 % 841 hand-none events within 0.2 of the GL2 trigger)
                 if isfield(edge, 'GL2'), c2 = c2 & F.GL2(hc) > edge.GL2 + sig.split.syn_claim_cut_gl2_above; end
+                % ... not below the PE:chl valley under the Syn (syn_claim_valley, above)
+                c2 = c2 & ~v_below;
                 lab(c2) = 2; k = k | c2; info.split.n_syn_claim_cut = sum(c2); sp_claim(has_chl) = sp_claim(has_chl) | c2;
             end
         end
@@ -1642,7 +1668,7 @@ if isfield(edge, 'BL3')
                         ~(isfield(sig, 'euk_gap_mid_cluster') && sig.euk_gap_mid_cluster && ~pro_measured && ...
                         mid_cluster_sig(xa, gk(j), edge.BL3 + sig.euk_gap_pile_max_above_edge, edge.BL3, sig)) && ...
                         ~(isfield(sig, 'euk_gap_cell_max_fedge') && sig.euk_gap_cell_max_fedge > 0 && ...
-                        gap_below_cells(gap_below_shape(F, cand, gk(j), edge.BL3), sig))
+                        gap_below_cells(gap_below_shape(F, cand, gk(j), edge.BL3), sig) && ~gap_below_small(F, cand, gk(j), syn_size, sig))
                     best = fk(j); info.euk_chl_gap = gk(j);
                 end
             end
@@ -3685,6 +3711,14 @@ function tf = gap_below_cells(S, sig)
 % the population below the gap is a cell cloud lifted off the chl trigger, not the
 % trigger-noise pile: few of its events lie within 0.15 of the chl edge
 tf = S.n >= 10 && S.frac_edge < sig.euk_gap_cell_max_fedge;
+end
+
+function tf = gap_below_small(F, cand, g, syn_size, sig)
+% the population below a chl gap is much smaller than Syn (euk_gap_cell_min_dsyn): trigger noise
+% lifted off the chl edge, not a small-Euk cloud (EN608 preserved C019N09 CHL: 0.61-0.78 smaller;
+% EN617 preserved small-Euk clouds 0.21-0.38 larger than Syn)
+tf = isfield(sig, 'euk_gap_cell_min_dsyn') && isfinite(sig.euk_gap_cell_min_dsyn) && isfinite(syn_size) && ...
+    median(F.size(cand & F.BL3 < g)) - syn_size < sig.euk_gap_cell_min_dsyn;
 end
 
 function ok = pile_near_edge(f, g, e, max_above)

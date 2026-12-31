@@ -759,6 +759,12 @@ if isfield(g, 'lp_pile_test') && g.lp_pile_test && isfield(info.trigger_edges, '
         s.rejected_pile = true; return
     end
 end
+% ... and not much smaller than the Syn (lp_min_dsyn): large Pro are Syn-sized or larger; a group
+% well below the Syn size is dim small Euks or noise lifted off the trigger (EN608 preserved
+% settings_C019N09(1) CHL: 342 false Pro, group size 0.49 below Syn; real large-Pro groups in the
+% hold-out sets -0.25 to +0.28, AR61B, AR92 C12N02)
+s.dsyn = s.mu(1, 3) - syn_size;
+if isfield(g, 'lp_min_dsyn') && isfinite(g.lp_min_dsyn) && s.dsyn < g.lp_min_dsyn, s.rejected_small = true; return, end
 class(pro) = 7;
 s.accepted = true; s.n = numel(pro); s.method = 'gmm';
 end
