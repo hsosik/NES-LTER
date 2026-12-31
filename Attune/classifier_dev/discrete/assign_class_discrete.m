@@ -61,6 +61,36 @@ if isfield(cfg.sig, 'time_break') && cfg.sig.time_break.on && ~(isfield(cfg.sig,
         return
     end
 end
+% gated, burst-free events only (gate_only, time_drop.m, discrete 2026-12-30g): every fit, density split
+% and class decision uses only the events that are counted. The time tests run first, on the whole
+% run (assign_class_v2 time_tests_only: junk bursts, slow-flow and no-event bins over the time
+% gate); the classifier then runs once on the events inside the time gate (last gate_frac of
+% acquisition, process_cruise time_gate) and outside those bins, with the time tests off. Events
+% left out are unassigned; the time tests, their share of run time (volume) and the features of
+% left-out events come from the whole-run time tests (user call 30 Dec 2026: junk and the
+% settling start decide nothing). Hold-out (399 CHL/PE/pro runs, scored in the gate): median
+% agreement 0.9498 -> 0.9492, mean +0.0006, 34 better / 26 worse; class totals within 0.1%.
+% EN695 CHL C03N06: a sparse trigger-edge smear passes the Pro basin test (102 false Pro;
+% basin test fragile on sparse patches, user call 30 Dec 2026)
+if isfield(cfg.sig, 'gate_only') && cfg.sig.gate_only && ~(isfield(cfg.sig, 'gate_only_inner') && cfg.sig.gate_only_inner)
+    n_ = size(fcsdat, 1); cq = cfg; cq.sig.time_tests_only = true;
+    [~, infoq] = assign_class_v2(fcsdat, fcshdr, ref, cq, strcmp(runtype, 'pro') || (strcmp(runtype, 'CHL') && cfg.sig.pro_in_chl_runs));
+    keep = true(n_, 1); it_ = find(strcmpi({fcshdr.par.name}, 'Time'), 1);
+    if ~isempty(it_) && isfield(cfg.sig.time_burst, 'gate_frac') && cfg.sig.time_burst.gate_frac < 1
+        full_ = 1000 * etime(datevec([fcshdr.date ' ' fcshdr.stoptime]), datevec([fcshdr.date ' ' fcshdr.starttime]));
+        if full_ > 0, keep = fcsdat(:, it_) <= full_ & fcsdat(:, it_) > full_ * (1 - cfg.sig.time_burst.gate_frac); end
+    end
+    tq_ = {'time_burst' 'late_start' 'start_transient'};
+    for q = 1:numel(tq_), if isfield(infoq.trace, tq_{q}) && numel(infoq.trace.(tq_{q})) == n_, keep = keep & ~infoq.trace.(tq_{q})(:); end, end
+    infoq.gate_only = struct('n_kept', sum(keep), 'n_left_out', sum(~keep));
+    if sum(keep) < 100 % almost nothing counted: all unassigned
+        class = zeros(n_, 1); info = infoq; return
+    end
+    [class2, info2] = assign_class_discrete(fcsdat(keep, :), fcshdr, ref, time_drop('off', cfg), runtype);
+    info = time_drop('merge', infoq, info2, keep);
+    class = zeros(n_, size(class2, 2), 'like', class2); class(keep, :) = class2;
+    return
+end
 pro_run = strcmp(runtype, 'pro');
 assign_pro = pro_run || (strcmp(runtype, 'CHL') && cfg.sig.pro_in_chl_runs);
 if isfield(cfg.sig.split, 'syn_claim_cut_chl') && ~strcmp(runtype, 'CHL'), cfg.sig.split.syn_claim_cut_chl = false; end %near-cut Syn claim with Pro assigned: CHL runs only, not pro runs

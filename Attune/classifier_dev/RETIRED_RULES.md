@@ -73,6 +73,12 @@ All of them are in commit `9ceac0e`, the last commit with the code. To read one:
 - **Why off:** its settings were never defined, so it never ran in the current code. Using all Euks, it removed Syn in summer files: at that step the Euks still hold cryptos, and large Euks show chl spillover in PE. Using only small Euks, it removed none of the pile and cut real Syn in 3–4 files.
 - **Results:** README "Euk no-PE noise floor".
 
+## Junk-first second pass (`burst_first`)
+
+- **What it did:** live runs with a time burst, late start or start transient were classified again with those events left out of split-Syn pairing, the green-loss tests and the Euk autofluorescence cut (`pre_drop`). Later steps still saw them.
+- **Why off:** replaced by `time_drop` (v2 2026-12-30b), which classifies only the kept events, so the junk is out of every step. HRS2303 2May2023(3) Sample(9): with the burst in, the Euk chl gap sat at chl 0.43 and cut 249 small Euks.
+- **Results:** CLASSIFIER_RULES.md, "Only the kept events are classified".
+
 ## Settings removed without code
 
 - `catchall_peeuk_det`: never read. Catch-all PE euks get the detritus test through `class_rules`.

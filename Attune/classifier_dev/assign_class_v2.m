@@ -61,10 +61,10 @@ if isfield(sig, 'time_break') && sig.time_break.on && ~(isfield(sig, 'time_break
         return
     end
 end
-% pre_drop: events known beforehand to be junk (time-burst and late-start events, from the
-% burst_first pass below) are left out of split-Syn pairing, green-loss tests and euk_af_cut
+% pre_drop: events known beforehand to be junk, left out of split-Syn pairing, green-loss tests and
+% euk_af_cut (set by the retired burst_first pass; time_drop now classifies the kept events only)
 pdrop = false(n, 1); if isfield(sig, 'pre_drop') && numel(sig.pre_drop) == n, pdrop = logical(sig.pre_drop(:)); end
-fcsdat0 = fcsdat; %as read (split-Syn merging below rewrites green-laser columns): the burst_first pass starts from it
+fcsdat0 = fcsdat; %as read (split-Syn merging below rewrites green-laser columns): the time_drop run on the kept events starts from it
 % PE under green is read from the file parameter of physical GL2 (575/36): file GL2 from
 % Aug 2019, file GL1 before (layout 'v2019', ref.chan from attune_config; file GL2 was 620/15)
 pea = 'GL2-A';
@@ -296,7 +296,7 @@ end
 % above max_AH are slow; bins with
 % fewer than min_n of them take the state of the nearest bins with enough (slow when those on
 % both sides are slow); guard bins on each side join. Slow events are handled as time-burst
-% events (unassigned, left out of every rule and, by burst_first, of split pairing; their run
+% events (unassigned, left out of every rule, split pairing included (time_drop); their run
 % time out of the volume through time_burst.frac_time); slow_flow.frac_time is their share of
 % run time on its own (class_meta.slow_flow_frac; a file above exclude_file_above is excluded
 % by default: review page, tables). Preserved runs (discrete_config): measured over the time
@@ -306,7 +306,7 @@ if isfield(sig, 'slow_flow') && sig.slow_flow.on && isfield(info.time_burst, 'ed
     SF = sig.slow_flow; be_ = info.time_burst.edges; nbn = numel(be_) - 1;
     [~, ~, bi_] = histcounts(fcsdat(:, find(strcmp(pn, 'Time'), 1)), be_);
     ah_ = fcsdat(:, find(strcmp(pn, 'FSC-A'), 1)) ./ max(fcsdat(:, find(strcmp(pn, 'FSC-H'), 1)), 1);
-    fl_ = (F.BL3 > chl_min + SF.fl_above | F.GL2 > pe_min + SF.fl_above) & bi_ > 0; %clearly fluorescent, pre_drop events included (the burst_first pass must find the same slow bins); (the trigger-level pile, ~87% of AR29 events, has normal pulses throughout)
+    fl_ = (F.BL3 > chl_min + SF.fl_above | F.GL2 > pe_min + SF.fl_above) & bi_ > 0; %clearly fluorescent, pre_drop events included; (the trigger-level pile, ~87% of AR29 events, has normal pulses throughout)
     mAH = nan(1, nbn);
     for i = 1:nbn, e_ = fl_ & bi_ == i; if sum(e_) >= SF.min_n, mAH(i) = median(ah_(e_)); end, end
     v_ = isfinite(mAH); s_ = v_ & mAH > SF.max_AH;
@@ -473,17 +473,27 @@ if isfield(sig, 'start_transient') && any(strcmp(pn, 'Time')) && ~(isfield(sig.t
     end
 end
 info.trace.start_transient = start_tr;
-% burst_first (sig.burst_first, Dec 2026): split-Syn pairing, the green-loss tests and the Euk
-% autofluorescence PE:chl cut (euk_af_cut) ran above on all events, before bursts and late
-% starts were found; with any found, classify again with them left out of those steps too
-% (pre_drop), so junk decides nothing. Tested on all 539 burst/late-start files of AR28B,
-% HRS2303, AR92, HRS2601, EN608: 237 of 17.1 million events changed (56 files), the PE:chl cut
-% moved in 218 files (median 0.02; AR28B 03Apr2018A Sample(45) -0.93 to -2.91, low-PE crypto
-% 9 to 47), split pairs in 3 (EN608 05Feb2018B Sample(59) 39 to 4); bursts and late starts found
-% the same in both passes (user call 15 Dec 2026: junk out before every class decision)
-if isfield(sig, 'burst_first') && sig.burst_first && ~any(pdrop) && any(time_burst | late_start | start_tr)
-    cfg.sig.pre_drop = time_burst | late_start | start_tr;
-    [class, info] = assign_class_v2(fcsdat0, fcshdr, ref, cfg, pro_measured);
+% time tests first (time_drop.m, v2 2026-12-30b / discrete 2026-12-30g): the tests above use only
+% features, trigger edges and the chl/PE floors. time_tests_only: return here (preserved wrapper: it then drops
+% the events itself, with the time gate). time_drop (live): with any events left out, classify
+% once more on the kept events only and merge; junk decides nothing (user calls 15 and 30 Dec 2026).
+% Replaces burst_first (15 Dec), which re-ran with the junk left out of split pairing, green-loss
+% tests and euk_af_cut only. Live hold-out (300 files): 13 change, 11 by < 20 events; HRS2303
+% 2May2023(3) S9 Euk 635 -> 884 (no false Euk chl gap from the burst), 04May2023(7) S38 3,402 ->
+% 3,234 (gap now found; the cut low-chl cloud is particles, user call 30 Dec 2026)
+if isfield(sig, 'time_tests_only') && sig.time_tests_only
+    class = zeros(n, 1); info.features = F; info.syn_type = zeros(n, 1, 'uint8'); info.flag = zeros(n, 1, 'uint8');
+    return
+end
+drop_ = time_burst | late_start | start_tr;
+if isfield(sig, 'time_drop') && sig.time_drop && ~(isfield(sig, 'time_drop_inner') && sig.time_drop_inner) && any(drop_)
+    info.features = F; info.syn_type = zeros(n, 1, 'uint8'); info.flag = zeros(n, 1, 'uint8');
+    if sum(~drop_) < 100 % almost nothing kept: all unassigned
+        class = zeros(n, 1); return
+    end
+    [class2, info2] = assign_class_v2(fcsdat0(~drop_, :), fcshdr, ref, time_drop('off', cfg), pro_measured);
+    info = time_drop('merge', info, info2, ~drop_);
+    class = zeros(n, size(class2, 2), 'like', class2); class(~drop_, :) = class2;
     return
 end
 X = [F.size F.BL3 F.PEchl F.GL2GL3];
