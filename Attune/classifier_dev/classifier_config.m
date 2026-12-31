@@ -68,6 +68,7 @@ cfg.sig.peeuk_spill_sd = 3;         %PE present on large particles: PE:chl this 
 cfg.sig.peeuk_spill_min_n = 50;     %... when there are at least this many large Euks (else fixed pe_min_PEchl / peeuk_min_GL2)
 cfg.sig.peeuk_spill_peak_rel = 0.3; %... upper mode peak at least this fraction of the dominant (spillover) peak ...
 cfg.sig.peeuk_spill_min_sep = 0.6;  %... at least this far above it (log10 PE:chl; two Euk modes without PE: 0.4-0.6) ...
+cfg.sig.peeuk_spill_local = struct('on', true, 'bin', 0.25, 'min_n', 8, 'max_above', 1.2, 'sd', 3); %step 43: bright large Euks' spillover, chl bin by chl bin (lower quartile + sd spill SDs; bins more than max_above over the linear trend skipped; 1:1 with chl past the last bin); raises the linear floor only (AR92 14Aug2025(3) S17)
 cfg.sig.peeuk_spill_max_valley = 0.6; %... with the valley density at most this fraction of the lower peak (PE modes 0.36-0.49; Euk modes 0.68-0.87)
 % class 6, PE euk cluster: Euk-with-Syn (5) events forming one compact population with
 % their own PE. PE:chl and GL2:GL3 robust SDs of the class-5 events (usable spectra) at

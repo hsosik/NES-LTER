@@ -1882,6 +1882,35 @@ if sum(eub) >= sig.peeuk_spill_min_n
     % the trigger pile and split parts are tested on pe_euk below)
     pe_big = F.GL2 > pe_min & F.PEchl > bs(1) + bs(2) * F.BL3 + spill_off;
     info.peeuk_spill = [bs' spill_sd spill_cut];
+    % peeuk_spill_local (step 43, live): the large Euks' spillover streak, chl bin by chl bin. Below
+    % chl ~1.75 Euk GL2 sits at the noise floor and sets the linear trend; above it spillover
+    % rises about 1:1 with chl and curves above that trend (AR92 14Aug2025(3) S17: 33 bright
+    % Euks into class 5). Per bin: the streak's centre from its lower quartile (a class-5 band
+    % in the same bin cannot lift it), floor = centre + sd * spill_sd. Bins whose lower quartile
+    % sits more than max_above above the linear trend are not the streak and are skipped. Past
+    % the last valid bin the floor rises 1:1 with chl. The floor only raises the linear one.
+    info.peeuk_spill_local = [];
+    if isfield(sig, 'peeuk_spill_local') && sig.peeuk_spill_local.on
+        Q = sig.peeuk_spill_local; eb = class == 1 & big & F.BL3 > chl_min;
+        tr = @(x) bs(1) + (1 + bs(2)) * x; %linear trend in GL2
+        ed = floor(min(F.BL3(eb)) / Q.bin) * Q.bin : Q.bin : max(F.BL3(eb)) + Q.bin;
+        xc = []; fc = [];
+        for k = 1:numel(ed) - 1
+            m = eb & F.BL3 >= ed(k) & F.BL3 < ed(k + 1);
+            if sum(m) < Q.min_n, continue, end
+            x0 = median(F.BL3(m)); lq = prctile(F.GL2(m), 25);
+            if lq - tr(x0) > Q.max_above, continue, end
+            xc(end + 1) = x0; fc(end + 1) = lq + (0.674 + Q.sd) * spill_sd; %#ok<AGROW>
+        end
+        if ~isempty(xc)
+            fl = interp1([xc xc(end) + 10], [fc fc(end) + 10], F.BL3, 'linear');
+            fl(F.BL3 < xc(1)) = -Inf;
+            lin = bs(1) + bs(2) * F.BL3 + spill_off + F.BL3;
+            raise = isfinite(fl) & fl > lin;
+            pe_big = pe_big & ~(raise & F.GL2 <= fl);
+            info.peeuk_spill_local = [xc' fc'];
+        end
+    end
 end
 % crypto spectrum as PE (crypto_spec_pe, classifier step 36, Dec 2026): a clear crypto-type spectrum
 % (BL2:GL3 below dB_cut, BL2/GL3 on scale and well above their floors) is itself evidence of PE, which

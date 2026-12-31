@@ -55,6 +55,7 @@ cfg.sig.catchall_euk_floor_sd = 3; %catch-all Euk chl floor no lower than main-r
 cfg.sig.catchall_euk_pechl_sd = 4; %catch-all Euks below the main Euks' median chl need PE:chl within 4 robust SDs above the main Euks' median (EN608 C015N03 PE: PE-triggered slab at PE:chl -0.9 vs Euks -2.0); live: field absent, unchanged
 cfg.sig.wrapper_min_syn_n = 20;   %assign_class_discrete: Syn needed for the wrapper steps that use the run's Syn (else step skipped); their Syn size is v2's Syn reference (info.rule_ref.syn_size)
 cfg.sig.euksyn_pe_shift = true;   %Euk with Syn with a PE spectrum above every Syn -> class 6 (Euk, PE raised by preservation), event by event (AR38 C05N11/C05N09, EN617 C35N02)
+cfg.sig.peeuk_spill_local.on = false; %step 43 is live only (untested on preserved runs; euksyn_need_pe covers bright spillover Euks here)
 cfg.sig.euksyn_need_pe = true;    %Euk with Syn needs PE above the run's Euk autofluorescence (has_pe); else Euk (TN368 15N24(1) PE: 20 bright Euks, chl spillover just above the spill floor)
 cfg.sig.detritus_max_chlSSC_pro = 0.04; %Pro only (assign_class_v2, class_rules); every other class keeps 0.6 in Pro runs too (classifier review step 3)
 % Pro brightness limit: hand-gated preserved Pro BL3 5-95% -1.42 to +0.26 (live rule
