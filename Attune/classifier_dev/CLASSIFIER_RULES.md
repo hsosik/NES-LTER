@@ -140,6 +140,7 @@ Events with no class. Some carry a flag (below).
   - Pigment present.
   - Inside the Syn window centred on the file's Syn:
     - PE:chl within `syn_PEchl_tol` (0.7);
+      - Preserved runs (`syn_ref_spec_valley`, discrete 2026-12-31d): the PE:chl centre comes from the spectrum-tested bright Syn only when the reference Syn hold a separate low-PE:chl cloud below them (a density valley, the MV337N04 junk case); otherwise it is the median of all reference Syn. In that continuous case the lower bound is also at least 3 low-side SDs below the Syn median. Events the mixture left out (unassigned or default Euk) that pass the same Syn check and PE floor, and lie within 0.15 of the chl trigger edge, join the Syn. HB1907 C04N06 CHL: 1,222 → 2,143 of 2,230 hand Syn as Syn, no false Pro. Held-out preserved runs (325): hand Syn agreeing −29, false Syn −821, hand Euk agreeing +1,310.
     - size within `syn_size_tol` above and `syn_size_tol_below` below, widened to the Syn spread;
     - GL2:GL3 inside the Syn components' range ± `syn_GL2GL3_tol` where GL3 is usable.
   - GL2 at or above the Syn PE floor. The floor sits `syn_PE_tol_below` below the Syn cluster, or at a PE gap below it.

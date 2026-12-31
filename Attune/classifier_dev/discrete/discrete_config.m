@@ -273,6 +273,7 @@ cfg.sig.syn_PEchl_default = 0.1;   %live -0.2
 cfg.sig.syn_size_default = -1.29;  %live -1.24
 cfg.sig.syn_BL3_default = 0.18;    %live 0.23 (median of 26 held-out preserved runs, Nov 2026)
 cfg.sig.syn_GL2GL3_default = 0.37; %live 0.35
+cfg.sig.syn_ref_spec_valley = struct('on', true, 'bw', 0.08, 'span', 1.5, 'min_below', 0.3, 'max_valley', 0.5, 'low_sd', 3, 'streak', true, 'streak_edge', 0.15); %continuous Syn cloud: PE:chl centre from all reference Syn unless a valley separates a low cloud; bound median - 3 low-side SD; join the tail within 0.15 of the chl trigger (HB1907 C04N06)
 % Syn types: preservation shifts the excitation ratio BL2-GL2 up by ~0.06 (1,100
 % preserved CHL/PE runs, 13 cruises, vs live; output/syn_type_d): peaks B -0.13..-0.21
 % (live -0.23), C +0.05..+0.09 (0.00), type A ~-0.43 (-0.48); troughs A/B -0.31..-0.37

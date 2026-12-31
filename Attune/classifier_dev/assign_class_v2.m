@@ -1411,8 +1411,28 @@ gl3ok = F.GL3 > finfo.floor.GL3 + sig.ratio_min_above_floor;
 % outnumbered the 42 real Syn (PE:chl +0.35) ten to one, so the Syn check kept the
 % cloud. Where dim Syn have GL3 at the floor (summer) the brighter Syn set the value
 info.syn_ref_n_spec = sum(synr & gl3ok & F.GL2GL3 > sig.syn_min_GL2GL3);
+info.syn_ref_spec_valley = struct('tested', false, 'sep', NaN, 'pc', NaN, 'pa', NaN, 'low', NaN);
 if info.syn_ref_n_spec >= sig.syn_ref_spec_min_n
-    syn_PEchl = median(F.PEchl(synr & gl3ok & F.GL2GL3 > sig.syn_min_GL2GL3));
+    pc_ = median(F.PEchl(synr & gl3ok & F.GL2GL3 > sig.syn_min_GL2GL3));
+    use_ = true;
+    % only where the reference Syn hold a separate lower PE:chl cloud (a valley between it
+    % and the spectrum-tested centre, MV337N04): in one continuous cloud the bright-GL3 Syn
+    % are its high-PE part, and their centre cut the low-PE half (HB1907 C04N06 CHL:
+    % centre +0.07 against the hand Syn median -0.59; 1,008 hand Syn unassigned, Dec 2026)
+    if isfield(sig, 'syn_ref_spec_valley') && sig.syn_ref_spec_valley.on && sum(synr) >= sig.syn_ref_spec_min_n
+        sv_ = sig.syn_ref_spec_valley; q_ = F.PEchl(synr); q_ = q_(isfinite(q_)); pa_ = median(q_);
+        gk_ = (pc_ - sv_.span):0.01:pc_; fk_ = ksdensity(q_, gk_, 'Bandwidth', sv_.bw);
+        sep_ = false; low_ = NaN;
+        lm_ = find(fk_(2:end - 1) >= fk_(1:end - 2) & fk_(2:end - 1) >= fk_(3:end)) + 1;
+        lm_ = lm_(gk_(lm_) <= pc_ - sv_.min_below);
+        for k_ = lm_(:)'
+            v_ = min(fk_(k_:end));
+            if v_ <= sv_.max_valley * min(fk_(k_), fk_(end)), sep_ = true; low_ = gk_(k_); end
+        end
+        info.syn_ref_spec_valley = struct('tested', true, 'sep', sep_, 'pc', pc_, 'pa', pa_, 'low', low_);
+        use_ = sep_;
+    end
+    if use_, syn_PEchl = pc_; end
 end
 % Syn pigment types differ in GL2:GL3 and a sample can hold a mixture (e.g. two
 % types at ~0.26 and ~0.4 in AR92), so accept the range spanned by this file's Syn
@@ -1434,11 +1454,22 @@ end
 % real Syn, and the gap below it removed every Syn). Only the upper size limit: the
 % faint pile the gap is for is small
 gs0 = F.GL2(syn & F.size <= syn_size + sig.syn_size_tol);
-class(syn & (F.PEchl < syn_PEchl - sig.syn_PEchl_tol | F.PEchl > syn_PEchl + max(sig.syn_PEchl_tol, sig.syn_PEchl_sd * syn_PEchl_sdv) | ...
+% one continuous Syn cloud (no separate low-PE:chl cloud, syn_ref_spec_valley): its low
+% PE:chl side runs down to the chl trigger, PE falling faster than chl, and a fixed
+% tolerance cuts across it (HB1907 C04N06 CHL: hand Syn to -1.29, bound -1.00; the cut
+% tail formed its own pool basin and was called Pro). The bound is then the Syn-named
+% events' median less low_sd of their low-side robust SDs, when that is lower
+syn_PEchl_lo = syn_PEchl - sig.syn_PEchl_tol;
+if isfield(info, 'syn_ref_spec_valley') && isfield(sig, 'syn_ref_spec_valley') && isfield(sig.syn_ref_spec_valley, 'low_sd') && sum(syn) >= sig.syn_ref_spec_min_n && ~isequal(info.syn_ref_spec_valley.sep, true)
+    q_ = F.PEchl(syn); q_ = q_(isfinite(q_)); m_ = median(q_);
+    syn_PEchl_lo = min(syn_PEchl_lo, m_ - sig.syn_ref_spec_valley.low_sd * (m_ - prctile(q_, 15.87)));
+end
+info.syn_PEchl_lo = syn_PEchl_lo;
+class(syn & (F.PEchl < syn_PEchl_lo | F.PEchl > syn_PEchl + max(sig.syn_PEchl_tol, sig.syn_PEchl_sd * syn_PEchl_sdv) | ...
     F.size > syn_size + sig.syn_size_tol | F.size < syn_size - min(sig.syn_size_max_below, max(sig.syn_size_tol_below, sig.syn_size_sd * syn_size_sdv)) | ...
     (gl3ok & (F.GL2GL3 < syn_range(1) - sig.syn_GL2GL3_tol | F.GL2GL3 > syn_range(2) + sig.syn_GL2GL3_tol)))) = 0;
 % boundaries of the Syn check, kept for plotting (plot_v2_rules)
-info.rules.syn_check = struct('PEchl', syn_PEchl, 'PEchl_lo', syn_PEchl - sig.syn_PEchl_tol, ...
+info.rules.syn_check = struct('PEchl', syn_PEchl, 'PEchl_lo', syn_PEchl_lo, ...
     'PEchl_hi', syn_PEchl + max(sig.syn_PEchl_tol, sig.syn_PEchl_sd * syn_PEchl_sdv), ...
     'size', syn_size, 'size_hi', syn_size + sig.syn_size_tol, ...
     'size_lo', syn_size - min(sig.syn_size_max_below, max(sig.syn_size_tol_below, sig.syn_size_sd * syn_size_sdv)), ...
@@ -1517,6 +1548,20 @@ if any(class == 2)
     class(class == 2 & F.GL2 < syn_PE_floor) = 0;
 end
 info.syn_PE_floor = syn_PE_floor;
+% continuous Syn cloud: events the mixture left out of the Syn (pool or default Euk) that
+% pass the same Syn check and PE floor join it (HB1907 C04N06 CHL: the low-PE tail
+% of the Syn streak at the chl trigger, 389 hand Syn unassigned or called Pro, Dec 2026)
+info.n_syn_streak = 0;
+if isfield(sig, 'syn_ref_spec_valley') && isfield(sig.syn_ref_spec_valley, 'streak') && sig.syn_ref_spec_valley.streak && any(class == 2) && isfield(info, 'syn_ref_spec_valley') && isequal(info.syn_ref_spec_valley.sep, false)
+    sl_ = syn_size - min(sig.syn_size_max_below, max(sig.syn_size_tol_below, sig.syn_size_sd * syn_size_sdv));
+    st_ = ismember(class, [0 1]) & ~syn & isfinite(F.PEchl) & F.PEchl >= syn_PEchl_lo & F.PEchl <= syn_PEchl + max(sig.syn_PEchl_tol, sig.syn_PEchl_sd * syn_PEchl_sdv) & ...
+        F.size <= syn_size + sig.syn_size_tol & F.size >= sl_ & F.GL2 >= syn_PE_floor & F.chlSSC > sig.detritus_max_chlSSC & ...
+        ~(gl3ok & (F.GL2GL3 < syn_range(1) - sig.syn_GL2GL3_tol | F.GL2GL3 > syn_range(2) + sig.syn_GL2GL3_tol));
+    if isfield(sig.syn_ref_spec_valley, 'streak_edge') && isfinite(sig.syn_ref_spec_valley.streak_edge) % only the tail at the chl trigger, chl-triggered runs (BL3 edge)
+        if isfield(edge, 'BL3') && isfinite(edge.BL3), st_ = st_ & F.BL3 < edge.BL3 + sig.syn_ref_spec_valley.streak_edge; else, st_ = false(size(st_)); end
+    end
+    class(st_) = 2; info.n_syn_streak = sum(st_);
+end
 syn_rejected = syn & class == 0; %re-checked as Euks below
 % split mode: claimed events the Syn check rejected, without PE, rejoin the default Euk
 % (split.claim_fallback_euk, dev Dec 2026: EN706 C20N22 CHL, 278 hand Euk at PE:chl -1.55
