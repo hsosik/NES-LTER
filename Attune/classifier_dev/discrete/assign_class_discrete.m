@@ -627,6 +627,24 @@ if isfield(cfg.sig, 'euk_pe_band') && cfg.sig.euk_pe_band.on && ismember(runtype
     end
     [class, info.euk_pe_band] = euk_pe_band(class, info.features, cfg.sig.euk_pe_band, cfg.sig.detritus_max_chlSSC, ing);
 end
+% GL3-rich line above the Euks in GL2 vs BL3 (cfg.sig.euk_gl3_excess): a low-chl line above the
+% Euk GL2-vs-BL3 line whose green-excited emission is GL3-rich (GL2:GL3 below the Euks') runs
+% into the junk cloud; real higher-PE Euk lines are PE-rich (GL2:GL3 above the Euks'). The
+% threshold above the Euk line (fitted on the brighter half) rises in 0.1 steps until the events
+% above it are GL3-rich by min_drop; there, events with GL2:GL3 ev_drop below the Euk median and
+% chl below the Euk median are unassigned (EN655 C03N19, EN668 C007N04; user 1 Jan 2027).
+% EN655 (1) C01N11's small low-chl blob is small Euks and stays (user call). Whole EN655, EN668,
+% EN715, EN661, EN727, EN644, TN368 (1,063 runs): 30 runs, 2,387 hand-none, 78 hand Euk; hold-out
+% (296 CHL/PE): 11 runs, 347 hand-none, 59 hand Euk, no run worse than -0.002. discrete 2027-01-01b
+info.euk_gl3_excess = struct('n', 0, 't', NaN, 'dG', NaN);
+if isfield(cfg.sig, 'euk_gl3_excess') && cfg.sig.euk_gl3_excess.on && ismember(runtype, cfg.sig.euk_gl3_excess.runtypes)
+    ing = true(size(class(:))); it_ = find(strcmpi({fcshdr.par.name}, 'Time'), 1);
+    if ~isempty(it_) && isfield(cfg.sig, 'time_burst') && isfield(cfg.sig.time_burst, 'gate_frac') && cfg.sig.time_burst.gate_frac < 1
+        full_ = 1000 * etime(datevec([fcshdr.date ' ' fcshdr.stoptime]), datevec([fcshdr.date ' ' fcshdr.starttime]));
+        ing = fcsdat(:, it_) <= full_ & fcsdat(:, it_) > full_ * (1 - cfg.sig.time_burst.gate_frac); %process_cruise time_gate
+    end
+    [class, info.euk_gl3_excess] = euk_gl3_excess(class, info.features, cfg.sig.euk_gl3_excess, ing);
+end
 info.pro = pro_completeness(info, class, cfg);
 info.discrete_cfg = cfg.sig;
 end
@@ -1117,4 +1135,20 @@ for j = 2:numel(keep)
     cut = cut | (G & fr >= eb.min_bl2);
 end
 class(cut) = 0; s.n = sum(cut);
+end
+
+function [class, s] = euk_gl3_excess(class, F, p, ing)
+% Euks above the Euk GL2-vs-BL3 line that are GL3-rich (low GL2:GL3) at low chl are unassigned
+s = struct('n', 0, 't', NaN, 'dG', NaN);
+E = ing(:) & class(:) == 1 & isfinite(F.BL3) & isfinite(F.GL2) & isfinite(F.GL2GL3);
+if sum(E) < p.min_n, return, end
+Kb = E & F.BL3 > median(F.BL3(E)); q = polyfit(F.BL3(Kb), F.GL2(Kb), 1); r = F.GL2 - polyval(q, F.BL3);
+for t = p.res_min:0.1:p.res_max
+    U = E & r > t; if sum(U) < p.min_group, return, end
+    K = E & ~U; dG = median(F.GL2GL3(U)) - median(F.GL2GL3(K));
+    if dG <= -p.min_drop
+        cut = U & F.GL2GL3 < median(F.GL2GL3(K)) - p.ev_drop & F.BL3 < median(F.BL3(K));
+        class(cut) = 0; s = struct('n', sum(cut), 't', t, 'dG', dG); return
+    end
+end
 end
