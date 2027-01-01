@@ -1827,6 +1827,16 @@ if isfield(sig, 'sybr_comp') && sig.sybr_comp.on && all(ismember({'BL1-H' 'BL2-H
     F.BL2c = F.BL2 + log10(max(fr, sig.sybr_comp.min_frac)); info.sybr_comp = true;
 end
 okB = ~satch('BL2') & ~satch('GL3') & F.BL2 > finfo.floor.BL2 + 1 & F.GL3 > finfo.floor.GL3 + 1;
+% corrected BL2 in the crypto-type spectrum tests (sybr_comp.crypto_type, classifier step 44, Jan 2027):
+% in a run stained from its start (EN649 Feb2020(3) C02N03 CHL, SYBR run 15 min before) the raised BL2
+% makes low-PE cryptos read Syn/Euk-like (BL2:GL3 +0.28 vs -0.39 in the cast's other runs) and all
+% three crypto-type tests below failed them (hand LowP 0/122 class 3). Set only by the run-level gate
+% at the end of this function (sybr_comp.crypto_gate). Events at the BL3 ceiling keep raw BL2: they
+% are bright Euks whose own BL1 gives corrections up to the min_frac cap (TN368 C16N14: 20 of 61
+% went Euk -> crypto/unassigned) and no crypto reached the ceiling in the gated runs
+B2t = F.BL2; if info.sybr_comp && isfield(sig.sybr_comp, 'crypto_type') && sig.sybr_comp.crypto_type
+    B2t = F.BL2c; sB3_ = satch('BL3'); B2t(sB3_) = F.BL2(sB3_);
+end
 syB = class == 2 & okB & ~satG2;
 % crypto-type spectrum: BL2:GL3 below this file's Syn by more than the larger of
 % peeuk4_dBL2GL3 and crypto_dB_sd robust SDs of the Syn spectrum. Syn spectra are
@@ -1834,7 +1844,7 @@ syB = class == 2 & okB & ~satG2;
 % (SD up to ~0.3), where a fixed 0.3 offset is ordinary Syn spread
 dB_cut = sig.peeuk4_dBL2GL3;
 if sum(syB) >= sig.min_ref_n
-    dB = (F.BL2 - F.GL3) - median(F.BL2(syB) - F.GL3(syB));
+    dB = (B2t - F.GL3) - median(B2t(syB) - F.GL3(syB));
     dB_cut = min(dB_cut, -sig.crypto_dB_sd * 1.4826 * mad(dB(syB), 1));
     dB_cut = crypto_abs_spec(dB_cut, median(F.BL2(syB) - F.GL3(syB)), fcshdr, sig);
 else
@@ -1927,7 +1937,7 @@ end
 info.n_crypto_spec_pe = 0; csp_all = false(n, 1);
 if isfield(sig, 'crypto_spec_pe') && sig.crypto_spec_pe
     gPE = -Inf; if sum(eub) >= sig.min_ref_n, gPE = median(F.PEchl(eub)) + sig.crypto_spec_pe_dPEchl; end
-    dBlo = -Inf(n, 1); if sum(syB) >= sig.min_ref_n, dBlo = (F.BL2 - F.GL3) - prctile(F.BL2(syB) - F.GL3(syB), sig.crypto_spec_pe_syn_prc); end
+    dBlo = -Inf(n, 1); if sum(syB) >= sig.min_ref_n, dBlo = (B2t - F.GL3) - prctile(B2t(syB) - F.GL3(syB), sig.crypto_spec_pe_syn_prc); end
     csp_all = okB & dB < dB_cut & dBlo < dB_cut & F.GL2 > pe_min & F.PEchl > gPE;
     csp = csp_all & ~pe_big; info.crypto_spec_pe_PEchl = gPE; info.n_crypto_spec_pe = sum(csp); pe_big = pe_big | csp;
 end
@@ -1971,7 +1981,7 @@ if any(pe3)
     % could enter pe_euk on one cut and fail 'loose' on the other)
     sy = syB;
     if sum(sy) >= sig.min_ref_n
-        dB = (F.BL2 - F.GL3) - median(F.BL2(sy) - F.GL3(sy));
+        dB = (B2t - F.GL3) - median(B2t(sy) - F.GL3(sy));
         dG = F.GL2GL3 - median(F.GL2GL3(sy));
         % spectral cuts relative to this file's Syn spread (see dB_cut above)
         dB_cut = min(sig.peeuk4_dBL2GL3, -sig.crypto_dB_sd * 1.4826 * mad(dB(sy), 1));
@@ -3397,6 +3407,25 @@ info.flag_names = {'Syn-pigment particle, low chl (degraded Syn/Euk, grazer, det
     'unpaired blue part of a split Syn (no green-laser PE): not counted' 'unpaired green part, not Syn-like: not counted'};
 [F, info] = chl_fill_pe(F, info, class, fcsdat, finfo, sig, satch);
 info.features = F;
+% run-level gate for step 44 (sybr_comp.crypto_gate, Jan 2027): rerun with crypto_type on where this
+% run's cryptos (classes 3/4, at least crypto_gate_min_n) have a median SYBR correction of BL2 of at
+% least crypto_gate log: stain present from the run's start, which the within-run drift flag misses
+% (EN649 C02N03 CHL drift 0.14, crypto correction 0.33; hold-out median 0.03). 249 preserved hold-out
+% runs: on everywhere, hand crypto agreement 5,478 -> 5,595 but other crypto calls 3,431 -> 3,898
+% (intermediate-PE Euks with small BL2 over-corrected: EN655 C07N13, SG2105, EN617 C35N02); gated at
+% 0.25, 2 runs (EN649 C02N03, AR43 C04N22): 5,585 and 3,442
+info.sybr_crypto_gate = struct('value', NaN, 'n', 0, 'applied', false);
+if info.sybr_comp && isfield(sig.sybr_comp, 'crypto_gate') && isfinite(sig.sybr_comp.crypto_gate) && ...
+        ~(isfield(sig.sybr_comp, 'crypto_type') && sig.sybr_comp.crypto_type)
+    k_ = class(:) == 3 | class(:) == 4; v_ = NaN;
+    if sum(k_) >= sig.sybr_comp.crypto_gate_min_n, v_ = median(F.BL2(k_) - F.BL2c(k_)); end
+    if v_ >= sig.sybr_comp.crypto_gate
+        c_ = cfg; c_.sig.sybr_comp.crypto_type = true;
+        [class, info] = assign_class_v2(fcsdat, fcshdr, ref, c_, pro_measured);
+        info.sybr_crypto_gate.applied = true;
+    end
+    info.sybr_crypto_gate.value = v_; info.sybr_crypto_gate.n = sum(k_);
+end
 end
 
 function [F, info] = chl_fill_pe(F, info, class, fcsdat, finfo, sig, satch)
