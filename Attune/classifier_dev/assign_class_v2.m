@@ -1032,6 +1032,13 @@ if split_on || (sig.nope.on && (pro_measured || (isfield(sig.nope, 'all_runs') &
             end
             compact = sb <= sc_lim && ss <= ss_lim && ~B.pile(k) && B.f(k) >= pk_min;
             if basin_only && isfield(sig.nope, 'pro_max_saddle_chl_runs') && B.sad(k) > sig.nope.pro_max_saddle_chl_runs * B.f(k), compact = false; end
+            % pile cut (nope.pro_min_above_pile_cut, live, dev Jan 2027): where the trigger pile
+            % (no-PE events within edge_pro_band of the chl trigger) is left out of the pool, the
+            % pool's density is cut there and the noise tail just above the cut forms a basin with
+            % its peak on the cut and a thin chl spread (EN617 23Jul2018B Sample(96): 224 'Pro' in a
+            % strip at chl -0.75, cut -0.774, no dip in chl there; user: not Pro). In runs without
+            % Pro settings a Pro basin must peak at least this far above the cut
+            if basin_only && info.edge_pile_capped && isfield(sig.nope, 'pro_min_above_pile_cut') && isfield(edge, 'BL3') && py < edge.BL3 + sig.edge_pro_band + sig.nope.pro_min_above_pile_cut, compact = false; end
             % sparse large Pro (nope.lp_min_peak, Pro-setting runs, dev Dec 2026): the peak-density
             % minimum (pro_min_peak) rejects sparse patches on the chl trigger, but a sparse Pro
             % population well above the trigger falls under it too (TN368 (7) pro C108N14: 128

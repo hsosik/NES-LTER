@@ -256,6 +256,7 @@ cfg.sig.nope.all_runs = true;          %density-basin Pro in every run, not only
 cfg.sig.nope.pro_min_peak_chl_runs = 1; %... with a denser peak needed in runs without Pro settings
 cfg.sig.nope.pro_basin_only_chl_runs = true; %... (live) in runs without Pro settings, Pro only from basins that stand apart: no sub-basin, claim, tail, below-pool, large-tail or Euk-run Pro (user call 13 Dec 2026); not in discrete_config
 cfg.sig.nope.pro_max_saddle_chl_runs = 0.3;  %... and the basin's highest saddle with another basin at most this x its peak: AR104 21Oct2026(3) Sample(31) 0.58 at the chl trigger, held-out Pro basins 0.00-0.06
+cfg.sig.nope.pro_min_above_pile_cut = 0.1; %... and, where the trigger pile is left out of the pool, the basin peak at least this above the pile cut (edge + edge_pro_band): the noise tail cut there makes a false peak (EN617 Jul 2018 0.02-0.04, AR31A 23Oct2018A S2 0.09; user: not Pro, 2 Jan 2027)
 cfg.sig.nope.pro_sd_dominant_frac = 0.75;   %a basin holding this share of the no-PE events ...
 cfg.sig.nope.pro_sd_dominant_min_n = 1000;  %... and at least this many ...
 cfg.sig.nope.pro_max_sd_size_dominant = 0.31; %... may be this wide in size (AR39B HV C14N07)
