@@ -2647,7 +2647,20 @@ if any(class == 2)
     % Runs with no chl trigger (preserved PE runs) give no such check: there every event
     % carries PE and the low-chl particle cloud has Syn-like PE:chl, so its upper corner
     % passed as Syn on particle (TN368 15N24(1) PE: 160, all hand none). No class 8 there
-    if isfield(edge, 'BL3'), synpart_rule = synpart_rule & F.BL3 > edge.BL3; else, synpart_rule(:) = false; end
+    % ... but only where faint PE-triggered particles crowd the PE trigger (synpart_lowpe, v2 2027-01-02b, live only):
+    % large events with the Syn's PE:chl and PE within pe_win of the PE trigger, per 1000 Syn. Where fewer than
+    % max_per_1000, the chl edge only cut real Syn on particles: in AR92/AR87A ProAlt groups the Euk-setting runs'
+    % chl trigger sits at the Syn chl and their class 8 was 3.3 and 9.0 per 1000 Syn against 4.7 and 10.4 in the
+    % Pro runs beside them (chl trigger well below the Syn); 4.3 and 10.3 without the test. EN617 runs 1-91
+    % (median 6.2; Sample(1) 93), AR92/AR87A at most 2.3
+    chl_guard = true; info.synpart_lowpe = struct('stat', NaN, 'guard', true);
+    if isfield(sig, 'synpart_lowpe') && sig.synpart_lowpe.on && isfield(edge, 'GL2') && isfield(edge, 'BL3') && any(class == 2)
+        lw_ = isfinite(F.GL2) & isfinite(F.BL3) & F.size > synpart_cut & abs(F.PEchl - syn_PEchl) < sig.synpart_PEchl_tol & ...
+            F.GL2 >= edge.GL2 & F.GL2 < edge.GL2 + sig.synpart_lowpe.pe_win;
+        st_ = 1000 * sum(lw_) / sum(class == 2); chl_guard = st_ >= sig.synpart_lowpe.max_per_1000;
+        info.synpart_lowpe = struct('stat', st_, 'guard', chl_guard);
+    end
+    if ~isfield(edge, 'BL3'), synpart_rule(:) = false; elseif chl_guard, synpart_rule = synpart_rule & F.BL3 > edge.BL3; end
     synpart = ismember(class, [0 2]) & synpart_rule;
     % wider Syn on particle for events left unassigned at the end (synpart_wide, Dec 2026):
     % 1 to several Syns' pigment on a large detritus-like particle. AR77 12Oct2023(9)
@@ -2659,7 +2672,7 @@ if any(class == 2)
         synpart_wide = has_pe & abs(F.PEchl - syn_PEchl) < w.PEchl_tol & ...
             (~gl3ok | (F.GL2GL3 > syn_range(1) - sig.synpart_GL2GL3_tol & F.GL2GL3 < syn_range(2) + sig.synpart_GL2GL3_tol)) & ...
             F.BL3 > syn_BL3 - sig.synpart_BL3_below & F.BL3 < syn_BL3 + w.BL3_above & F.size > synpart_cut & ...
-            F.BL3 < bt(1) + bt(2) * F.size - w.below_trend & F.BL3 > edge.BL3 & F.chlSSC < sig.detritus_max_chlSSC;
+            F.BL3 < bt(1) + bt(2) * F.size - w.below_trend & (F.BL3 > edge.BL3 | ~chl_guard) & F.chlSSC < sig.detritus_max_chlSSC;
     end
     class(synpart) = 8;
     info.trace.synpart_main = synpart; %(trace only)

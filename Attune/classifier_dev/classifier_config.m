@@ -174,6 +174,7 @@ cfg.sig.syn_trend_fallback_slope = 0.65; %... with fewer than min_ref_n core Syn
 cfg.sig.synpart_below_trend = 0.3;  %... and chl this far below the core Syn chl-vs-size trend extended to its size (large Syn follow the trend)
                                    %    large end of a broad summer Syn cluster stays Syn; no upper limit
 cfg.sig.synpart_wide = struct('on', true, 'PEchl_tol', 0.5, 'BL3_above', 1.0, 'below_trend', 0.15); %wider Syn on particle for events still unassigned after the catch-all
+cfg.sig.synpart_lowpe = struct('on', true, 'pe_win', 0.3, 'max_per_1000', 2.5); %chl-edge test on Syn on particle only where large Syn-PE:chl events within pe_win of the PE trigger reach max_per_1000 per 1000 Syn (v2 2027-01-02b)
     %(chl:SSC below detritus_max_chlSSC): PE:chl within PEchl_tol of Syn, chl up to Syn + BL3_above, below_trend under the Syn chl-vs-size trend
     %(step 22, Dec 2026; live hold-out +3,633 class 8 in 336 of 360 files, 99% unassigned in the old classes; preserved CHL +11,104 in 172 of 176, 99.4% outside every hand gate)
 cfg.sig.euk_chlSSC_tol = 0.7;      %Euk events no more than this below the file's Euk chl:size
