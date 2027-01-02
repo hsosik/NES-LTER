@@ -1643,7 +1643,10 @@ info.trace.euk_prolike = euk_prolike;
 % the chl edge and no larger than Syn: in summer files that sliced the bottom off real
 % small-Euk clusters, ~3,500 old-class Euks in 12 TN368 files; the Euk chl-gap rule
 % handles the no-PE pile at the edge where there is one)
-euk_synpe = class == 1 & has_pe & F.PEchl > syn_PEchl - sig.syn_PEchl_tol;
+% Syn-like PE for Euks: within syn_PEchl_tol of Syn, or above the low-cloud valley where that
+% bound applied (the cloud below it is a non-Syn group: SR1812 small Euks, Jan 2027)
+synpe_lo = syn_PEchl - sig.syn_PEchl_tol; if info.syn_lowcloud.applied, synpe_lo = max(synpe_lo, info.syn_PEchl_lo); end
+euk_synpe = class == 1 & has_pe & F.PEchl > synpe_lo;
 class(euk_synpe) = 0;
 info.n_euk_synpe = sum(euk_synpe);
 % where the trigger-noise pile dominates (capped fit, pre-2019), no-PE events in the
@@ -1693,7 +1696,7 @@ if any(syn_rejected) && ~isempty(euk_line)
         (~gl3ok | (F.GL2GL3 > syn_range(1) - sig.syn_GL2GL3_tol & F.GL2GL3 < syn_range(2) + sig.syn_GL2GL3_tol));
     % events with Syn-level PE per chl (Euks have ~1000x less) that failed only the
     % spectrum test are not plain Euks: leave them for the catch-all
-    synpe = has_pe & F.PEchl > syn_PEchl - sig.syn_PEchl_tol;
+    synpe = has_pe & F.PEchl > synpe_lo;
     % Euk with Syn here must meet the same rules as from the PE-euk step: clearly
     % larger than Syn and clearly less PE per chl than Syn (else they stay unassigned)
     euksyn_ok = F.size > syn_size + sig.peeuk_size_above_syn & F.PEchl < syn_PEchl - sig.peeuk_PEchl_below_syn;
@@ -2671,6 +2674,7 @@ G.valid = ~noblue & ~nogreen & ~mergedg;
 G.has_chl = has_chl; G.has_pe = has_pe | csp_all; G.pe_min = pe_min; G.pile_ev = pile_ev; %(crypto spectrum = PE detected: crypto_spec_pe, step 36)
 G.at_edge = false(n, 1); if isfield(edge, 'BL3'), G.at_edge = F.BL3 >= edge.BL3; end
 G.syn_size = syn_size; G.syn_PEchl = syn_PEchl;
+G.euk_synpe_lo = syn_PEchl - sig.syn_PEchl_tol; if info.syn_lowcloud.applied, G.euk_synpe_lo = max(G.euk_synpe_lo, info.syn_PEchl_lo); end %Syn-like PE limit for Euks (low-cloud valley where applied)
 % PE per event for the Syn-clump test on Euk with Syn (after the catch-all): GL2, or BL2
 % scaled to GL2 (from this file's Syn) where GL2 saturates and BL2 does not
 G.pe_est = F.GL2;
@@ -3223,7 +3227,7 @@ R.euk_min_size = syn_size - sig.euk_min_size_below_syn;
 if exist('euk_cut', 'var'), R.euk_chlSSC_cut = euk_cut; end
 if ~isempty(euk_line), R.euk_line = euk_line'; end
 R.euksyn_max_chl_below_euk = sig.euksyn_max_chl_below_euk;
-R.euk_synpe_PEchl = syn_PEchl - sig.syn_PEchl_tol; %Euks with PE above this PE:chl are not Euks
+R.euk_synpe_PEchl = G.euk_synpe_lo; %Euks with PE above this PE:chl are not Euks
 R.peeuk_min_size = syn_size + sig.peeuk_size_above_syn;
 R.peeuk_PEchl_max = syn_PEchl - sig.peeuk_PEchl_below_syn;
 R.peeuk_max_GL2GL3 = sig.peeuk_max_GL2GL3;

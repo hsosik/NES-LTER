@@ -53,8 +53,9 @@ big = F.size > G.syn_size + sig.peeuk_size_above_syn;
 notdet = F.chlSSC > det;
 
 % 1 Euk
+synpe_lo = G.syn_PEchl - sig.syn_PEchl_tol; if isfield(G, 'euk_synpe_lo'), synpe_lo = G.euk_synpe_lo; end %low-cloud valley where that bound applied
 euk = cell & F.size > G.syn_size - sig.euk_min_size_below_syn & ~G.euk_prolike & ...
-    ~(G.has_pe & F.PEchl > G.syn_PEchl - sig.syn_PEchl_tol) & F.chlSSC > G.euk_cut & ~G.euk_below_gap;
+    ~(G.has_pe & F.PEchl > synpe_lo) & F.chlSSC > G.euk_cut & ~G.euk_below_gap;
 M(:, 2) = euk;
 
 % 2 Syn
