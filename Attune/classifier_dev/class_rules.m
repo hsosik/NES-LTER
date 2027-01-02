@@ -106,7 +106,9 @@ end
 function ok = euk_line_ok(F, G, sig)
 % chl within euksyn_max_chl_below_euk of the Euk chl-size line (true where there is no line)
 ok = true(height(F), 1);
-if ~isempty(G.euk_line)
-    ok = F.BL3 - (G.euk_line(1) + G.euk_line(2) * F.size) >= -sig.euksyn_max_chl_below_euk;
+if (isfield(G, 'euk_ref') && ~isempty(G.euk_ref)) || ~isempty(G.euk_line) %step 45 (1 Jan 2027): local Euk reference (straight line as fallback)
+    R = []; if isfield(G, 'euk_ref'), R = G.euk_ref; end
+    chl = F.BL3; if isfield(G, 'chl_test') && numel(G.chl_test) == height(F), chl = G.chl_test; end %step 47 (1 Jan 2027): saturated chl filled ahead
+    ok = ~euk_local_below(R, G.euk_line, F.size, chl, sig);
 end
 end
