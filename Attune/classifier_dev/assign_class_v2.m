@@ -1479,6 +1479,34 @@ if isfield(info, 'syn_ref_spec_valley') && isfield(sig, 'syn_ref_spec_valley') &
     syn_PEchl_lo = min(syn_PEchl_lo, m_ - sig.syn_ref_spec_valley.low_sd * (m_ - prctile(q_, 15.87)));
 end
 info.syn_PEchl_lo = syn_PEchl_lo;
+% a separate low-PE:chl cloud among the Syn-named events whose spectrum is not Syn's: small
+% Euks with more PE-channel signal per chl than NES-LTER Euks (EXPORTS SR1812, North Pacific,
+% PE:chl -0.5 to -0.9 against Syn ~0 and GL2:GL3 ~0.6 against Syn 0.44) sat inside the fixed
+% PE:chl tolerance and the spread-based bound. The bound moves up to the valley above the cloud
+info.syn_lowcloud = struct('tested', false, 'applied', false, 'valley', NaN, 'low', NaN, 'GL2GL3', NaN, 'n', 0);
+if isfield(sig, 'syn_lowcloud') && sig.syn_lowcloud.on && sum(syn) >= sig.syn_ref_spec_min_n && isfinite(syn_PEchl)
+    lc_ = sig.syn_lowcloud; q_ = F.PEchl(syn); q_ = q_(isfinite(q_));
+    gk_ = (syn_PEchl - lc_.span):0.01:(syn_PEchl + lc_.peak_win); fk_ = ksdensity(q_, gk_, 'Bandwidth', lc_.bw);
+    w_ = gk_ >= syn_PEchl - lc_.peak_win; [pm_, ic_] = max(fk_ .* w_);
+    lm_ = find(fk_(2:end - 1) >= fk_(1:end - 2) & fk_(2:end - 1) >= fk_(3:end)) + 1;
+    lm_ = lm_(gk_(lm_) <= gk_(ic_) - lc_.min_below);
+    vb_ = NaN; lb_ = NaN;
+    for k_ = lm_(:)'
+        [v_, j_] = min(fk_(k_:ic_)); j_ = k_ - 1 + j_;
+        if v_ <= lc_.max_valley * min(fk_(k_), pm_) && ~(gk_(j_) <= vb_), vb_ = gk_(j_); lb_ = gk_(k_); end
+    end
+    info.syn_lowcloud.tested = true;
+    if isfinite(vb_) && vb_ > syn_PEchl_lo
+        lo_ = syn & F.PEchl < vb_ & F.PEchl >= syn_PEchl_lo; ls_ = lo_ & F.GL3 > finfo.floor.GL3 + sig.comp_ratio_min_above_floor; % a median, so GL3 10x above its floor is enough (as the group test above)
+        info.syn_lowcloud.valley = vb_; info.syn_lowcloud.low = lb_; info.syn_lowcloud.n = sum(lo_);
+        if sum(ls_) >= sig.syn_ref_spec_min_n
+            info.syn_lowcloud.GL2GL3 = median(F.GL2GL3(ls_));
+            if info.syn_lowcloud.GL2GL3 > lc_.max_GL2GL3
+                syn_PEchl_lo = vb_; info.syn_lowcloud.applied = true; info.syn_PEchl_lo = syn_PEchl_lo;
+            end
+        end
+    end
+end
 class(syn & (F.PEchl < syn_PEchl_lo | F.PEchl > syn_PEchl + max(sig.syn_PEchl_tol, sig.syn_PEchl_sd * syn_PEchl_sdv) | ...
     F.size > syn_size + sig.syn_size_tol | F.size < syn_size - min(sig.syn_size_max_below, max(sig.syn_size_tol_below, sig.syn_size_sd * syn_size_sdv)) | ...
     (gl3ok & (F.GL2GL3 < syn_range(1) - sig.syn_GL2GL3_tol | F.GL2GL3 > syn_range(2) + sig.syn_GL2GL3_tol)))) = 0;
@@ -1657,7 +1685,9 @@ euk_line = [];
 eref = euk_ref_set(class, has_pe); if sum(eref) >= sig.min_ref_n, euk_line = robustfit(F.size(eref), F.BL3(eref)); end
 if any(syn_rejected) && ~isempty(euk_line)
     be = euk_line;
-    eukish = syn_rejected & F.BL3 - (be(1) + be(2) * F.size) > -sig.euksyn_max_chl_below_euk & ...
+    ER_ = []; if isfield(sig, 'euk_local_ref') && sig.euk_local_ref.on, ER_ = euk_local(F.size, F.BL3, eref, sig); end %step 45 (1 Jan 2027): local Euk chl-size reference (sig.euk_local_ref)
+    chlT_ = chl_for_tests(F, info, syn_rejected | class == 5, fcsdat, finfo, sig); %step 47 (1 Jan 2027): saturated chl filled ahead (euk_local_ref.fill_ahead)
+    eukish = syn_rejected & ~euk_local_below(ER_, be, F.size, chlT_, sig) & ...
         F.size > syn_size - sig.euk_min_size_below_syn & F.chlSSC > sig.detritus_max_chlSSC;
     pe_syn = F.GL2 > pe_min & F.PEchl > median(F.PEchl(euk_ref_set(class, has_pe))) + sig.euksyn_min_PEchl_above_euk & ...
         (~gl3ok | (F.GL2GL3 > syn_range(1) - sig.syn_GL2GL3_tol & F.GL2GL3 < syn_range(2) + sig.syn_GL2GL3_tol));
@@ -1972,6 +2002,7 @@ info.trace.after_peeuk = class;
 pe3 = class == 3;
 crypto_spec = false(n, 1); %crypto-type spectrum by the main rule, for class_rules (no PE euks: none)
 euk_line5 = []; %Euk chl-size line of the class-5 low-chl test
+euk_ref5 = []; %step 45 (1 Jan 2027): local Euk chl-size reference (sig.euk_local_ref): local Euk chl-size reference of the same test
 info.crypto_split = struct('n', 0, 'accepted', false);
 if any(pe3)
     satcr = satG2 | g3cr; %GL2-saturated (and step 34 GL3-clipped) events taken as crypto-type (see peeuk_sat_spectrum below)
@@ -2524,7 +2555,9 @@ sy = class == 2 & okB & ~satG2;
 % Euk-with-Syn events unassigned)
 if any(class == 5) && sum(class == 1) >= sig.min_ref_n
     b = robustfit(F.size(class == 1), F.BL3(class == 1)); euk_line5 = b;
-    euksyn_lowchl = class == 5 & F.BL3 - (b(1) + b(2) * F.size) < -sig.euksyn_max_chl_below_euk;
+    if isfield(sig, 'euk_local_ref') && sig.euk_local_ref.on, euk_ref5 = euk_local(F.size, F.BL3, class == 1, sig); end %step 45 (1 Jan 2027): local Euk chl-size reference (sig.euk_local_ref)
+    chlT_ = chl_for_tests(F, info, class == 5, fcsdat, finfo, sig); %step 47
+    euksyn_lowchl = class == 5 & euk_local_below(euk_ref5, b, F.size, chlT_, sig);
     class(euksyn_lowchl) = sig.euksyn_low_chl_class; %8 = Syn on particle, or 0 = leave unassigned
     info.trace.euksyn_lowchl = euksyn_lowchl;
     info.trace.from_euksyn = class == 8; %Euk with Syn moved to Syn on particle (trace only)
@@ -2557,7 +2590,9 @@ if cl.on && sum(c5) >= cl.min_n && sum(sy) >= sig.min_ref_n
         'dGL2GL3_syn', cG - median(F.GL2GL3(sy)), 'slope', NaN, 'r', NaN);
     if sum(mem) >= cl.min_n
         bp = robustfit(F.BL3(mem), F.GL2(mem)); pc.slope = bp(2); pc.r = corr(F.BL3(mem), F.GL2(mem));
-        pc.accepted = sP <= cl.max_sd_PEchl && sG <= cl.max_sd_GL2GL3 && pc.slope >= cl.slope(1) && pc.slope <= cl.slope(2) && ...
+        sPa = sP; sGa = sG; if isfield(cl, 'accept_members') && cl.accept_members, sPa = 1.4826 * mad(F.PEchl(mem), 1); sGa = 1.4826 * mad(F.GL2GL3(mem), 1); end %step 49a (1 Jan 2027): compactness of the members (accept_members)
+        pc.sd_PEchl_mem = sPa; pc.sd_GL2GL3_mem = sGa;
+        pc.accepted = sPa <= cl.max_sd_PEchl && sGa <= cl.max_sd_GL2GL3 && pc.slope >= cl.slope(1) && pc.slope <= cl.slope(2) && ...
             pc.r >= cl.min_r && pc.dGL2GL3_syn >= cl.min_dGL2GL3_syn;
         if pc.accepted, class(mem) = cl.class; end
     end
@@ -2663,6 +2698,8 @@ if exist('euk_cut', 'var'), G.euk_cut = euk_cut; else, G.euk_cut = sig.detritus_
 G.pe_euk = pe_euk; G.crypto_spec = crypto_spec; G.pe_syn_rej = pe_syn_rej;
 G.pe_big = pe_big; %PE above the large-Euk spillover trend (the PE-euk test's PE part; catch-all crypto margin)
 G.euk_line = euk_line5; %the class-5 low-chl test's line, for class_rules
+G.euk_ref = euk_ref5; %step 45 (1 Jan 2027): local Euk chl-size reference (sig.euk_local_ref)
+G.chl_test = chl_for_tests(F, info, class == 5, fcsdat, finfo, sig); %step 47
 if isempty(G.euk_line) && sum(class == 1) >= sig.min_ref_n, G.euk_line = robustfit(F.size(class == 1), F.BL3(class == 1)); end
 G.okB = okB; G.crypto_dB_cut = info.crypto_dB_cut;
 G.dBc = dB; %relative to the same Syn as crypto_dB_cut (classifier review step 4; NaN with fewer than min_ref_n such Syn)
@@ -2885,7 +2922,9 @@ if isfield(sig.peeuk_cluster, 'seed_catchall') && sig.peeuk_cluster.seed_catchal
                 'dGL2GL3_syn', cG - gS, 'slope', NaN, 'r', NaN, 'seeded_catchall', true);
             if sum(mem) >= cl.min_n
                 bp = robustfit(F.BL3(mem), F.GL2(mem)); pc.slope = bp(2); pc.r = corr(F.BL3(mem), F.GL2(mem));
-                pc.accepted = sP <= cl.max_sd_PEchl && sG <= cl.max_sd_GL2GL3 && pc.slope >= cl.slope(1) && pc.slope <= cl.slope(2) && ...
+                sPa = sP; sGa = sG; if isfield(cl, 'accept_members') && cl.accept_members, sPa = 1.4826 * mad(F.PEchl(mem), 1); sGa = 1.4826 * mad(F.GL2GL3(mem), 1); end %step 49a (1 Jan 2027): compactness of the members (accept_members)
+                pc.sd_PEchl_mem = sPa; pc.sd_GL2GL3_mem = sGa;
+                pc.accepted = sPa <= cl.max_sd_PEchl && sGa <= cl.max_sd_GL2GL3 && pc.slope >= cl.slope(1) && pc.slope <= cl.slope(2) && ...
                     pc.r >= cl.min_r && pc.dGL2GL3_syn >= cl.min_dGL2GL3_syn;
                 if pc.accepted, class(mem) = cl.class; end
             end
@@ -3276,6 +3315,32 @@ if isfield(sig, 'class12') && sig.class12.on
         info.class12 = g12; info.class12.n_cand = sum(cand12); info.class12.n_gl4 = sum(sel12 & fill12);
         info.class12.n_from_euk = sum(sel12 & class == 1); info.class12.vol_ml = vol12; info.class12.min_group = C12v.min_group; info.class12.n_below_detritus = sum(sel12 & chl12 - F.size <= sig.detritus_max_chlSSC);
         class(sel12) = 12; info.trace.class12_dS = dS12;
+        % step 45 (1 Jan 2027; user call: class 12 with a Syn-PE flag): class-12-type cells carrying Syn PE (class 5, or class 5 rejected by the
+        % low-chl test) inside the selected group's region -> class 12, flagged (trace class12_synpe)
+        info.class12.n_synpe = 0; info.trace.class12_synpe = false(n, 1);
+        if g12.pass && isfield(C12, 'synpe') && C12.synpe
+            lc_ = false(n, 1); if isfield(info.trace, 'euksyn_lowchl'), lc_ = info.trace.euksyn_lowchl(:) & class(:) == 0; end
+            pc_ = (class(:) == 5 | lc_) & (~satB12 | fill12) & ~satF12 & isfinite(F.FSC) & isfinite(F.size) & F.FSC > C12.fsc(1) & F.FSC < C12.fsc(2) & ...
+                ~info.trace.time_burst & ~info.trace.late_start & ~info.trace.start_transient;
+            if isfield(C12, 'synpe_max_syn') && ~isempty(C12.synpe_max_syn) && isfinite(info.rule_ref.syn_GL2) %step 49c: Syn-spectrum PE of about 1-2 Syn, not crypto spectrum (Coccolithophore session)
+                pc_ = pc_ & F.GL2 <= info.rule_ref.syn_GL2 + C12.synpe_max_syn & ~info.rule_ref.crypto_spec(:);
+            end
+            dSp_ = c12_excess(F.FSC, F.size, key12, ref12, pc_, C12);
+            sp_ = false(n, 1);
+            if g12.tier == 1 && isfield(g12, 'ax')
+                u_ = g12.ax(3:4); a_ = (F.size - g12.ax(1)) * u_(1) + (chl12 - g12.ax(2)) * u_(2); p_ = -(F.size - g12.ax(1)) * u_(2) + (chl12 - g12.ax(2)) * u_(1);
+                sp_ = pc_ & isfinite(dSp_) & chl12 < C12.ceil & a_ >= g12.valley & abs(p_) <= C12.strip_sel & dSp_ > C12.dS_sel;
+            elseif g12.tier == 2
+                sp_ = pc_ & isfinite(dSp_) & chl12 < C12.ceil & dSp_ > C12.sparse_dS; %sparse tier: its dS cut (chl margin not re-tested)
+                if isfield(C12, 'synpe_sparse_curve') && C12.synpe_sparse_curve %step 49d: same Euk-curve margin as the sparse tier
+                    Cs_ = C12; Cs_.sparse_min_n = 0; gs_ = struct('pass', false, 'tier', 0, 'n', 0, 'n_sparse', 0);
+                    sp_ = c12_sparse(F.size, chl12, dSp_, sp_, class == 1 & ok12 & isfinite(chl12), Cs_, gs_);
+                end
+            end
+            class(sp_) = 12; info.class12.n_synpe_gain = sum(sp_); info.trace.class12_dS(sp_) = dSp_(sp_);
+            if isfield(C12, 'synpe_flag_min') && isfinite(info.rule_ref.syn_GL2), sp_ = sp_ & F.GL2 - info.rule_ref.syn_GL2 >= log10(C12.synpe_flag_min); end %flag from synpe_flag_min Syn equivalents of PE up (Coccolithophore session)
+            info.trace.class12_synpe = sp_; info.class12.n_synpe = sum(sp_);
+        end
     end
 end
 % large pigmented cells (sig.large_euk, live; user calls 16-17 Dec 2026): the Euk chl tests
@@ -3364,9 +3429,38 @@ if isfield(sig.peeuk_cluster, 'claim_unassigned') && sig.peeuk_cluster.claim_una
             pc = info.peeuk_cluster;
             gok = gok | (abs(F.GL2GL3 - pc.GL2GL3) < cl.win_sd * pc.sd_GL2GL3 & F.GL2GL3 >= median(F.GL2GL3(sr)) + cl.min_dGL2GL3_syn);
         end
-        cw = class == 0 & ~satG2 & gok & F.PEchl > info.peeuk_cluster.PEchl - cl.claim_dPEchl & ...
+        pok = true(n, 1); if isfield(cl, 'claim_pe_sym') && cl.claim_pe_sym, pok = F.PEchl < info.peeuk_cluster.PEchl + cl.claim_dPEchl; end %step 46 (1 Jan 2027): claims within claim_dPEchl of the cluster on both sides (AT46 C17N02)
+        cw = class == 0 & ~satG2 & gok & F.PEchl > info.peeuk_cluster.PEchl - cl.claim_dPEchl & pok & ...
             F.size >= prctile(F.size(c6), 1) - cl.claim_dsize & F.BL3 >= prctile(F.BL3(c6), 1) - cl.claim_dchl;
         class(cw) = cl.class; info.n_class6_claim = sum(cw);
+    end
+end
+% step 50 (1 Jan 2027): crypto groups with a Euk spectrum (sig.crypto_euk_spec, preserved): a crypto
+% group (class 3 or 4, at least min_n unsaturated events) whose median GL2:GL3 is at or above the
+% run's Euk median (+ margin) and whose median PE:chl is less than max_dPEchl above the Euks is not
+% crypto: it has the class-6 signature (Euk spectrum, PE raised less than cryptos). SR1812 C025N13 and
+% C041N12 (user: "crypto should be euk"), EN617 cast 12 14-29 m class 6 (GL2:GL3 +0.05 to +0.15, cryptos
+% -0.43 to -0.69). The PE:chl limit keeps Pro-setting runs' cryptos (Euk PE at noise, Euk GL2:GL3
+% meaningless; those cryptos sit 2+ log above the Euks). A smaller sibling group (under min_n) goes with
+% a rejected group. User picks 1 Jan 2027: margin 0, max_dPEchl 1.2, rejected groups to class 6.
+info.crypto_euk_spec = struct('tested', false, 'n', 0);
+if isfield(sig, 'crypto_euk_spec') && sig.crypto_euk_spec.on
+    ce = sig.crypto_euk_spec; eu_ = class == 1 & ~satG2 & isfinite(F.GL2GL3) & isfinite(F.PEchl);
+    if sum(eu_) >= sig.min_ref_n
+        gE = median(F.GL2GL3(eu_)); pE = median(F.PEchl(eu_)); info.crypto_euk_spec.tested = true;
+        grp = {class == 3 & ~satG2 & isfinite(F.GL2GL3), class == 4 & ~satG2 & isfinite(F.GL2GL3)}; rej = [false false]; big = [false false];
+        for q_ = 1:2
+            big(q_) = sum(grp{q_}) >= ce.min_n;
+            if big(q_), rej(q_) = median(F.GL2GL3(grp{q_})) >= gE + ce.margin && median(F.PEchl(grp{q_})) - pE < ce.max_dPEchl; end
+        end
+        if ~any(big)
+            g_ = grp{1} | grp{2};
+            if sum(g_) >= ce.min_n && median(F.GL2GL3(g_)) >= gE + ce.margin && median(F.PEchl(g_)) - pE < ce.max_dPEchl, rej = [true true]; end
+        elseif any(rej)
+            rej(~big) = true;
+        end
+        mv_ = ((rej(1) & class == 3) | (rej(2) & class == 4)) & ~satG2; %GL2-saturated events keep their crypto class
+        class(mv_) = ce.to_class; info.crypto_euk_spec.n = sum(mv_); info.crypto_euk_spec.rej = rej;
     end
 end
 L = struct();
@@ -3426,6 +3520,26 @@ if info.sybr_comp && isfield(sig.sybr_comp, 'crypto_gate') && isfinite(sig.sybr_
     end
     info.sybr_crypto_gate.value = v_; info.sybr_crypto_gate.n = sum(k_);
 end
+end
+
+function chlT = chl_for_tests(F, info, cand, fcsdat, finfo, sig)
+% step 47 (1 Jan 2027): chl for the class-5 chl tests. BL3-saturated candidates (cand) get the
+% class-5 fill of chl_fill_pe ahead of the tests (offset from the candidates' own unsaturated
+% events near the ceiling); where it cannot be fitted they are exempt (chl +Inf: capped chl is
+% a lower bound). Off (euk_local_ref.fill_ahead false): F.BL3 unchanged
+chlT = F.BL3;
+if ~isfield(sig, 'euk_local_ref') || ~isfield(sig.euk_local_ref, 'fill_ahead') || ~sig.euk_local_ref.fill_ahead, return, end
+if ~any(cand) || ~isfield(finfo.col, 'BL3') || finfo.col.BL3 == 0, return, end
+sH = sat_col(fcsdat, finfo.col.BL3, sig.sat_frac); sB = sH;
+if isfield(sig, 'chl_fill') && isfield(sig.chl_fill, 'soft_frac'), sB = sH | sat_col(fcsdat, finfo.col.BL3, sig.chl_fill.soft_frac); end
+sc = cand(:) & sB(:); if ~any(sc), return, end
+fl = false(size(sc));
+if isfield(info, 'chl_fill') && isfield(info.chl_fill, 'fit')
+    cls = zeros(numel(cand), 1); cls(cand) = 5;
+    [Ft, I2] = chl_fill_pe(F, info, cls, fcsdat, finfo, sig, @(ch) sat_col(fcsdat, finfo.col.(ch), sig.sat_frac));
+    fl = I2.trace.chl_filled_pe(:); chlT(fl) = Ft.BL3(fl);
+end
+chlT(sc & ~fl) = Inf;
 end
 
 function [F, info] = chl_fill_pe(F, info, class, fcsdat, finfo, sig, satch)
@@ -3506,6 +3620,7 @@ function G = subset_ref(G, m)
 f = {'valid' 'has_chl' 'has_pe' 'pile_ev' 'at_edge' 'gl3ok' 'below_trend' 'synpart_ok' 'euk_prolike' 'euk_below_gap' ...
     'pe_euk' 'crypto_spec' 'pe_syn_rej' 'okB' 'dBc' 'pro_wide_pulse' 'pe_est' 'satG2' 'pe_big'};
 for k = 1:numel(f), G.(f{k}) = G.(f{k})(m); end
+if isfield(G, 'chl_test'), G.chl_test = G.chl_test(m); end %step 47
 end
 
 function [sel, g] = c12_group2d(sz, chl, dS, cand, class, sok, C)
@@ -3522,12 +3637,13 @@ g = struct('pass', false, 'n', 0, 'tier', 0, 'ratio', NaN, 'n_group', 0, 'n_peak
 pool = cand & isfinite(dS) & chl < C.ceil;
 bc = pool & dS > C.dS_cand & sz > C.min_size;
 if sum(bc) < C.min_cand, return, end
-eu = pool & class == 1 & dS < C.euk_dS;
-if sum(eu) < 20, return, end
 bw = 0.1; xe = 0:bw:2.6; ye = 0:bw:3.2; k = ones(3) / 9;
 H = conv2(histcounts2(sz(bc), chl(bc), xe, ye), k, 'same'); [~, im] = max(H(:)); [ix, iy] = ind2sub(size(H), im);
 bx = xe(ix) + bw / 2; by = ye(iy) + bw / 2;
 m = bc & abs(sz - bx) < 0.2 & abs(chl - by) < 0.2; if sum(m) >= 3, bx = median(sz(m)); by = median(chl(m)); end
+eu = pool & class == 1 & dS < C.euk_dS;
+if isfield(C, 'mode_small_side') && C.mode_small_side, eu = eu & sz < bx - 0.2 & hypot(sz - bx, chl - by) >= C.min_axis; end %step 49b (Coccolithophore session pick; AR43 11Mar2020a S99): Euk mode on the small side of the blob
+if sum(eu) < 20, return, end
 G = conv2(histcounts2(sz(eu), chl(eu), xe, ye), k, 'same'); [~, im] = max(G(:)); [ix, iy] = ind2sub(size(G), im);
 ex = xe(ix) + bw / 2; ey = ye(iy) + bw / 2;
 g.blob_size = bx; g.blob_chl = by; g.euk_size = ex; g.euk_chl = ey;
@@ -3545,7 +3661,7 @@ s = pool & a >= g.valley & abs(p) <= C.strip_sel & dS > C.dS_sel;
 g.n_group = sum(s); g.n_peak = sum(s & hypot(sz - bx, chl - by) <= C.r_peak);
 if g.n_group > 0, g.median_dS = median(dS(s)); end
 if g.ratio <= C.max_ratio && g.n_group >= C.min_group && g.n_peak >= C.min_peak_n && g.median_dS >= C.min_median_dS
-    sel = s; g.pass = true; g.tier = 1; g.n = sum(sel);
+    sel = s; g.pass = true; g.tier = 1; g.n = sum(sel); g.ax = [ex ey u]; %step 45: axis for the Syn-PE pass
 end
 end
 
